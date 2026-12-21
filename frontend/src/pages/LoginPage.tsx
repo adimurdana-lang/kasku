@@ -24,7 +24,6 @@ function GoogleIcon() {
 
 export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
   const { lang, setLang, bi } = usePreferences()
-  const isDev = import.meta.env.DEV
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -94,7 +93,6 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
   }
 
   const fillDemo = () => {
-    if (!import.meta.env.DEV) return
     setIdentifier('demo@kasku.local')
     setPassword('kasku123')
     setError('')
@@ -255,21 +253,19 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
               </div>
             )}
 
-            {isDev && (
-              <div className="pt-1 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2">
-                <span className="text-[11.5px] text-[var(--ink-muted)]">
-                  {bi('Mode lokal dev:', 'Local dev mode:')}
-                </span>
-                <button
-                  type="button"
-                  onClick={fillDemo}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-primary)] border border-[var(--border-hairline)] cursor-pointer transition-colors"
-                >
-                  <KeyRound size={12} aria-hidden="true" />
-                  <span>{bi('Isi akun demo', 'Fill demo account')}</span>
-                </button>
-              </div>
-            )}
+            <div className="pt-1 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2">
+              <span className="text-[11.5px] text-[var(--ink-muted)]">
+                {bi('Mau coba dulu?', 'Want to try first?')}
+              </span>
+              <button
+                type="button"
+                onClick={fillDemo}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-primary)] border border-[var(--border-hairline)] cursor-pointer transition-colors"
+              >
+                <KeyRound size={12} aria-hidden="true" />
+                <span>{bi('Isi akun demo', 'Fill demo account')}</span>
+              </button>
+            </div>
 
             <div className="text-center text-[13px] text-[var(--ink-secondary)]">
               {bi('Belum punya akun?', 'New to KasKu?')}{' '}

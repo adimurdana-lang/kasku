@@ -12,7 +12,8 @@
     "build": "npm --prefix frontend run build",
     "typecheck": "tsc --noEmit && npm --prefix frontend run build",
     "test": "vitest run",
-    "db:init": "tsx server/scripts/init-db.ts"
+    "db:init": "tsx server/scripts/init-db.ts",
+    "db:seed-demo": "tsx server/scripts/seed-demo.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",
