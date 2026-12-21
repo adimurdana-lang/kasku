@@ -3,9 +3,10 @@ import { X, Clock, AlertTriangle, Fuel } from 'lucide-react'
 import {
   BALI_FUEL_PRESETS,
   formatFuelNote,
+  getFuelRegion,
   isFuelLike,
-  loadBaliFuelPrices,
-  saveBaliFuelPrice,
+  loadRegionalFuelPrices,
+  saveRegionalFuelPrice,
   type BaliFuelPreset,
 } from '../lib/fuelBali'
 import type { Account, BucketKey, Category, DebtItem, DebtSummary, PageRoute, SummaryResponse, Transaction } from '../types'
@@ -73,7 +74,8 @@ export function TransactionSheet({
   debtSummary,
   onInspectDuplicate,
 }: Props) {
-  const { lang, bi } = usePreferences()
+  const { lang, fuelRegion, bi } = usePreferences()
+  const activeFuelRegion = getFuelRegion(fuelRegion)
   const toast = useToast()
   const ref = useRef<HTMLDialogElement>(null)
   const activeAccounts = accounts.filter((a) => !a.is_archived)
@@ -87,8 +89,12 @@ export function TransactionSheet({
   const [worthIt, setWorthIt] = useState<'' | 'worth' | 'neutral' | 'regret'>('')
   const [adminFee, setAdminFee] = useState('')
   const [fuelTypeId, setFuelTypeId] = useState<BaliFuelPreset['id']>('pertalite')
-  const [fuelPrices, setFuelPrices] = useState<Record<string, number>>(() => loadBaliFuelPrices())
+  const [fuelPrices, setFuelPrices] = useState<Record<string, number>>(() => loadRegionalFuelPrices(fuelRegion))
   const [fuelLiters, setFuelLiters] = useState('')
+
+  useEffect(() => {
+    setFuelPrices(loadRegionalFuelPrices(fuelRegion))
+  }, [fuelRegion])
   const [usePaylater, setUsePaylater] = useState(false)
   const [lender, setLender] = useState('SPayLater')
   const [customLender, setCustomLender] = useState('')
@@ -125,7 +131,7 @@ export function TransactionSheet({
         setNote(initial?.note || '')
         setWorthIt('')
         setAdminFee('')
-        setFuelPrices(loadBaliFuelPrices())
+        setFuelPrices(loadRegionalFuelPrices(fuelRegion))
         setFuelLiters('')
         setUsePaylater(false)
         setLender('SPayLater')
@@ -545,14 +551,14 @@ export function TransactionSheet({
             const l = Number(literStr.replace(',', '.'))
             if (Number.isFinite(l) && l > 0) {
               setAmount(String(Math.round(l * unit)))
-              setNote(formatFuelNote(pr.shortLabel, l, unit))
+              setNote(formatFuelNote(pr.shortLabel, l, unit, activeFuelRegion.shortLabel))
             }
           }
           return (
             <div className="rounded-[12px] bg-[var(--accent-primary-soft)]/50 border border-[var(--accent-primary-border)] p-3.5 flex flex-col gap-2.5">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--accent-primary)]">
                 <Fuel size={14} aria-hidden="true" />
-                <span>{bi('Kalkulator BBM Bali (Per Liter)', 'Bali Fuel Calculator (Per Liter)')}</span>
+                <span>{bi(`Kalkulator BBM · ${activeFuelRegion.shortLabel} (Per Liter)`, `Fuel Calculator · ${activeFuelRegion.shortLabel} (Per Liter)`)}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <CustomSelect
@@ -581,7 +587,7 @@ export function TransactionSheet({
                     const np = Number(e.target.value) || 10000
                     const map = { ...fuelPrices, [fuelTypeId]: np }
                     setFuelPrices(map)
-                    saveBaliFuelPrice(fuelTypeId, np)
+                    saveRegionalFuelPrice(fuelRegion, fuelTypeId, np)
                     if (fuelLiters) applyLiters(fuelLiters, fuelTypeId, map)
                   }}
                   className="input-field min-h-[36px] py-1 text-xs font-mono-num"

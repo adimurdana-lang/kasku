@@ -16,9 +16,10 @@ import {
 import {
   BALI_FUEL_PRESETS,
   formatFuelNote,
+  getFuelRegion,
   isFuelLike,
-  loadBaliFuelPrices,
-  saveBaliFuelPrice,
+  loadRegionalFuelPrices,
+  saveRegionalFuelPrice,
   type BaliFuelPreset,
 } from '../lib/fuelBali'
 import { usePreferences } from '../lib/preferences'
@@ -58,7 +59,8 @@ export function RecurringPage({
   baseCurrency,
   onRefresh,
 }: Props) {
-  const { lang, bi } = usePreferences()
+  const { lang, fuelRegion, bi } = usePreferences()
+  const activeFuelRegion = getFuelRegion(fuelRegion)
   const toast = useToast()
   const activeAccounts = accounts.filter((a) => !a.is_archived)
   const expenseCats = categories.filter((c) => !c.is_archived && c.kind === 'expense')
@@ -99,8 +101,12 @@ export function RecurringPage({
   const [payAdvanceDue, setPayAdvanceDue] = useState(true)
   const [payFuelMode, setPayFuelMode] = useState(false)
   const [fuelTypeId, setFuelTypeId] = useState<BaliFuelPreset['id']>('pertalite')
-  const [fuelPrices, setFuelPrices] = useState<Record<string, number>>(() => loadBaliFuelPrices())
+  const [fuelPrices, setFuelPrices] = useState<Record<string, number>>(() => loadRegionalFuelPrices(fuelRegion))
   const [fuelLiters, setFuelLiters] = useState('2.50')
+
+  useEffect(() => {
+    setFuelPrices(loadRegionalFuelPrices(fuelRegion))
+  }, [fuelRegion])
   const [payErr, setPayErr] = useState('')
 
   // Edit Dialog State
@@ -277,7 +283,7 @@ export function RecurringPage({
 
   const openPayModal = (r: RecurringRule) => {
     const fuelDetected = r.currency === 'IDR' && isFuelLike(r.name, r.category_name)
-    const prices = loadBaliFuelPrices()
+    const prices = loadRegionalFuelPrices(fuelRegion)
     setFuelPrices(prices)
     setConfirmPay(r)
     setPayFuelMode(fuelDetected)
@@ -292,7 +298,7 @@ export function RecurringPage({
       const liters = defaultRefuel / p
       setPayAmount(String(defaultRefuel))
       setFuelLiters(liters.toFixed(2))
-      setPayNote(formatFuelNote('Pertalite', liters, p))
+      setPayNote(formatFuelNote('Pertalite', liters, p, activeFuelRegion.shortLabel))
     } else {
       setPayAmount(toMajorString(r.amount_minor, r.currency))
       setPayNote(r.name)
@@ -313,7 +319,7 @@ export function RecurringPage({
     if (Number.isFinite(liters) && liters > 0) {
       const total = Math.round(liters * price)
       setPayAmount(String(total))
-      setPayNote(formatFuelNote(preset.shortLabel, liters, price))
+      setPayNote(formatFuelNote(preset.shortLabel, liters, price, activeFuelRegion.shortLabel))
     }
   }
 
@@ -326,7 +332,7 @@ export function RecurringPage({
     if (total > 0 && price > 0) {
       const liters = total / price
       setFuelLiters(liters.toFixed(2))
-      setPayNote(formatFuelNote(preset.shortLabel, liters, price))
+      setPayNote(formatFuelNote(preset.shortLabel, liters, price, activeFuelRegion.shortLabel))
     }
   }
 
@@ -925,14 +931,17 @@ export function RecurringPage({
                       const liters = Number(fuelLiters.replace(',', '.')) || 2.5
                       setPayAmount(String(Math.round(liters * p)))
                       const preset = BALI_FUEL_PRESETS.find((x) => x.id === fuelTypeId) || BALI_FUEL_PRESETS[0]
-                      setPayNote(formatFuelNote(preset.shortLabel, liters, p))
+                      setPayNote(formatFuelNote(preset.shortLabel, liters, p, activeFuelRegion.shortLabel))
                     } else {
                       setPayAdvanceDue(true)
                       setPayAmount(toMajorString(confirmPay.amount_minor, confirmPay.currency))
                       setPayNote(confirmPay.name)
                     }
                   }}
-                  label={bi('Mode BBM Bali (hitung per liter Pertalite / Pertamax)', 'Bali Fuel Mode (per-liter calculator)')}
+                  label={bi(
+                    `Mode BBM ${activeFuelRegion.shortLabel} (hitung per liter Pertalite / Pertamax)`,
+                    `Fuel Mode · ${activeFuelRegion.shortLabel} (per-liter calculator)`,
+                  )}
                 />
               </div>
             )}
@@ -942,7 +951,7 @@ export function RecurringPage({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="pay-fuel-type" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
-                      {bi('Jenis BBM (Harga Bali)', 'Fuel Type (Bali)')}
+                      {bi(`Jenis BBM (${activeFuelRegion.shortLabel})`, `Fuel Type (${activeFuelRegion.shortLabel})`)}
                     </label>
                     <CustomSelect
                       id="pay-fuel-type"
@@ -975,7 +984,7 @@ export function RecurringPage({
                         const nextP = Number(e.target.value) || 10000
                         const nextMap = { ...fuelPrices, [fuelTypeId]: nextP }
                         setFuelPrices(nextMap)
-                        saveBaliFuelPrice(fuelTypeId, nextP)
+                        saveRegionalFuelPrice(fuelRegion, fuelTypeId, nextP)
                         syncFuelFromLiters(fuelLiters, fuelTypeId, nextMap)
                       }}
                       className="input-field font-mono-num font-semibold"

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Eye, EyeOff, ArrowLeft, Moon, Sun, ShieldCheck, Lock, KeyRound } from 'lucide-react'
+import { Eye, EyeOff, ArrowLeft, ShieldCheck, Lock, KeyRound } from 'lucide-react'
 import { api } from '../lib/api'
 import { usePreferences } from '../lib/preferences'
 import { KasKuLogo } from '../components/KasKuLogo'
@@ -23,7 +23,7 @@ function GoogleIcon() {
 }
 
 export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
-  const { lang, setLang, isDark, toggleTheme, bi } = usePreferences()
+  const { lang, setLang, bi } = usePreferences()
   const isDev = import.meta.env.DEV
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -138,16 +138,6 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
               EN
             </button>
           </div>
-          <button
-            type="button"
-            className="icon-square-btn rounded-full w-9 h-9 overflow-hidden"
-            onClick={(e) => toggleTheme(e)}
-            aria-label={isDark ? bi('Mode terang', 'Light mode') : bi('Mode gelap', 'Dark mode')}
-          >
-            <span key={isDark ? 'sun' : 'moon'} className="kasku-icon-swap">
-              {isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
-            </span>
-          </button>
         </div>
       </header>
 

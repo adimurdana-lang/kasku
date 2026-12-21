@@ -11,9 +11,19 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import type { PageRoute } from '../types'
+import {
+  FUEL_REGIONS,
+  getDefaultRegionForTz,
+  getFuelRegion,
+  resolveTimeZone,
+  type FuelRegionId,
+  type ResolvedTimeZone,
+  type TimeZonePref,
+} from './fuelBali'
 
 export type Lang = 'id' | 'en'
 export type Theme = 'light' | 'dark'
+export type ThemeMode = 'system' | 'light' | 'dark'
 type TriggerEvent = ReactMouseEvent<HTMLElement> | MouseEvent
 
 interface PreferencesValue {
@@ -21,10 +31,17 @@ interface PreferencesValue {
   isEn: boolean
   setLang: (lang: Lang, ev?: TriggerEvent) => void
   toggleLang: (ev?: TriggerEvent) => void
+  themeMode: ThemeMode
+  setThemeMode: (mode: ThemeMode, ev?: TriggerEvent) => void
   theme: Theme
   isDark: boolean
   setTheme: (theme: Theme, ev?: TriggerEvent) => void
   toggleTheme: (ev?: TriggerEvent) => void
+  timeZonePref: TimeZonePref
+  resolvedTz: { code: ResolvedTimeZone; iana: string }
+  setTimeZonePref: (tz: TimeZonePref) => void
+  fuelRegion: FuelRegionId
+  setFuelRegion: (region: FuelRegionId) => void
   bi: (idText: string, enText: string) => string
 }
 
@@ -40,14 +57,44 @@ function readInitialLang(): Lang {
   return 'id'
 }
 
-function readInitialTheme(): Theme {
+function readInitialThemeMode(): ThemeMode {
   try {
     const saved = localStorage.getItem('kasku_theme')
-    if (saved === 'dark' || saved === 'light') return saved
+    if (saved === 'dark' || saved === 'light' || saved === 'system') return saved
   } catch {
     /* ignore */
   }
-  return 'light'
+  return 'system'
+}
+
+function getSystemTheme(): Theme {
+  try {
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
+
+function readInitialTimeZone(): TimeZonePref {
+  try {
+    const saved = localStorage.getItem('kasku_tz')
+    if (saved === 'auto' || saved === 'WIB' || saved === 'WITA' || saved === 'WIT') return saved
+  } catch {
+    /* ignore */
+  }
+  return 'auto'
+}
+
+function readInitialFuelRegion(tzPref: TimeZonePref): FuelRegionId {
+  try {
+    const saved = localStorage.getItem('kasku_fuel_region')
+    if (saved && FUEL_REGIONS.some((r) => r.id === saved)) {
+      return saved as FuelRegionId
+    }
+  } catch {
+    /* ignore */
+  }
+  return getDefaultRegionForTz(resolveTimeZone(tzPref).code)
 }
 
 function prefersReducedMotion(): boolean {
@@ -60,8 +107,32 @@ function prefersReducedMotion(): boolean {
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(readInitialLang)
-  const [theme, setThemeState] = useState<Theme>(readInitialTheme)
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(readInitialThemeMode)
+  const [systemTheme, setSystemTheme] = useState<Theme>(getSystemTheme)
+  const [timeZonePref, setTimeZonePrefState] = useState<TimeZonePref>(readInitialTimeZone)
+  const [fuelRegion, setFuelRegionState] = useState<FuelRegionId>(() =>
+    readInitialFuelRegion(readInitialTimeZone()),
+  )
   const switchTimerRef = useRef<number | null>(null)
+
+  const theme: Theme = themeMode === 'system' ? systemTheme : themeMode
+  const resolvedTz = useMemo(() => resolveTimeZone(timeZonePref), [timeZonePref])
+
+  // Subscribe to OS color-scheme changes so 'system' mode stays live
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (e: MediaQueryListEvent) => {
+      setSystemTheme(e.matches ? 'dark' : 'light')
+    }
+    setSystemTheme(mq.matches ? 'dark' : 'light')
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange)
+      return () => mq.removeEventListener('change', onChange)
+    }
+    mq.addListener(onChange)
+    return () => mq.removeListener(onChange)
+  }, [])
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -75,11 +146,27 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
     try {
-      localStorage.setItem('kasku_theme', theme)
+      localStorage.setItem('kasku_theme', themeMode)
     } catch {
       /* ignore */
     }
-  }, [theme])
+  }, [theme, themeMode])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('kasku_tz', timeZonePref)
+    } catch {
+      /* ignore */
+    }
+  }, [timeZonePref])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('kasku_fuel_region', fuelRegion)
+    } catch {
+      /* ignore */
+    }
+  }, [fuelRegion])
 
   useEffect(() => {
     return () => {
@@ -87,7 +174,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const applyThemeWithRipple = useCallback((next: Theme, _ev?: TriggerEvent) => {
+  const applyThemeTransition = useCallback((nextMode: ThemeMode, nextResolved: Theme) => {
     const root = document.documentElement
     if (switchTimerRef.current !== null) {
       window.clearTimeout(switchTimerRef.current)
@@ -95,12 +182,11 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }
 
     if (prefersReducedMotion()) {
-      root.setAttribute('data-theme', next)
-      setThemeState(next)
+      root.setAttribute('data-theme', nextResolved)
+      setThemeModeState(nextMode)
       return
     }
 
-    // Use native GPU compositor View Transitions cross-fade when supported (silky 280ms whole-page fade)
     const doc = document as Document & {
       startViewTransition?: (cb: () => void) => { finished: Promise<void> }
     }
@@ -109,8 +195,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       try {
         const vt = doc.startViewTransition(() => {
           flushSync(() => {
-            root.setAttribute('data-theme', next)
-            setThemeState(next)
+            root.setAttribute('data-theme', nextResolved)
+            setThemeModeState(nextMode)
           })
         })
         vt.finished.catch(() => {
@@ -123,8 +209,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }
 
     root.classList.add('theme-switching')
-    root.setAttribute('data-theme', next)
-    setThemeState(next)
+    root.setAttribute('data-theme', nextResolved)
+    setThemeModeState(nextMode)
 
     switchTimerRef.current = window.setTimeout(() => {
       root.classList.remove('theme-switching')
@@ -132,37 +218,64 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }, 240)
   }, [])
 
-  const applyLangWithTransition = useCallback((next: Lang) => {
+  const setThemeMode = useCallback(
+    (nextMode: ThemeMode, _ev?: TriggerEvent) => {
+      if (nextMode === themeMode) return
+      const nextResolved: Theme = nextMode === 'system' ? getSystemTheme() : nextMode
+      if (nextResolved === theme) {
+        setThemeModeState(nextMode)
+        return
+      }
+      applyThemeTransition(nextMode, nextResolved)
+    },
+    [themeMode, theme, applyThemeTransition],
+  )
+
+  const setLang = useCallback((next: Lang, _ev?: TriggerEvent) => {
+    if (next === lang) return
     document.documentElement.lang = next
     setLangState(next)
-  }, [])
+  }, [lang])
 
-  const setLang = useCallback(
-    (next: Lang, _ev?: TriggerEvent) => {
-      if (next === lang) return
-      applyLangWithTransition(next)
-    },
-    [lang, applyLangWithTransition],
-  )
   const toggleLang = useCallback(
     (_ev?: TriggerEvent) => {
-      applyLangWithTransition(lang === 'id' ? 'en' : 'id')
+      const next = lang === 'id' ? 'en' : 'id'
+      document.documentElement.lang = next
+      setLangState(next)
     },
-    [lang, applyLangWithTransition],
+    [lang],
   )
+
   const setTheme = useCallback(
     (next: Theme, ev?: TriggerEvent) => {
-      if (next === theme) return
-      applyThemeWithRipple(next, ev)
+      setThemeMode(next, ev)
     },
-    [theme, applyThemeWithRipple],
+    [setThemeMode],
   )
+
   const toggleTheme = useCallback(
     (ev?: TriggerEvent) => {
-      applyThemeWithRipple(theme === 'dark' ? 'light' : 'dark', ev)
+      setThemeMode(theme === 'dark' ? 'light' : 'dark', ev)
     },
-    [theme, applyThemeWithRipple],
+    [theme, setThemeMode],
   )
+
+  const setTimeZonePref = useCallback(
+    (nextTz: TimeZonePref) => {
+      setTimeZonePrefState(nextTz)
+      const nextResolved = resolveTimeZone(nextTz)
+      const currentRegion = getFuelRegion(fuelRegion)
+      if (!currentRegion.zones.includes(nextResolved.code)) {
+        setFuelRegionState(getDefaultRegionForTz(nextResolved.code))
+      }
+    },
+    [fuelRegion],
+  )
+
+  const setFuelRegion = useCallback((region: FuelRegionId) => {
+    setFuelRegionState(region)
+  }, [])
+
   const bi = useCallback((idText: string, enText: string) => (lang === 'en' ? enText : idText), [lang])
 
   const value = useMemo<PreferencesValue>(
@@ -171,13 +284,35 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       isEn: lang === 'en',
       setLang,
       toggleLang,
+      themeMode,
+      setThemeMode,
       theme,
       isDark: theme === 'dark',
       setTheme,
       toggleTheme,
+      timeZonePref,
+      resolvedTz,
+      setTimeZonePref,
+      fuelRegion,
+      setFuelRegion,
       bi,
     }),
-    [lang, theme, setLang, toggleLang, setTheme, toggleTheme, bi],
+    [
+      lang,
+      themeMode,
+      theme,
+      timeZonePref,
+      resolvedTz,
+      fuelRegion,
+      setLang,
+      toggleLang,
+      setThemeMode,
+      setTheme,
+      toggleTheme,
+      setTimeZonePref,
+      setFuelRegion,
+      bi,
+    ],
   )
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>

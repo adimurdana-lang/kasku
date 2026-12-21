@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Eye, EyeOff, ArrowLeft, Moon, Sun, ShieldCheck, Lock, Ticket } from 'lucide-react'
+import { Eye, EyeOff, ArrowLeft, ShieldCheck, Lock, Ticket } from 'lucide-react'
 import { api } from '../lib/api'
 import { usePreferences } from '../lib/preferences'
 import { CustomSelect } from '../components/ui/CustomSelect'
@@ -26,7 +26,7 @@ function GoogleIcon() {
 }
 
 export function RegisterPage({ initialEmail = '', onAuth, onGoLanding, onGoLogin }: Props) {
-  const { lang, setLang, isDark, toggleTheme, bi } = usePreferences()
+  const { lang, setLang, bi } = usePreferences()
   const [policy, setPolicy] = useState<AuthPolicy | null>(null)
   const [policyLoading, setPolicyLoading] = useState(true)
 
@@ -193,16 +193,6 @@ export function RegisterPage({ initialEmail = '', onAuth, onGoLanding, onGoLogin
               EN
             </button>
           </div>
-          <button
-            type="button"
-            className="icon-square-btn rounded-full w-9 h-9 overflow-hidden"
-            onClick={(e) => toggleTheme(e)}
-            aria-label={isDark ? bi('Mode terang', 'Light mode') : bi('Mode gelap', 'Dark mode')}
-          >
-            <span key={isDark ? 'sun' : 'moon'} className="kasku-icon-swap">
-              {isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
-            </span>
-          </button>
         </div>
       </header>
 

@@ -16,6 +16,7 @@ import { useToast } from '../lib/toast'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { CustomSelect } from '../components/ui/CustomSelect'
 import { MoneyInput } from '../components/ui/MoneyInput'
+import { ContactlessSvg, EmvChipSvg, getWalletCardStyle } from '../components/ui/WalletStack3D'
 
 interface Props {
   accounts: Account[]
@@ -236,57 +237,126 @@ export function AccountsPage({ accounts, rates, baseCurrency, onRefresh }: Props
         )}
       </p>
 
-      {/* Account cards */}
+      {/* Account cards — flat Vault-style radial gradients (no 3D tilt) with management layout */}
       <div data-tour="accounts-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {accounts
           .filter((a) => !a.is_archived)
-          .map((a) => {
+          .map((a, idx) => {
             const displayName = localizeAccountName(a.name, lang)
+            const st = getWalletCardStyle(idx)
+            const hasInterest =
+              (a.interest_rate_pa ?? 0) > 0 && a.interest_payout && a.interest_payout !== 'none'
             return (
-              <div key={a.id} className="surface-card p-6 flex flex-col justify-between gap-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-[11.5px] font-semibold text-[var(--ink-muted)]">
-                      {localizeAccountType(a.type, lang)} • {a.currency}
+              <div
+                key={a.id}
+                style={{ background: st.bg }}
+                className={`rounded-[22px] border p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-[var(--shadow-card)] ${st.border} ${
+                  st.dark ? 'text-white' : 'text-[#0E0F12]'
+                }`}
+              >
+                {/* Top Row: Chip + Contactless + Type | Currency Pill + Delete */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <EmvChipSvg tone={st.chip} />
+                    <ContactlessSvg dark={!st.dark} />
+                    <span
+                      className={`text-[11px] font-semibold uppercase tracking-[0.06em] truncate ${
+                        st.dark ? 'text-white/65' : 'text-[#4F5660]'
+                      }`}
+                    >
+                      {localizeAccountType(a.type, lang)}
                     </span>
-                    <h2 className="text-lg font-bold mt-1">{displayName}</h2>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon md:min-h-[34px] md:w-[34px]"
-                    onClick={() => setConfirmAcct(a)}
-                    aria-label={bi(`Hapus atau arsipkan ${displayName}`, `Delete or archive ${displayName}`)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={`text-[10.5px] font-bold font-mono-num px-2.5 py-0.5 rounded-full ${
+                        st.dark
+                          ? 'bg-white/12 text-white border border-white/15'
+                          : 'bg-white text-[#0E0F12] border border-black/10'
+                      }`}
+                    >
+                      {a.currency}
+                    </span>
+                    <button
+                      type="button"
+                      className={`w-8 h-8 rounded-full inline-flex items-center justify-center border-0 bg-transparent cursor-pointer transition-colors ${
+                        st.dark
+                          ? 'text-white/60 hover:text-[#FDA4AF] hover:bg-white/10'
+                          : 'text-[#5F6773] hover:text-[#B82E3B] hover:bg-black/6'
+                      }`}
+                      onClick={() => setConfirmAcct(a)}
+                      aria-label={bi(`Hapus atau arsipkan ${displayName}`, `Delete or archive ${displayName}`)}
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <div className={`font-mono-num font-bold text-2xl money-val ${a.balance_minor < 0 ? 'text-[var(--neg-text)]' : ''}`}>
+
+                {/* Middle: Wallet Name, Balance & Yield */}
+                <div className="flex flex-col gap-1">
+                  <h2
+                    className={`text-[14px] font-semibold m-0 truncate ${
+                      st.dark ? 'text-white/80' : 'text-[#434952]'
+                    }`}
+                  >
+                    {displayName}
+                  </h2>
+                  <div
+                    className={`font-mono-num font-bold text-[24px] sm:text-[26px] tracking-[-0.03em] leading-tight money-val ${
+                      a.balance_minor < 0 ? (st.dark ? 'text-[#FDA4AF]' : 'text-[#B82E3B]') : ''
+                    }`}
+                  >
                     {formatMoney(a.balance_minor, a.currency, lang)}
                   </div>
                   {a.currency !== baseCurrency && (
-                    <div className={`text-xs font-mono-num mt-1 money-val ${a.base_balance_minor < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-muted)]'}`}>
+                    <div
+                      className={`text-xs font-mono-num money-val ${
+                        a.base_balance_minor < 0
+                          ? st.dark
+                            ? 'text-[#FDA4AF]'
+                            : 'text-[#B82E3B]'
+                          : st.dark
+                          ? 'text-white/65'
+                          : 'text-[#5F6773]'
+                      }`}
+                    >
                       ≈ {formatMoney(a.base_balance_minor, baseCurrency, lang)}
                     </div>
                   )}
-                  {(a.interest_rate_pa ?? 0) > 0 && a.interest_payout && a.interest_payout !== 'none' && (
-                    <div className="mt-2.5 rounded-[10px] bg-[var(--pos-bg)] border border-[var(--pos-border)] px-3 py-2 text-[11.5px] flex flex-col gap-0.5">
-                      <div className="font-semibold text-[var(--pos-text)] flex items-center gap-1.5">
+                  {hasInterest && (
+                    <div
+                      className={`mt-2 rounded-[12px] px-3 py-2 text-[11.5px] flex flex-col gap-0.5 border ${
+                        st.dark
+                          ? 'bg-[#2EC37C]/16 border-[#30D086]/32 text-[#86EFAC]'
+                          : 'bg-[#E6F8EE] border-[#B6E7CB] text-[#15804D]'
+                      }`}
+                    >
+                      <div className="font-semibold flex items-center gap-1.5">
                         <Percent size={12} aria-hidden="true" />
                         <span>
                           {a.interest_rate_pa}% p.a. · {a.interest_payout === 'daily' ? bi('Cair harian', 'Daily') : bi('Cair bulanan', 'Monthly')}
                         </span>
                       </div>
-                      <div className="text-[var(--ink-secondary)] font-mono-num money-val">
+                      <div className={`font-mono-num money-val ${st.dark ? 'text-white/80' : 'text-[#434952]'}`}>
                         {bi('Est.', 'Est.')} +{formatMoney(a.est_daily_interest_minor || 0, a.currency, lang)}/{bi('hr', 'd')} · +{formatMoney(a.est_monthly_interest_minor || 0, a.currency, lang)}/{bi('bln', 'mo')}
                       </div>
                     </div>
                   )}
                 </div>
-                <div className="flex items-center gap-2">
+
+                {/* Bottom Action Bar */}
+                <div
+                  className={`flex items-center gap-2 pt-3.5 border-t ${
+                    st.dark ? 'border-white/12' : 'border-black/10'
+                  }`}
+                >
                   <button
                     type="button"
-                    className="btn btn-secondary flex-1"
+                    className={`flex-1 inline-flex items-center justify-center gap-1.5 min-h-[38px] rounded-full text-[12px] font-semibold px-3.5 cursor-pointer border transition-colors ${
+                      st.dark
+                        ? 'bg-white/12 hover:bg-white/18 text-white border-white/16'
+                        : 'bg-white hover:bg-[#F2F4F5] text-[#0E0F12] border-black/12'
+                    }`}
                     onClick={() => {
                       setRecTarget(a)
                       setRecActual(toMajorString(a.balance_minor, a.currency))
@@ -295,16 +365,20 @@ export function AccountsPage({ accounts, rates, baseCurrency, onRefresh }: Props
                       recDlgRef.current?.showModal()
                     }}
                   >
-                    <Scale size={15} /> {bi('Cocokkan Saldo', 'Reconcile')}
+                    <Scale size={14} aria-hidden="true" /> {bi('Cocokkan Saldo', 'Reconcile')}
                   </button>
                   {(a.type === 'bank' || a.type === 'savings') && (
                     <button
                       type="button"
-                      className="btn btn-ghost border border-[var(--border-hairline)] shrink-0 px-3"
+                      className={`inline-flex items-center justify-center gap-1 min-h-[38px] rounded-full text-[12px] font-semibold px-3.5 cursor-pointer border shrink-0 transition-colors ${
+                        st.dark
+                          ? 'bg-[#2EC37C]/20 hover:bg-[#2EC37C]/30 text-[#86EFAC] border-[#30D086]/36'
+                          : 'bg-[#E6F8EE] hover:bg-[#D4F3E1] text-[#15804D] border-[#B6E7CB]'
+                      }`}
                       onClick={() => openInterestDialog(a)}
                       title={bi('Atur bunga bank harian/bulanan', 'Configure bank interest')}
                     >
-                      <Percent size={14} /> {bi('Bunga', 'Yield')}
+                      <Percent size={13} aria-hidden="true" /> {bi('Bunga', 'Yield')}
                     </button>
                   )}
                 </div>

@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  Moon,
-  Sun,
   Wallet,
   Clock,
   Sparkles,
@@ -46,7 +44,7 @@ const ROTATING_PHRASES_EN = [
 ]
 
 export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
-  const { lang, setLang, isDark, toggleTheme, bi } = usePreferences()
+  const { lang, setLang, isDark, bi } = usePreferences()
   const [heroEmail, setHeroEmail] = useState('')
   const [previewTab, setPreviewTab] = useState<PreviewTab>('buckets')
   const [activeStep, setActiveStep] = useState(0)
@@ -253,17 +251,6 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
 
             <button
               type="button"
-              className="icon-square-btn rounded-full w-9 h-9 overflow-hidden"
-              onClick={(e) => toggleTheme(e)}
-              aria-label={isDark ? bi('Aktifkan mode terang', 'Switch to light mode') : bi('Aktifkan mode gelap', 'Switch to dark mode')}
-            >
-              <span key={isDark ? 'sun' : 'moon'} className="kasku-icon-swap">
-                {isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
-              </span>
-            </button>
-
-            <button
-              type="button"
               onClick={onGoLogin}
               className="hidden sm:inline-flex text-[13.5px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] bg-transparent border-0 px-3 py-2 cursor-pointer transition-colors"
             >
@@ -333,7 +320,6 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
               : 'radial-gradient(ellipse 54% 48% at 78% 20%, rgba(46, 195, 124, 0.15) 0%, transparent 62%), radial-gradient(ellipse 46% 42% at 14% 74%, rgba(71, 110, 242, 0.09) 0%, transparent 60%), #FFFFFF',
           }}
         >
-          <div className="kasku-bg-grid" aria-hidden="true" />
           <div className="relative z-10 max-w-[1220px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
             {/* Left Column: Generous breathing room, crisp kicker, kinetic display H1 */}
             <div className="lg:col-span-6 flex flex-col items-start gap-6">
@@ -699,7 +685,6 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
           onMouseEnter={() => setStepsPaused(true)}
           onMouseLeave={() => setStepsPaused(false)}
         >
-          <div className="kasku-bg-grid" aria-hidden="true" />
           <div className="relative z-10 max-w-[1140px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-6 flex flex-col gap-3">
               <h2 className="text-[28px] sm:text-[36px] font-semibold tracking-[-0.03em] leading-tight text-[var(--ink-primary)] mb-2">
@@ -783,7 +768,6 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
               : 'radial-gradient(ellipse 52% 48% at 18% 22%, rgba(46, 195, 124, 0.1) 0%, transparent 62%), radial-gradient(ellipse 46% 42% at 84% 80%, rgba(71, 110, 242, 0.075) 0%, transparent 60%), #FFFFFF',
           }}
         >
-          <div className="kasku-bg-grid" aria-hidden="true" />
           <div className="relative z-10 max-w-[1140px] mx-auto flex flex-col items-center gap-10">
             <div className="text-center max-w-[600px] flex flex-col gap-2">
               <h2 className="text-[28px] sm:text-[34px] font-semibold tracking-[-0.03em] text-[var(--ink-primary)] m-0">

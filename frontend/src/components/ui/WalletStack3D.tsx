@@ -6,7 +6,7 @@ import { usePreferences } from '../../lib/preferences'
 import { KasKuLogo } from '../KasKuLogo'
 import { TiltCard3D } from './TiltCard3D'
 
-function EmvChipSvg({ tone = 'gold' }: { tone?: 'gold' | 'silver' | 'emerald' }) {
+export function EmvChipSvg({ tone = 'gold' }: { tone?: 'gold' | 'silver' | 'emerald' }) {
   const gradId = `emv-${tone}`
   const stops =
     tone === 'gold'
@@ -30,7 +30,7 @@ function EmvChipSvg({ tone = 'gold' }: { tone?: 'gold' | 'silver' | 'emerald' })
   )
 }
 
-function ContactlessSvg({ dark = false }: { dark?: boolean }) {
+export function ContactlessSvg({ dark = false }: { dark?: boolean }) {
   const stroke = dark ? 'rgba(14,15,18,0.55)' : 'rgba(255,255,255,0.62)'
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
@@ -136,7 +136,7 @@ interface WalletDeck3DProps {
   onManage: () => void
 }
 
-function getCardStyle(idx: number) {
+export function getWalletCardStyle(idx: number) {
   const palette = [
     {
       bg: 'radial-gradient(ellipse 68% 68% at 96% 100%, rgba(46, 195, 124, 0.28) 0%, transparent 66%), linear-gradient(155deg, #171D20 0%, #0D0F12 100%)',
@@ -165,6 +165,8 @@ function getCardStyle(idx: number) {
   ]
   return palette[idx % palette.length]
 }
+
+const getCardStyle = getWalletCardStyle
 
 export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
   const { lang, bi } = usePreferences()

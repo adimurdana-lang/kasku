@@ -17,8 +17,6 @@ import {
   Settings,
   Search,
   Bell,
-  Sun,
-  Moon,
   BookOpen,
   BookMarked,
   CreditCard,
@@ -91,7 +89,7 @@ export function AppShell({
   floatingAiSlot,
   children,
 }: AppShellProps) {
-  const { lang, theme, toggleLang, isDark, toggleTheme, bi } = usePreferences()
+  const { lang, toggleLang, bi } = usePreferences()
   const [finOpen, setFinOpen] = useState(true)
   const [planOpen, setPlanOpen] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -711,9 +709,8 @@ export function AppShell({
         </div>
       </aside>
 
-      {/* Main Panel — Top Navbar + Ambient mesh canvas + architectural hairline grid */}
+      {/* Main Panel — Top Navbar + Ambient mesh canvas */}
       <div className="flex-1 min-w-0 md:h-full flex flex-col md:overflow-hidden relative" style={{ background: 'var(--bg-canvas-gradient)' }}>
-        <div className="kasku-bg-grid" aria-hidden="true" />
         {/* Top Navbar matching clean crisp opaque surface (zero GPU blur lag) */}
         <header className="sticky top-0 z-20 shrink-0 bg-[var(--header-bg)] border-b border-[var(--border-hairline)] px-4 sm:px-7 py-3.5 flex items-center justify-between gap-3 relative">
           {/* Left: Hamburger + Single page h1 (sm+) or compact brand mark (< sm) */}
@@ -755,11 +752,12 @@ export function AppShell({
               </span>
             </button>
 
-            <div className="hidden sm:flex items-center gap-2.5 min-w-0">
-              <h1 className="text-[18px] sm:text-[20px] font-bold leading-tight text-[var(--ink-primary)] m-0 whitespace-nowrap shrink-0">
+            {/* Single Live Clock cleanly visible in top header on both mobile & desktop */}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <h1 className="hidden sm:block text-[18px] sm:text-[20px] font-bold leading-tight text-[var(--ink-primary)] m-0 whitespace-nowrap shrink-0">
                 {pageTitle}
               </h1>
-              <LiveClock variant="header" className="hidden min-[1140px]:inline-flex" />
+              <LiveClock />
             </div>
           </div>
 
@@ -810,20 +808,6 @@ export function AppShell({
             >
               <span key={lang} className="kasku-icon-swap">
                 {lang.toUpperCase()}
-              </span>
-            </button>
-
-            {/* Dark / Light Mode Toggle */}
-            <button
-              type="button"
-              className="icon-square-btn overflow-hidden"
-              onClick={(e) => toggleTheme(e)}
-              aria-pressed={isDark}
-              title={isDark ? bi('Mode terang', 'Light mode') : bi('Mode gelap', 'Dark mode')}
-              aria-label={isDark ? bi('Aktifkan mode terang', 'Switch to light mode') : bi('Aktifkan mode gelap', 'Switch to dark mode')}
-            >
-              <span key={theme} className="kasku-icon-swap">
-                {isDark ? <Sun size={17} strokeWidth={1.8} aria-hidden="true" /> : <Moon size={17} strokeWidth={1.8} aria-hidden="true" />}
               </span>
             </button>
 
@@ -970,8 +954,8 @@ export function AppShell({
                 <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none" aria-hidden="true" />
               </form>
 
-              {/* Mobile Quick Toggles: Language, Theme, Privacy */}
-              <div className={`grid ${onStartTour ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'} gap-2 pb-3 mb-2 border-b border-[var(--border-hairline)]`}>
+              {/* Mobile Quick Toggles: Language, Privacy, Tour (theme lives in Settings) */}
+              <div className={`grid ${onStartTour ? 'grid-cols-3' : 'grid-cols-2'} gap-2 pb-3 mb-2 border-b border-[var(--border-hairline)]`}>
                 <button
                   type="button"
                   className="btn btn-secondary text-xs px-2"
@@ -982,12 +966,6 @@ export function AppShell({
                   <span key={lang} className="kasku-icon-swap font-bold">
                     {lang.toUpperCase()}
                   </span>
-                </button>
-                <button type="button" className="btn btn-secondary text-xs px-2" onClick={(e) => toggleTheme(e)}>
-                  <span key={theme} className="kasku-icon-swap">
-                    {isDark ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
-                  </span>
-                  <span>{isDark ? bi('Terang', 'Light') : bi('Gelap', 'Dark')}</span>
                 </button>
                 <button type="button" className="btn btn-secondary text-xs px-2" onClick={onTogglePrivacy}>
                   {privacyMode ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
@@ -1057,11 +1035,10 @@ export function AppShell({
           >
             {/* Full-width page title on mobile (< sm) so header toolbar stays airy */}
             {route !== 'overview' && (
-              <div className="sm:hidden mb-4 flex items-center justify-between gap-2">
+              <div className="sm:hidden mb-4">
                 <h1 className="text-[22px] font-bold leading-tight text-[var(--ink-primary)] m-0 truncate">
                   {pageTitle}
                 </h1>
-                <LiveClock variant="header" />
               </div>
             )}
             {children}

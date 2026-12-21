@@ -52,7 +52,6 @@ import { FutureSelfSimulator } from '../components/FutureSelfSimulator'
 import { KasKuMascot } from '../components/KasKuMascot'
 import { KasKuLogo } from '../components/KasKuLogo'
 import { VaultCard3D, WalletDeck3D } from '../components/ui/WalletStack3D'
-import { LiveClock } from '../components/ui/LiveClock'
 import type { DashSection } from '../lib/routing'
 import { DASH_SECTIONS } from '../lib/routing'
 import type { TxDraftInitial } from '../components/TransactionSheet'
@@ -505,32 +504,29 @@ export function DashboardPage({
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <LiveClock variant="hero" />
-            <button
-              type="button"
-              aria-expanded={showCalc}
-              onClick={() => setShowCalc((v) => !v)}
-              className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] hover:border-[var(--border-strong)] cursor-pointer transition-colors shrink-0"
+          <button
+            type="button"
+            aria-expanded={showCalc}
+            onClick={() => setShowCalc((v) => !v)}
+            className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] hover:border-[var(--border-strong)] cursor-pointer transition-colors shrink-0"
+          >
+            <span className="w-2 h-2 rounded-full bg-[#30D086] shrink-0" aria-hidden="true" />
+            <span className="text-[12px] font-medium text-[var(--ink-muted)]">
+              {bi('Jatah / Hari', 'Daily Limit')}
+            </span>
+            <span
+              className={`text-[13px] font-bold font-mono-num money-val ${
+                (summary?.safe_to_spend.daily_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
+              }`}
             >
-              <span className="w-2 h-2 rounded-full bg-[#30D086] shrink-0" aria-hidden="true" />
-              <span className="text-[12px] font-medium text-[var(--ink-muted)]">
-                {bi('Jatah / Hari', 'Daily Limit')}
-              </span>
-              <span
-                className={`text-[13px] font-bold font-mono-num money-val ${
-                  (summary?.safe_to_spend.daily_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
-                }`}
-              >
-                {formatMoney(summary?.safe_to_spend.daily_minor || 0, cur, lang)}
-              </span>
-              {showCalc ? (
-                <ChevronUp size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
-              ) : (
-                <ChevronDown size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
-              )}
-            </button>
-          </div>
+              {formatMoney(summary?.safe_to_spend.daily_minor || 0, cur, lang)}
+            </span>
+            {showCalc ? (
+              <ChevronUp size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
+            ) : (
+              <ChevronDown size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
+            )}
+          </button>
         </div>
 
         {/* Expandable Safe-to-Spend Calc Breakdown */}

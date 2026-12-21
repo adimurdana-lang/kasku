@@ -26,11 +26,22 @@ import {
   Lock,
   SlidersHorizontal,
   Compass,
+  Clock,
+  Fuel,
+  Monitor,
 } from 'lucide-react'
 import type { InviteCodeItem, PageRoute, SessionInfo, User } from '../types'
 import { api } from '../lib/api'
 import { CURRENCIES, toMajorString, toMinor } from '../lib/format'
-import { usePreferences } from '../lib/preferences'
+import {
+  FUEL_REGIONS,
+  TIMEZONE_OPTIONS,
+  getFuelRegion,
+  loadRegionalFuelPrices,
+  type FuelRegionId,
+  type TimeZonePref,
+} from '../lib/fuelBali'
+import { usePreferences, type ThemeMode } from '../lib/preferences'
 import { useToast } from '../lib/toast'
 import { CustomSelect } from '../components/ui/CustomSelect'
 import { MoneyInput } from '../components/ui/MoneyInput'
@@ -69,7 +80,22 @@ export function SettingsPage({
   onLogout,
   onNavigate,
 }: Props) {
-  const { lang, setLang, isDark, toggleTheme, bi } = usePreferences()
+  const {
+    lang,
+    setLang,
+    themeMode,
+    setThemeMode,
+    isDark,
+    timeZonePref,
+    resolvedTz,
+    setTimeZonePref,
+    fuelRegion,
+    setFuelRegion,
+    bi,
+  } = usePreferences()
+  const activeFuelRegion = getFuelRegion(fuelRegion)
+  const activeFuelPrices = loadRegionalFuelPrices(fuelRegion)
+  const activeTzOption = TIMEZONE_OPTIONS.find((t) => t.id === timeZonePref) || TIMEZONE_OPTIONS[0]
   const toast = useToast()
   const [tab, setTab] = useState<SettingsTab>('profile')
   const [name, setName] = useState(user.name)
@@ -511,21 +537,47 @@ export function SettingsPage({
             <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-[160px] flex-1">
                 <span className="w-9 h-9 rounded-[10px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-                  {isDark ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+                  {themeMode === 'system' ? (
+                    <Monitor size={17} aria-hidden="true" />
+                  ) : isDark ? (
+                    <Sun size={17} aria-hidden="true" />
+                  ) : (
+                    <Moon size={17} aria-hidden="true" />
+                  )}
                 </span>
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold text-[var(--ink-primary)]">{bi('Mode Gelap', 'Dark Mode')}</div>
+                  <div className="text-sm font-semibold text-[var(--ink-primary)]">{bi('Tema Tampilan', 'Appearance')}</div>
                   <div className="text-xs text-[var(--ink-muted)] mt-0.5">
-                    {bi('Nyaman dipakai malam hari.', 'Easy on the eyes at night.')}
+                    {themeMode === 'system'
+                      ? bi(
+                          `Ikuti sistem (saat ini ${isDark ? 'gelap' : 'terang'}).`,
+                          `Following device (currently ${isDark ? 'dark' : 'light'}).`,
+                        )
+                      : isDark
+                      ? bi('Mode gelap aktif.', 'Dark mode active.')
+                      : bi('Mode terang aktif.', 'Light mode active.')}
                   </div>
                 </div>
               </div>
-              <button type="button" className={isDark ? 'btn btn-primary rounded-full shrink-0' : 'btn btn-secondary rounded-full shrink-0'} onClick={(e) => toggleTheme(e)}>
-                <span key={isDark ? 'sun' : 'moon'} className="kasku-icon-swap">
-                  {isDark ? <Sun size={15} /> : <Moon size={15} />}
-                </span>
-                <span>{isDark ? bi('Terang', 'Light') : bi('Gelap', 'Dark')}</span>
-              </button>
+              <div className="seg-group rounded-full shrink-0" role="group" aria-label={bi('Pilih tema tampilan', 'Select theme')}>
+                {(
+                  [
+                    { id: 'system', label: bi('Sistem', 'System') },
+                    { id: 'light', label: bi('Terang', 'Light') },
+                    { id: 'dark', label: bi('Gelap', 'Dark') },
+                  ] as { id: ThemeMode; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="seg-btn rounded-full px-3"
+                    aria-pressed={themeMode === opt.id}
+                    onClick={(e) => setThemeMode(opt.id, e)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
@@ -546,6 +598,69 @@ export function SettingsPage({
               </button>
             </div>
           </div>
+
+          <section className="lg:col-span-12 surface-card p-6 flex flex-col gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Clock size={17} className="text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
+                <h2 className="text-base font-bold m-0">{bi('Zona Waktu & Wilayah Harga BBM', 'Time Zone & Fuel Region')}</h2>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold font-mono-num px-3 py-1 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] border border-[var(--accent-primary-border)]">
+                <Fuel size={12} aria-hidden="true" />
+                <span>
+                  Pertalite Rp{(activeFuelPrices.pertalite || 10_000).toLocaleString('id-ID')}/L · Pertamax Rp{(activeFuelPrices.pertamax || 15_950).toLocaleString('id-ID')}/L
+                </span>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-col gap-2.5">
+                <label htmlFor="set-timezone" className="text-xs font-semibold text-[var(--ink-secondary)]">
+                  {bi('Zona Waktu Jam KasKu', 'KasKu Clock Time Zone')}
+                </label>
+                <CustomSelect
+                  id="set-timezone"
+                  value={timeZonePref}
+                  onChange={(v) => setTimeZonePref(v as TimeZonePref)}
+                  ariaLabel={bi('Zona waktu', 'Time zone')}
+                  options={TIMEZONE_OPTIONS.map((t) => ({
+                    value: t.id,
+                    label: bi(t.labelId, t.labelEn),
+                    meta: t.offsetLabel,
+                  }))}
+                />
+                <div className="text-[11.5px] text-[var(--ink-muted)] leading-relaxed">
+                  {bi(
+                    `Aktif: ${resolvedTz.code} (${activeTzOption.coverageId}).`,
+                    `Active: ${resolvedTz.code} (${activeTzOption.coverageEn}).`,
+                  )}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-col gap-2.5">
+                <label htmlFor="set-fuel-region" className="text-xs font-semibold text-[var(--ink-secondary)]">
+                  {bi('Wilayah Referensi Harga BBM', 'Regional Fuel Price Reference')}
+                </label>
+                <CustomSelect
+                  id="set-fuel-region"
+                  value={fuelRegion}
+                  onChange={(v) => setFuelRegion(v as FuelRegionId)}
+                  ariaLabel={bi('Wilayah harga BBM', 'Fuel price region')}
+                  options={FUEL_REGIONS.map((r) => ({
+                    value: r.id,
+                    label: r.zones.includes(resolvedTz.code) ? `${r.label} (${resolvedTz.code})` : r.label,
+                    meta: `Pertamax Rp${r.prices.pertamax.toLocaleString('id-ID')}`,
+                  }))}
+                />
+                <div className="text-[11.5px] text-[var(--ink-muted)] leading-relaxed">
+                  {bi(
+                    `Cakupan: ${activeFuelRegion.provinces}. Dipakai otomatis di kalkulator bensin Catat Transaksi & Tagihan Rutin.`,
+                    `Covers: ${activeFuelRegion.provinces}. Used automatically in the fuel calculators.`,
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
 
           <div className="lg:col-span-12 surface-card p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-[200px] flex-1">

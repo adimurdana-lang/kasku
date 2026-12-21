@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react'
 import type { PageRoute } from '../types'
 import { getRouteTitles, usePreferences } from '../lib/preferences'
@@ -28,9 +28,9 @@ const TOUR_BY_ROUTE: Record<PageRoute, TourStep[]> = {
       titleId: 'Jam Keuangan Real-Time',
       titleEn: 'Live Finance Clock',
       bodyId:
-        'Waktu lokal selalu tampil sampai detik di header atas dan samping Jatah / Hari agar setiap pencatatan jelas tanggal dan jamnya.',
+        'Satu jam real-time selalu tampil di header atas. Ubah zona waktu (WIB/WITA/WIT) dan wilayah harga BBM di Pengaturan.',
       bodyEn:
-        'Live local time ticks to the second in the top bar and beside Daily Limit so every log stays anchored in time.',
+        'One live clock stays anchored in the top header. Switch time zone (WIB/WITA/WIT) and fuel region inside Settings.',
     },
     {
       selector: '[data-tour="kpi-balance"]',
@@ -544,6 +544,8 @@ export function GuidedTour({ open, route, initialSelector = null, onClose, onCom
   const routeTitles = getRouteTitles(lang)
   const [stepIdx, setStepIdx] = useState(0)
   const [rect, setRect] = useState<RectBox | null>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
+  const [cardH, setCardH] = useState(216)
   const [vp, setVp] = useState(() => ({
     w: typeof window !== 'undefined' ? window.innerWidth : 1280,
     h: typeof window !== 'undefined' ? window.innerHeight : 720,
@@ -622,16 +624,36 @@ export function GuidedTour({ open, route, initialSelector = null, onClose, onCom
       step.selector.includes('mob-menu-btn') ||
       (el ? window.getComputedStyle(el).position === 'fixed' : false)
     if (el && !isFixedTarget) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      const r = el.getBoundingClientRect()
+      const h = window.innerHeight
+      if (r.top < 80 || r.bottom > h - 96) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
     }
     measure()
-    const t1 = window.setTimeout(measure, 180)
-    const t2 = window.setTimeout(measure, 360)
+    const measuredH = cardRef.current?.offsetHeight
+    if (measuredH && measuredH > 80) setCardH(measuredH)
+    const t1 = window.setTimeout(() => {
+      measure()
+      const h1 = cardRef.current?.offsetHeight
+      if (h1 && h1 > 80) setCardH(h1)
+    }, 100)
+    const t2 = window.setTimeout(() => {
+      measure()
+      const h2 = cardRef.current?.offsetHeight
+      if (h2 && h2 > 80) setCardH(h2)
+    }, 260)
+    const t3 = window.setTimeout(() => {
+      measure()
+      const h3 = cardRef.current?.offsetHeight
+      if (h3 && h3 > 80) setCardH(h3)
+    }, 480)
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', measure, true)
     return () => {
       window.clearTimeout(t1)
       window.clearTimeout(t2)
+      window.clearTimeout(t3)
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', measure, true)
     }
@@ -656,28 +678,101 @@ export function GuidedTour({ open, route, initialSelector = null, onClose, onCom
   if (!open) return null
 
   const isLast = safeIdx === steps.length - 1
+  const gap = 14
+  const margin = 14
+  const cardW = Math.min(344, vp.w - margin * 2)
+  const estH = Math.max(160, Math.min(cardH, vp.h - 140))
 
-  // Safe-zone positioning: on mobile, never cover the 68px header or 64px bottom dock
-  const targetInBottomHalf = Boolean(rect && rect.top + rect.height / 2 > vp.h * 0.5)
-  const mobileCardStyle = targetInBottomHalf
-    ? { top: '76px', bottom: 'auto', left: '16px', right: '16px' }
-    : { top: 'auto', bottom: '82px', left: '16px', right: '16px' }
-
-  const cardW = Math.min(344, vp.w - 32)
-  const estCardH = 216
-  let cardTop = Math.round(vp.h / 2 - estCardH / 2)
+  type Side = 'bottom' | 'top' | 'right' | 'left' | 'center'
+  let side: Side = 'center'
+  let cardTop = Math.round(vp.h / 2 - estH / 2)
   let cardLeft = Math.round(vp.w / 2 - cardW / 2)
-  if (!isMobile && rect) {
-    const spaceBelow = vp.h - (rect.top + rect.height)
-    const spaceAbove = rect.top
-    if (spaceBelow >= estCardH + 20) {
-      cardTop = rect.top + rect.height + 14
-    } else if (spaceAbove >= estCardH + 20) {
-      cardTop = rect.top - estCardH - 14
+  let arrowStyle: Record<string, string> | null = null
+
+  if (rect) {
+    const targetCx = rect.left + rect.width / 2
+    const targetCy = rect.top + rect.height / 2
+    const spaceBelow = vp.h - (rect.top + rect.height) - (isMobile ? 84 : margin)
+    const spaceAbove = rect.top - (isMobile ? 72 : margin)
+    const spaceRight = vp.w - (rect.left + rect.width) - margin
+    const spaceLeft = rect.left - margin
+
+    const clampX = (x: number) => Math.max(margin, Math.min(vp.w - cardW - margin, x))
+    const clampY = (y: number, minY = margin, maxBottom = margin) =>
+      Math.max(minY, Math.min(vp.h - estH - maxBottom, y))
+
+    if (isMobile) {
+      cardLeft = Math.round((vp.w - cardW) / 2)
+      if (spaceBelow >= estH + gap) {
+        side = 'bottom'
+        cardTop = Math.round(rect.top + rect.height + gap)
+      } else if (spaceAbove >= estH + gap) {
+        side = 'top'
+        cardTop = Math.round(rect.top - estH - gap)
+      } else {
+        side = targetCy > vp.h * 0.5 ? 'top' : 'bottom'
+        cardTop = side === 'top' ? 74 : Math.max(74, vp.h - estH - 86)
+      }
     } else {
-      cardTop = Math.max(16, Math.min(vp.h - estCardH - 16, vp.h - estCardH - 24))
+      if (spaceBelow >= estH + gap) {
+        side = 'bottom'
+        cardTop = Math.round(rect.top + rect.height + gap)
+        cardLeft = Math.round(clampX(targetCx - cardW / 2))
+      } else if (spaceAbove >= estH + gap) {
+        side = 'top'
+        cardTop = Math.round(rect.top - estH - gap)
+        cardLeft = Math.round(clampX(targetCx - cardW / 2))
+      } else if (spaceRight >= cardW + gap) {
+        side = 'right'
+        cardLeft = Math.round(rect.left + rect.width + gap)
+        cardTop = Math.round(clampY(targetCy - estH / 2))
+      } else if (spaceLeft >= cardW + gap) {
+        side = 'left'
+        cardLeft = Math.round(rect.left - cardW - gap)
+        cardTop = Math.round(clampY(targetCy - estH / 2))
+      } else {
+        const bestVert = spaceBelow >= spaceAbove ? 'bottom' : 'top'
+        side = bestVert
+        cardLeft = Math.round(clampX(targetCx - cardW / 2))
+        cardTop =
+          bestVert === 'bottom'
+            ? Math.round(clampY(rect.top + rect.height + gap))
+            : Math.round(clampY(rect.top - estH - gap))
+      }
     }
-    cardLeft = Math.max(16, Math.min(vp.w - cardW - 16, rect.left + rect.width / 2 - cardW / 2))
+
+    // Crisp 10x10 rotated pointer arrow pointing straight at target center
+    const arrowClampX = Math.max(18, Math.min(cardW - 28, Math.round(targetCx - cardLeft - 5)))
+    const arrowClampY = Math.max(18, Math.min(estH - 28, Math.round(targetCy - cardTop - 5)))
+    if (side === 'bottom' && cardTop >= rect.top + rect.height - 2) {
+      arrowStyle = {
+        top: '-6px',
+        left: `${arrowClampX}px`,
+        borderTop: '1px solid var(--border-strong)',
+        borderLeft: '1px solid var(--border-strong)',
+      }
+    } else if (side === 'top' && cardTop + estH <= rect.top + 2) {
+      arrowStyle = {
+        bottom: '-6px',
+        left: `${arrowClampX}px`,
+        borderBottom: '1px solid var(--border-strong)',
+        borderRight: '1px solid var(--border-strong)',
+      }
+    } else if (side === 'right') {
+      arrowStyle = {
+        left: '-6px',
+        top: `${arrowClampY}px`,
+        borderBottom: '1px solid var(--border-strong)',
+        borderLeft: '1px solid var(--border-strong)',
+      }
+    } else if (side === 'left') {
+      arrowStyle = {
+        right: '-6px',
+        top: `${arrowClampY}px`,
+        borderTop: '1px solid var(--border-strong)',
+        borderRight: '1px solid var(--border-strong)',
+      }
+    }
   }
 
   return (
@@ -732,21 +827,28 @@ export function GuidedTour({ open, route, initialSelector = null, onClose, onCom
         />
       )}
 
-      {/* Floating Tour Card */}
+      {/* Floating Tour Card: outer wrapper uses explicit top/left (no transform clash with .kasku-popover-enter) */}
       <div
-        className={`kasku-popover-enter fixed surface-card p-4 border-[var(--border-strong)] shadow-[var(--shadow-float)] transition-[transform,opacity] duration-180 ease-out ${
-          isMobile ? '' : 'top-0 left-0'
-        }`}
-        style={
-          isMobile
-            ? { ...mobileCardStyle, zIndex: 92 }
-            : {
-                transform: `translate3d(${cardLeft}px, ${cardTop}px, 0)`,
-                width: `${cardW}px`,
-                zIndex: 92,
-              }
-        }
+        ref={cardRef}
+        className="fixed transition-[top,left] duration-200 ease-out"
+        style={{
+          top: `${cardTop}px`,
+          left: `${cardLeft}px`,
+          width: `${cardW}px`,
+          zIndex: 92,
+        }}
       >
+        <div
+          key={step.selector}
+          className="kasku-popover-enter relative surface-card p-4 border-[var(--border-strong)] shadow-[var(--shadow-float)]"
+        >
+          {arrowStyle && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute w-[10px] h-[10px] rotate-45 bg-[var(--bg-surface)]"
+              style={arrowStyle}
+            />
+          )}
         <div className="flex items-start justify-between gap-2">
           <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary)] min-w-0">
             <KasKuMascot mood="happy" size={26} />
@@ -822,6 +924,7 @@ export function GuidedTour({ open, route, initialSelector = null, onClose, onCom
               {!isLast && <ChevronRight size={14} aria-hidden="true" />}
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>
