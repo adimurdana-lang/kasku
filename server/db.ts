@@ -265,7 +265,9 @@ async function migrateUsersTable(client: DbClient): Promise<void> {
   ]
   for (const [col, ddl] of columns) {
     if (!existing.has(col)) {
-      await client.execute(`ALTER TABLE users ADD COLUMN ${col} ${ddl}`)
+      await client.execute(`ALTER TABLE users ADD COLUMN ${col} ${ddl}`).catch((err) => {
+        if (!String(err).toLowerCase().includes('duplicate column')) throw err
+      })
     }
   }
   const adminRes = await client.execute('SELECT COUNT(*) AS cnt FROM users WHERE is_admin = 1')
@@ -286,7 +288,9 @@ async function migrateRecurringRulesTable(client: DbClient): Promise<void> {
   ]
   for (const [col, ddl] of columns) {
     if (!existing.has(col)) {
-      await client.execute(`ALTER TABLE recurring_rules ADD COLUMN ${col} ${ddl}`)
+      await client.execute(`ALTER TABLE recurring_rules ADD COLUMN ${col} ${ddl}`).catch((err) => {
+        if (!String(err).toLowerCase().includes('duplicate column')) throw err
+      })
     }
   }
 }

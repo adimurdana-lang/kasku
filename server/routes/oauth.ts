@@ -377,7 +377,7 @@ export async function handleGoogleCallback(
       return c.redirect(`${errorBase}?oauth_error=failed`, 302)
     }
 
-    const userResp = await fetch('https://openidconnect.googleapis.com/userinfo', {
+    const userResp = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
       signal: AbortSignal.timeout(10_000),
     })
