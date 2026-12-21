@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Plus, Scale, RefreshCw, Trash2, X, Save } from 'lucide-react'
+import { Plus, Scale, RefreshCw, Trash2, X, Save, Percent } from 'lucide-react'
 import type { Account, ExchangeRate } from '../types'
 import { api } from '../lib/api'
 import {
@@ -31,6 +31,9 @@ export function AccountsPage({ accounts, rates, baseCurrency, onRefresh }: Props
   const [acctType, setAcctType] = useState<'cash' | 'bank' | 'ewallet' | 'savings'>('bank')
   const [currency, setCurrency] = useState(baseCurrency)
   const [initial, setInitial] = useState('0')
+  const [createRate, setCreateRate] = useState('')
+  const [createPayout, setCreatePayout] = useState<'none' | 'daily' | 'monthly'>('daily')
+  const [createTaxMode, setCreateTaxMode] = useState<'auto_id' | 'exempt' | 'tax_20'>('auto_id')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -53,12 +56,24 @@ export function AccountsPage({ accounts, rates, baseCurrency, onRefresh }: Props
   const [recNote, setRecNote] = useState('')
   const [recErr, setRecErr] = useState('')
 
+  const intDlgRef = useRef<HTMLDialogElement>(null)
+  const [intTarget, setIntTarget] = useState<Account | null>(null)
+  const [intRate, setIntRate] = useState('0')
+  const [intPayout, setIntPayout] = useState<'none' | 'daily' | 'monthly'>('daily')
+  const [intTaxMode, setIntTaxMode] = useState<'auto_id' | 'exempt' | 'tax_20'>('auto_id')
+  const [intErr, setIntErr] = useState('')
+
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
     const trimmed = name.trim()
     if (!trimmed) {
       setError(bi('Nama dompet wajib diisi.', 'Wallet name is required.'))
+      return
+    }
+    const rateVal = acctType === 'bank' || acctType === 'savings' ? Number(createRate) || 0 : 0
+    if (rateVal < 0 || rateVal > 50) {
+      setError(bi('Suku bunga harus antara 0% sampai 50% p.a.', 'Interest rate must be between 0% and 50% p.a.'))
       return
     }
     setBusy(true)
@@ -70,14 +85,56 @@ export function AccountsPage({ accounts, rates, baseCurrency, onRefresh }: Props
           type: acctType,
           currency,
           initial_balance_minor: toMinor(initial, currency),
+          interest_rate_pa: rateVal,
+          interest_payout: rateVal > 0 ? createPayout : 'none',
+          interest_tax_mode: createTaxMode,
         }),
       })
       setName('')
       setInitial('0')
+      setCreateRate('')
       toast.success(bi(`Dompet "${trimmed}" dibuat.`, `Wallet "${trimmed}" created.`))
       onRefresh()
     } catch (err: any) {
       setError(err?.message || bi('Gagal membuat dompet', 'Failed to create wallet'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openInterestDialog = (a: Account) => {
+    setIntTarget(a)
+    setIntRate(a.interest_rate_pa ? String(a.interest_rate_pa) : '3.5')
+    setIntPayout(a.interest_payout && a.interest_payout !== 'none' ? a.interest_payout : 'daily')
+    setIntTaxMode(a.interest_tax_mode || 'auto_id')
+    setIntErr('')
+    intDlgRef.current?.showModal()
+  }
+
+  const handleSaveInterest = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!intTarget) return
+    setIntErr('')
+    const r = Number(intRate)
+    if (!Number.isFinite(r) || r < 0 || r > 50) {
+      setIntErr(bi('Suku bunga harus antara 0% sampai 50% p.a.', 'Interest rate must be between 0% and 50% p.a.'))
+      return
+    }
+    setBusy(true)
+    try {
+      await api(`/api/accounts/${intTarget.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          interest_rate_pa: r,
+          interest_payout: r > 0 ? intPayout : 'none',
+          interest_tax_mode: intTaxMode,
+        }),
+      })
+      intDlgRef.current?.close()
+      toast.success(bi('Pengaturan bunga bank disimpan.', 'Bank interest settings saved.'))
+      onRefresh()
+    } catch (err: any) {
+      setIntErr(err?.message || bi('Gagal menyimpan bunga bank', 'Failed to save interest settings'))
     } finally {
       setBusy(false)
     }
@@ -212,20 +269,45 @@ export function AccountsPage({ accounts, rates, baseCurrency, onRefresh }: Props
                       ≈ {formatMoney(a.base_balance_minor, baseCurrency, lang)}
                     </div>
                   )}
+                  {(a.interest_rate_pa ?? 0) > 0 && a.interest_payout && a.interest_payout !== 'none' && (
+                    <div className="mt-2.5 rounded-[10px] bg-[var(--pos-bg)] border border-[var(--pos-border)] px-3 py-2 text-[11.5px] flex flex-col gap-0.5">
+                      <div className="font-semibold text-[var(--pos-text)] flex items-center gap-1.5">
+                        <Percent size={12} aria-hidden="true" />
+                        <span>
+                          {a.interest_rate_pa}% p.a. · {a.interest_payout === 'daily' ? bi('Cair harian', 'Daily') : bi('Cair bulanan', 'Monthly')}
+                        </span>
+                      </div>
+                      <div className="text-[var(--ink-secondary)] font-mono-num money-val">
+                        {bi('Est.', 'Est.')} +{formatMoney(a.est_daily_interest_minor || 0, a.currency, lang)}/{bi('hr', 'd')} · +{formatMoney(a.est_monthly_interest_minor || 0, a.currency, lang)}/{bi('bln', 'mo')}
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-secondary w-full"
-                  onClick={() => {
-                    setRecTarget(a)
-                    setRecActual(toMajorString(a.balance_minor, a.currency))
-                    setRecNote('')
-                    setRecErr('')
-                    recDlgRef.current?.showModal()
-                  }}
-                >
-                  <Scale size={15} /> {bi('Cocokkan Saldo', 'Reconcile Balance')}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-secondary flex-1"
+                    onClick={() => {
+                      setRecTarget(a)
+                      setRecActual(toMajorString(a.balance_minor, a.currency))
+                      setRecNote('')
+                      setRecErr('')
+                      recDlgRef.current?.showModal()
+                    }}
+                  >
+                    <Scale size={15} /> {bi('Cocokkan Saldo', 'Reconcile')}
+                  </button>
+                  {(a.type === 'bank' || a.type === 'savings') && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost border border-[var(--border-hairline)] shrink-0 px-3"
+                      onClick={() => openInterestDialog(a)}
+                      title={bi('Atur bunga bank harian/bulanan', 'Configure bank interest')}
+                    >
+                      <Percent size={14} /> {bi('Bunga', 'Yield')}
+                    </button>
+                  )}
+                </div>
               </div>
             )
           })}
@@ -268,6 +350,58 @@ export function AccountsPage({ accounts, rates, baseCurrency, onRefresh }: Props
             <label htmlFor="ac-init" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-2">{bi('Saldo Awal', 'Initial Balance')}</label>
             <MoneyInput id="ac-init" currency={currency} allowNegative value={initial} onChange={setInitial} placeholder={currency === 'IDR' ? '500.000' : '100.00'} />
           </div>
+          {(acctType === 'bank' || acctType === 'savings') && (
+            <div className="sm:col-span-5 grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-[var(--border-hairline)]">
+              <div>
+                <label htmlFor="ac-rate" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-2">
+                  {bi('Bunga % / tahun (opsional)', 'Interest % p.a. (optional)')}
+                </label>
+                <input
+                  id="ac-rate"
+                  type="number"
+                  step="0.05"
+                  min="0"
+                  max="50"
+                  value={createRate}
+                  onChange={(e) => setCreateRate(e.target.value)}
+                  placeholder="3.5"
+                  className="input-field font-mono-num"
+                />
+              </div>
+              <div>
+                <label htmlFor="ac-payout" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-2">
+                  {bi('Frekuensi cair bunga', 'Payout schedule')}
+                </label>
+                <CustomSelect
+                  id="ac-payout"
+                  value={createPayout}
+                  onChange={(v) => setCreatePayout(v as any)}
+                  ariaLabel={bi('Frekuensi cair bunga', 'Payout schedule')}
+                  options={[
+                    { value: 'daily', label: bi('Harian (SeaBank / Superbank)', 'Daily compounding') },
+                    { value: 'monthly', label: bi('Bulanan', 'Monthly') },
+                    { value: 'none', label: bi('Nonaktif', 'Disabled') },
+                  ]}
+                />
+              </div>
+              <div>
+                <label htmlFor="ac-tax" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-2">
+                  {bi('Aturan pajak bunga', 'Interest tax rule')}
+                </label>
+                <CustomSelect
+                  id="ac-tax"
+                  value={createTaxMode}
+                  onChange={(v) => setCreateTaxMode(v as any)}
+                  ariaLabel={bi('Aturan pajak bunga', 'Interest tax rule')}
+                  options={[
+                    { value: 'auto_id', label: bi('Otomatis (0% <= Rp7,5jt, 20% > Rp7,5jt)', 'Auto ID (0% <= 7.5M, 20% above)') },
+                    { value: 'exempt', label: bi('Selalu 0% (bebas pajak)', 'Always 0% (tax exempt)') },
+                    { value: 'tax_20', label: bi('Selalu potong pajak 20%', 'Always 20% tax') },
+                  ]}
+                />
+              </div>
+            </div>
+          )}
           <div className="sm:col-span-5 flex items-center justify-between gap-3 pt-1">
             {error ? <span role="alert" className="text-xs font-medium text-[var(--neg-text)]">{error}</span> : <span />}
             <button type="submit" className="btn btn-primary" disabled={busy}>
@@ -346,6 +480,85 @@ export function AccountsPage({ accounts, rates, baseCurrency, onRefresh }: Props
         onConfirm={handleDeleteConfirm}
         onCancel={() => setConfirmAcct(null)}
       />
+
+      {/* Bank Interest Dialog */}
+      <dialog
+        ref={intDlgRef}
+        className="modal-dialog"
+        aria-labelledby="int-title"
+        onClick={(e) => {
+          if (e.target === intDlgRef.current) intDlgRef.current?.close()
+        }}
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-hairline)]">
+          <h2 id="int-title" className="text-lg font-bold">
+            {bi('Atur Bunga Bank:', 'Bank Interest:')} {intTarget ? localizeAccountName(intTarget.name, lang) : ''}
+          </h2>
+          <button type="button" className="btn btn-ghost btn-icon" onClick={() => intDlgRef.current?.close()} aria-label={bi('Tutup', 'Close')}>
+            <X size={18} />
+          </button>
+        </div>
+        <form onSubmit={handleSaveInterest} noValidate className="p-6 flex flex-col gap-4">
+          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+            {bi(
+              'Bunga dihitung majemuk dari saldo harian dan otomatis dicatat ke kategori Bunga Bank saat kamu membuka KasKu (tanpa duplikat). Aturan pajak bank digital Indonesia: bebas pajak jika saldo <= Rp7,5 juta, PPh Final 20% dari bunga jika di atas Rp7,5 juta.',
+              'Interest compounds daily and is posted automatically to Bank Interest when you open KasKu (idempotent). Indonesia rule: 0% tax up to Rp7.5M, 20% PPh Final on interest above Rp7.5M.',
+            )}
+          </p>
+          <div>
+            <label htmlFor="int-rate" className="block text-xs font-semibold mb-2">
+              {bi('Suku bunga (% per tahun / p.a.)', 'Interest rate (% p.a.)')}
+            </label>
+            <input
+              id="int-rate"
+              type="number"
+              step="0.05"
+              min="0"
+              max="50"
+              value={intRate}
+              onChange={(e) => setIntRate(e.target.value)}
+              className="input-field font-mono-num text-base font-bold"
+            />
+          </div>
+          <div>
+            <label htmlFor="int-payout" className="block text-xs font-semibold mb-2">
+              {bi('Jadwal cair bunga', 'Payout schedule')}
+            </label>
+            <CustomSelect
+              id="int-payout"
+              value={intPayout}
+              onChange={(v) => setIntPayout(v as any)}
+              ariaLabel={bi('Jadwal cair bunga', 'Payout schedule')}
+              options={[
+                { value: 'daily', label: bi('Harian (compounding)', 'Daily (compounding)') },
+                { value: 'monthly', label: bi('Bulanan (akhir bulan)', 'Monthly (end of month)') },
+                { value: 'none', label: bi('Matikan bunga otomatis', 'Disable auto interest') },
+              ]}
+            />
+          </div>
+          <div>
+            <label htmlFor="int-tax" className="block text-xs font-semibold mb-2">
+              {bi('Potongan pajak PPh bunga', 'Interest tax mode')}
+            </label>
+            <CustomSelect
+              id="int-tax"
+              value={intTaxMode}
+              onChange={(v) => setIntTaxMode(v as any)}
+              ariaLabel={bi('Potongan pajak PPh bunga', 'Interest tax mode')}
+              options={[
+                { value: 'auto_id', label: bi('Otomatis (0% <= Rp7,5jt, 20% > Rp7,5jt)', 'Auto ID (0% <= 7.5M, 20% above)') },
+                { value: 'exempt', label: bi('Selalu 0% (tanpa potongan)', 'Always 0% (exempt)') },
+                { value: 'tax_20', label: bi('Selalu potong 20%', 'Always 20% tax') },
+              ]}
+            />
+          </div>
+          {intErr && <div role="alert" className="text-xs font-medium text-[var(--neg-text)] bg-[var(--neg-bg)] px-3.5 py-2.5 rounded-[9px]">{intErr}</div>}
+          <div className="flex gap-2.5 pt-1">
+            <button type="button" className="btn btn-secondary flex-1" onClick={() => intDlgRef.current?.close()}>{bi('Batal', 'Cancel')}</button>
+            <button type="submit" className="btn btn-primary flex-1" disabled={busy}>{bi('Simpan Bunga', 'Save Interest')}</button>
+          </div>
+        </form>
+      </dialog>
 
       {/* Reconcile Modal */}
       <dialog

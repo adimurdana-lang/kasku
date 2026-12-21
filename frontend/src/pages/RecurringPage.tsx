@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Plus, Play, Trash2, Pencil, X, Calendar, AlertTriangle, CheckCircle2, Pause } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Plus, Play, Trash2, Pencil, X, Calendar, AlertTriangle, CheckCircle2, Pause, Fuel } from 'lucide-react'
 import type { Account, Category, RecurringRule } from '../types'
 import { api } from '../lib/api'
 import {
@@ -13,6 +13,14 @@ import {
   toMajorString,
   toMinor,
 } from '../lib/format'
+import {
+  BALI_FUEL_PRESETS,
+  formatFuelNote,
+  isFuelLike,
+  loadBaliFuelPrices,
+  saveBaliFuelPrice,
+  type BaliFuelPreset,
+} from '../lib/fuelBali'
 import { usePreferences } from '../lib/preferences'
 import { useToast } from '../lib/toast'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -82,25 +90,81 @@ export function RecurringPage({
   const [confirmPay, setConfirmPay] = useState<RecurringRule | null>(null)
   const [dupMatch, setDupMatch] = useState<DuplicateMatch | null>(null)
 
+  // Pay / Fuel Modal State
+  const payDlgRef = useRef<HTMLDialogElement>(null)
+  const [payAmount, setPayAmount] = useState('')
+  const [payAccountId, setPayAccountId] = useState('')
+  const [payDate, setPayDate] = useState(todayIso())
+  const [payNote, setPayNote] = useState('')
+  const [payAdvanceDue, setPayAdvanceDue] = useState(true)
+  const [payFuelMode, setPayFuelMode] = useState(false)
+  const [fuelTypeId, setFuelTypeId] = useState<BaliFuelPreset['id']>('pertalite')
+  const [fuelPrices, setFuelPrices] = useState<Record<string, number>>(() => loadBaliFuelPrices())
+  const [fuelLiters, setFuelLiters] = useState('2.50')
+  const [payErr, setPayErr] = useState('')
+
   // Edit Dialog State
+  const editDlgRef = useRef<HTMLDialogElement>(null)
   const [editing, setEditing] = useState<RecurringRule | null>(null)
   const [editName, setEditName] = useState('')
   const [editAmount, setEditAmount] = useState('')
+  const [editAccountId, setEditAccountId] = useState('')
+  const [editCategoryId, setEditCategoryId] = useState('')
+  const [editFrequency, setEditFrequency] = useState<'weekly' | 'monthly' | 'yearly'>('monthly')
   const [editDue, setEditDue] = useState(todayIso())
   const [editTrialEnds, setEditTrialEnds] = useState('')
   const [editEss, setEditEss] = useState(true)
   const [editActive, setEditActive] = useState(true)
   const [editErr, setEditErr] = useState('')
+  const [creatingWorkCat, setCreatingWorkCat] = useState(false)
+
+  const hasWorkCategory = expenseCats.some((c) => c.name.toLowerCase().includes('kerja'))
+
+  const handleCreateWorkCategory = async (target: 'edit' | 'add') => {
+    setCreatingWorkCat(true)
+    try {
+      const res = await api<{ category?: { id: string } }>('/api/categories', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Kerja & AI',
+          kind: 'expense',
+          bucket: 'education',
+          color: '#4F46E5',
+          icon: 'briefcase',
+        }),
+      })
+      const newId = res?.category?.id
+      if (newId) {
+        if (target === 'edit') setEditCategoryId(newId)
+        else setCategoryId(newId)
+      }
+      toast.success(bi('Kategori "Kerja & AI" ditambahkan.', 'Category "Work & AI" added.'))
+      onRefresh()
+    } catch (e: any) {
+      toast.error(e?.message || bi('Gagal membuat kategori.', 'Failed to create category.'))
+    } finally {
+      setCreatingWorkCat(false)
+    }
+  }
 
   const openEdit = (r: RecurringRule) => {
     setEditing(r)
     setEditName(r.name)
     setEditAmount(toMajorString(r.amount_minor, r.currency))
+    setEditAccountId(r.account_id)
+    setEditCategoryId(r.category_id)
+    setEditFrequency(r.frequency)
     setEditDue(r.next_due_date)
     setEditTrialEnds(r.trial_ends_at || '')
     setEditEss(r.is_essential)
     setEditActive(r.is_active)
     setEditErr('')
+    setTimeout(() => editDlgRef.current?.showModal(), 0)
+  }
+
+  const closeEdit = () => {
+    editDlgRef.current?.close()
+    setEditing(null)
   }
 
   const handleSaveEdit = async (e: FormEvent) => {
@@ -111,7 +175,9 @@ export function RecurringPage({
       setEditErr(bi('Nama tagihan wajib diisi.', 'Bill name is required.'))
       return
     }
-    const amtMinor = toMinor(editAmount, editing.currency)
+    const selAcct = activeAccounts.find((a) => a.id === editAccountId)
+    const targetCur = selAcct?.currency || editing.currency
+    const amtMinor = toMinor(editAmount, targetCur)
     if (amtMinor <= 0) {
       setEditErr(bi('Nominal harus lebih dari 0.', 'Amount must be greater than 0.'))
       return
@@ -123,6 +189,10 @@ export function RecurringPage({
         body: JSON.stringify({
           name: editName.trim(),
           amount_minor: amtMinor,
+          account_id: editAccountId || editing.account_id,
+          category_id: editCategoryId || editing.category_id,
+          frequency: editFrequency,
+          day_of_month: Number(editDue.slice(8, 10)) || editing.day_of_month,
           next_due_date: editDue,
           trial_ends_at: editTrialEnds,
           is_essential: editEss,
@@ -130,7 +200,7 @@ export function RecurringPage({
         }),
       })
       toast.success(bi(`Tagihan "${editName.trim()}" diperbarui.`, `Bill "${editName.trim()}" updated.`))
-      setEditing(null)
+      closeEdit()
       onRefresh()
     } catch (e: any) {
       setEditErr(e?.message || bi('Gagal menyimpan perubahan.', 'Failed to update bill.'))
@@ -205,22 +275,99 @@ export function RecurringPage({
     await performCreate()
   }
 
-  const handlePayConfirm = async () => {
+  const openPayModal = (r: RecurringRule) => {
+    const fuelDetected = r.currency === 'IDR' && isFuelLike(r.name, r.category_name)
+    const prices = loadBaliFuelPrices()
+    setFuelPrices(prices)
+    setConfirmPay(r)
+    setPayFuelMode(fuelDetected)
+    setFuelTypeId('pertalite')
+    setPayAccountId(r.account_id || activeAccounts[0]?.id || '')
+    setPayDate(todayIso())
+    setPayAdvanceDue(!fuelDetected)
+    setPayErr('')
+    if (fuelDetected) {
+      const p = prices.pertalite || 10_000
+      const defaultRefuel = 25_000
+      const liters = defaultRefuel / p
+      setPayAmount(String(defaultRefuel))
+      setFuelLiters(liters.toFixed(2))
+      setPayNote(formatFuelNote('Pertalite', liters, p))
+    } else {
+      setPayAmount(toMajorString(r.amount_minor, r.currency))
+      setPayNote(r.name)
+    }
+    setTimeout(() => payDlgRef.current?.showModal(), 0)
+  }
+
+  const closePayModal = () => {
+    payDlgRef.current?.close()
+    setConfirmPay(null)
+  }
+
+  const syncFuelFromLiters = (nextLiterStr: string, nextFuelId: BaliFuelPreset['id'] = fuelTypeId, pricesMap = fuelPrices) => {
+    setFuelLiters(nextLiterStr)
+    const liters = Number(nextLiterStr.replace(',', '.'))
+    const preset = BALI_FUEL_PRESETS.find((x) => x.id === nextFuelId) || BALI_FUEL_PRESETS[0]
+    const price = pricesMap[preset.id] || preset.defaultPriceIdr
+    if (Number.isFinite(liters) && liters > 0) {
+      const total = Math.round(liters * price)
+      setPayAmount(String(total))
+      setPayNote(formatFuelNote(preset.shortLabel, liters, price))
+    }
+  }
+
+  const syncFuelFromAmount = (nextAmtStr: string) => {
+    setPayAmount(nextAmtStr)
+    if (!payFuelMode || !confirmPay) return
+    const total = toMinor(nextAmtStr, 'IDR')
+    const preset = BALI_FUEL_PRESETS.find((x) => x.id === fuelTypeId) || BALI_FUEL_PRESETS[0]
+    const price = fuelPrices[preset.id] || preset.defaultPriceIdr
+    if (total > 0 && price > 0) {
+      const liters = total / price
+      setFuelLiters(liters.toFixed(2))
+      setPayNote(formatFuelNote(preset.shortLabel, liters, price))
+    }
+  }
+
+  const handlePaySubmit = async (e: FormEvent) => {
+    e.preventDefault()
     if (!confirmPay) return
-    setErr('')
+    setPayErr('')
+    const selAcct = activeAccounts.find((a) => a.id === payAccountId)
+    const cur = selAcct?.currency || confirmPay.currency
+    const amtMinor = toMinor(payAmount, cur)
+    if (amtMinor <= 0) {
+      setPayErr(bi('Nominal harus lebih dari 0.', 'Amount must be greater than 0.'))
+      return
+    }
     setBusy(true)
     try {
-      await api(`/api/recurring/${confirmPay.id}/pay`, { method: 'POST' })
+      await api(`/api/recurring/${confirmPay.id}/pay`, {
+        method: 'POST',
+        body: JSON.stringify({
+          amount_minor: amtMinor,
+          account_id: payAccountId || confirmPay.account_id,
+          occurred_at: payDate,
+          note: payNote.trim() || confirmPay.name,
+          advance_due: payAdvanceDue,
+        }),
+      })
       toast.success(
-        bi(
-          `"${confirmPay.name}" tercatat (${formatMoney(confirmPay.amount_minor, confirmPay.currency, lang)}).`,
-          `"${confirmPay.name}" logged (${formatMoney(confirmPay.amount_minor, confirmPay.currency, lang)}).`,
-        ),
+        payAdvanceDue
+          ? bi(
+              `"${confirmPay.name}" tercatat (${formatMoney(amtMinor, cur, lang)}) & jatuh tempo dimajukan.`,
+              `"${confirmPay.name}" logged (${formatMoney(amtMinor, cur, lang)}) & due date advanced.`,
+            )
+          : bi(
+              `Pengisian "${confirmPay.name}" (${formatMoney(amtMinor, cur, lang)}) tercatat! Sisa budget bulan ini tetap terjaga.`,
+              `Partial entry "${confirmPay.name}" (${formatMoney(amtMinor, cur, lang)}) saved!`,
+            ),
       )
-      setConfirmPay(null)
+      closePayModal()
       onRefresh()
     } catch (e: any) {
-      setErr(e?.message || bi('Gagal mencatat tagihan rutin', 'Failed to record recurring bill'))
+      setPayErr(e?.message || bi('Gagal mencatat tagihan rutin', 'Failed to record recurring bill'))
     } finally {
       setBusy(false)
     }
@@ -451,6 +598,30 @@ export function RecurringPage({
                 <div className="text-xs text-[var(--ink-muted)] leading-relaxed">
                   {localizeCategoryName(r.category_name, lang)} · {localizeAccountName(r.account_name, lang)} · {localizeFrequency(r.frequency, lang)} · {bi('Jatuh tempo:', 'Due:')} {formatDateFull(r.next_due_date, lang)}
                 </div>
+                {(r.spent_this_month_minor || 0) > 0 && (() => {
+                  const spentMo = r.spent_this_month_minor || 0
+                  const remMo = Math.max(0, r.amount_minor - spentMo)
+                  const pctMo = r.amount_minor > 0 ? Math.min(100, Math.round((spentMo / r.amount_minor) * 100)) : 0
+                  return (
+                    <div className="flex flex-col gap-1 max-w-[360px] pt-0.5">
+                      <div className="bar-track h-[6px]">
+                        <div
+                          className="bar-fill"
+                          style={{
+                            width: `${pctMo}%`,
+                            backgroundColor: spentMo > r.amount_minor ? 'var(--neg-bar)' : 'var(--accent-primary)',
+                          }}
+                        />
+                      </div>
+                      <div className="text-[11px] font-mono-num text-[var(--ink-secondary)]">
+                        {bi(
+                          `Terpakai ${formatCompact(spentMo, r.currency, lang)} / ${formatCompact(r.amount_minor, r.currency, lang)} · sisa ${formatCompact(remMo, r.currency, lang)} (${r.payments_this_month_count || 1}x catat)`,
+                          `Used ${formatCompact(spentMo, r.currency, lang)} / ${formatCompact(r.amount_minor, r.currency, lang)} · left ${formatCompact(remMo, r.currency, lang)} (${r.payments_this_month_count || 1}x)`,
+                        )}
+                      </div>
+                    </div>
+                  )
+                })()}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -458,7 +629,7 @@ export function RecurringPage({
                   {formatMoney(r.amount_minor, r.currency, lang)}
                 </span>
                 {r.is_active && (
-                  <button type="button" className="btn btn-primary rounded-full min-h-[36px] px-4 text-xs" onClick={() => setConfirmPay(r)} disabled={busy}>
+                  <button type="button" className="btn btn-primary rounded-full min-h-[36px] px-4 text-xs" onClick={() => openPayModal(r)} disabled={busy}>
                     <Play size={13} aria-hidden="true" /> {bi('Catat', 'Log')}
                   </button>
                 )}
@@ -543,6 +714,16 @@ export function RecurringPage({
                 dotColor: c.color,
               }))}
             />
+            {!hasWorkCategory && (
+              <button
+                type="button"
+                disabled={creatingWorkCat}
+                onClick={() => handleCreateWorkCategory('add')}
+                className="mt-1.5 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+              >
+                + {bi('Buat kategori "Kerja & AI" (Antigravity)', 'Create "Work & AI" category')}
+              </button>
+            )}
           </div>
           <div>
             <label htmlFor="rec-due" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-2">{bi('Jatuh Tempo Berikutnya', 'Next Due Date')}</label>
@@ -585,40 +766,105 @@ export function RecurringPage({
         </form>
       </section>
 
-      {/* Edit Recurring Modal */}
-      {editing && (
-        <dialog
-          open
-          className="modal-dialog"
-          aria-labelledby="edit-rec-title"
-          style={{ position: 'fixed', inset: 0, zIndex: 50, boxShadow: 'var(--shadow-float)' }}
-        >
-          <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-hairline)]">
-            <h2 id="edit-rec-title" className="text-base font-bold">
-              {bi('Edit Tagihan Rutin', 'Edit Recurring Bill')}
-            </h2>
-            <button type="button" className="btn btn-ghost btn-icon" onClick={() => setEditing(null)} aria-label={bi('Tutup', 'Close')}>
-              <X size={18} />
-            </button>
-          </div>
-          <form onSubmit={handleSaveEdit} noValidate className="p-6 flex flex-col gap-4">
+      {/* Edit Recurring Modal (Full category, wallet, frequency support) */}
+      <dialog
+        ref={editDlgRef}
+        className="modal-dialog"
+        aria-labelledby="edit-rec-title"
+        onClick={(e) => {
+          if (e.target === editDlgRef.current) closeEdit()
+        }}
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-hairline)] shrink-0">
+          <h2 id="edit-rec-title" className="text-base font-bold">
+            {bi('Edit Tagihan Rutin', 'Edit Recurring Bill')}
+          </h2>
+          <button type="button" className="btn btn-ghost btn-icon" onClick={closeEdit} aria-label={bi('Tutup', 'Close')}>
+            <X size={18} />
+          </button>
+        </div>
+        {editing && (
+          <form onSubmit={handleSaveEdit} noValidate className="p-6 overflow-y-auto flex flex-col gap-4">
             <div>
               <label htmlFor="edit-rec-name" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Nama Tagihan', 'Bill Name')}</label>
               <input id="edit-rec-name" value={editName} onChange={(e) => setEditName(e.target.value)} className="input-field" />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="edit-rec-amt" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Nominal', 'Amount')} ({editing.currency})</label>
-                <MoneyInput id="edit-rec-amt" currency={editing.currency} value={editAmount} onChange={setEditAmount} />
+                <label htmlFor="edit-rec-amt" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                  {bi('Nominal Target', 'Target Amount')} ({activeAccounts.find((a) => a.id === editAccountId)?.currency || editing.currency})
+                </label>
+                <MoneyInput
+                  id="edit-rec-amt"
+                  currency={activeAccounts.find((a) => a.id === editAccountId)?.currency || editing.currency}
+                  value={editAmount}
+                  onChange={setEditAmount}
+                />
               </div>
               <div>
-                <label htmlFor="edit-rec-due" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Jatuh Tempo', 'Next Due')}</label>
-                <DatePicker id="edit-rec-due" value={editDue} onChange={setEditDue} align="right" ariaLabel={bi('Jatuh Tempo', 'Next Due')} />
+                <label htmlFor="edit-rec-freq" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Frekuensi', 'Frequency')}</label>
+                <CustomSelect
+                  id="edit-rec-freq"
+                  value={editFrequency}
+                  onChange={(v) => setEditFrequency(v as any)}
+                  ariaLabel={bi('Frekuensi', 'Frequency')}
+                  options={[
+                    { value: 'weekly', label: bi('Mingguan', 'Weekly') },
+                    { value: 'monthly', label: bi('Bulanan', 'Monthly') },
+                    { value: 'yearly', label: bi('Tahunan', 'Yearly') },
+                  ]}
+                />
               </div>
             </div>
-            <div>
-              <label htmlFor="edit-rec-trial" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Akhir Free Trial (opsional)', 'Free Trial End Date (optional)')}</label>
-              <DatePicker id="edit-rec-trial" value={editTrialEnds} onChange={setEditTrialEnds} allowClear ariaLabel={bi('Akhir Free Trial', 'Free Trial End Date')} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="edit-rec-acct" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Dompet Pembayaran', 'Payment Wallet')}</label>
+                <CustomSelect
+                  id="edit-rec-acct"
+                  value={editAccountId}
+                  onChange={setEditAccountId}
+                  ariaLabel={bi('Dompet Pembayaran', 'Payment Wallet')}
+                  options={activeAccounts.map((a) => ({
+                    value: a.id,
+                    label: localizeAccountName(a.name, lang),
+                    meta: a.currency,
+                  }))}
+                />
+              </div>
+              <div>
+                <label htmlFor="edit-rec-cat" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Kategori', 'Category')}</label>
+                <CustomSelect
+                  id="edit-rec-cat"
+                  value={editCategoryId}
+                  onChange={setEditCategoryId}
+                  ariaLabel={bi('Kategori', 'Category')}
+                  options={expenseCats.map((c) => ({
+                    value: c.id,
+                    label: localizeCategoryName(c.name, lang),
+                    dotColor: c.color,
+                  }))}
+                />
+                {!hasWorkCategory && (
+                  <button
+                    type="button"
+                    disabled={creatingWorkCat}
+                    onClick={() => handleCreateWorkCategory('edit')}
+                    className="mt-1.5 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                  >
+                    + {bi('Buat kategori "Kerja & AI"', 'Create "Work & AI" category')}
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="edit-rec-due" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Jatuh Tempo', 'Next Due')}</label>
+                <DatePicker id="edit-rec-due" value={editDue} onChange={setEditDue} align="left" ariaLabel={bi('Jatuh Tempo', 'Next Due')} />
+              </div>
+              <div>
+                <label htmlFor="edit-rec-trial" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Akhir Free Trial (opsional)', 'Free Trial End (optional)')}</label>
+                <DatePicker id="edit-rec-trial" value={editTrialEnds} onChange={setEditTrialEnds} allowClear align="right" ariaLabel={bi('Akhir Free Trial', 'Free Trial End Date')} />
+              </div>
             </div>
             <div className="p-3.5 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-col gap-3.5">
               <ToggleSwitch
@@ -638,37 +884,203 @@ export function RecurringPage({
             </div>
             {editErr && <div role="alert" className="text-xs font-medium text-[var(--neg-text)] bg-[var(--neg-bg)] px-3 py-2 rounded-[9px]">{editErr}</div>}
             <div className="flex gap-2.5 pt-1">
-              <button type="button" className="btn btn-secondary flex-1" onClick={() => setEditing(null)}>{bi('Batal', 'Cancel')}</button>
+              <button type="button" className="btn btn-secondary flex-1" onClick={closeEdit}>{bi('Batal', 'Cancel')}</button>
               <button type="submit" className="btn btn-primary flex-1" disabled={busy}>{bi('Simpan', 'Save')}</button>
             </div>
           </form>
-        </dialog>
-      )}
-      {editing && (
-        <div
-          className="fixed inset-0 z-40 bg-[#101921]/45"
-          onClick={() => setEditing(null)}
-          aria-hidden="true"
-        />
-      )}
+        )}
+      </dialog>
 
-      <ConfirmDialog
-        open={Boolean(confirmPay)}
-        tone="primary"
-        title={bi(`Catat tagihan "${confirmPay?.name}"?`, `Log bill "${confirmPay?.name}"?`)}
-        description={
-          confirmPay
-            ? bi(
-                `Nominal ${formatMoney(confirmPay.amount_minor, confirmPay.currency, lang)} akan dicatat keluar dari ${localizeAccountName(confirmPay.account_name, lang)} dan jadwal jatuh tempo maju otomatis.`,
-                `${formatMoney(confirmPay.amount_minor, confirmPay.currency, lang)} will be logged from ${localizeAccountName(confirmPay.account_name, lang)} and the next due date advances automatically.`,
-              )
-            : ''
-        }
-        confirmLabel={bi('Catat Sekarang', 'Log Now')}
-        busy={busy}
-        onConfirm={handlePayConfirm}
-        onCancel={() => setConfirmPay(null)}
-      />
+      {/* Pay / Bali Fuel Refuel Modal */}
+      <dialog
+        ref={payDlgRef}
+        className="modal-dialog"
+        aria-labelledby="pay-rec-title"
+        onClick={(e) => {
+          if (e.target === payDlgRef.current) closePayModal()
+        }}
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-hairline)] shrink-0">
+          <h2 id="pay-rec-title" className="text-base font-bold flex items-center gap-2">
+            {payFuelMode && <Fuel size={16} className="text-[var(--accent-primary)]" aria-hidden="true" />}
+            <span>{confirmPay ? bi(`Catat "${confirmPay.name}"`, `Log "${confirmPay.name}"`) : bi('Catat Tagihan', 'Log Bill')}</span>
+          </h2>
+          <button type="button" className="btn btn-ghost btn-icon" onClick={closePayModal} aria-label={bi('Tutup', 'Close')}>
+            <X size={18} />
+          </button>
+        </div>
+        {confirmPay && (
+          <form onSubmit={handlePaySubmit} noValidate className="p-6 overflow-y-auto flex flex-col gap-4">
+            {confirmPay.currency === 'IDR' && (
+              <div className="p-3 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
+                <ToggleSwitch
+                  id="pay-fuel-toggle"
+                  size="sm"
+                  checked={payFuelMode}
+                  onChange={(v) => {
+                    setPayFuelMode(v)
+                    if (v) {
+                      setPayAdvanceDue(false)
+                      const p = fuelPrices[fuelTypeId] || 10_000
+                      const liters = Number(fuelLiters.replace(',', '.')) || 2.5
+                      setPayAmount(String(Math.round(liters * p)))
+                      const preset = BALI_FUEL_PRESETS.find((x) => x.id === fuelTypeId) || BALI_FUEL_PRESETS[0]
+                      setPayNote(formatFuelNote(preset.shortLabel, liters, p))
+                    } else {
+                      setPayAdvanceDue(true)
+                      setPayAmount(toMajorString(confirmPay.amount_minor, confirmPay.currency))
+                      setPayNote(confirmPay.name)
+                    }
+                  }}
+                  label={bi('Mode BBM Bali (hitung per liter Pertalite / Pertamax)', 'Bali Fuel Mode (per-liter calculator)')}
+                />
+              </div>
+            )}
+
+            {payFuelMode && (
+              <div className="rounded-[12px] bg-[var(--accent-primary-soft)]/50 border border-[var(--accent-primary-border)] p-3.5 flex flex-col gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="pay-fuel-type" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                      {bi('Jenis BBM (Harga Bali)', 'Fuel Type (Bali)')}
+                    </label>
+                    <CustomSelect
+                      id="pay-fuel-type"
+                      value={fuelTypeId}
+                      onChange={(v) => {
+                        const fid = v as BaliFuelPreset['id']
+                        setFuelTypeId(fid)
+                        syncFuelFromLiters(fuelLiters, fid)
+                      }}
+                      ariaLabel={bi('Jenis BBM', 'Fuel type')}
+                      options={BALI_FUEL_PRESETS.map((p) => ({
+                        value: p.id,
+                        label: p.shortLabel,
+                        meta: `Rp${(fuelPrices[p.id] || p.defaultPriceIdr).toLocaleString('id-ID')}/L`,
+                      }))}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="pay-fuel-price" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                      {bi('Harga / Liter (Rp)', 'Price / Liter (IDR)')}
+                    </label>
+                    <input
+                      id="pay-fuel-price"
+                      type="number"
+                      min={1000}
+                      max={100000}
+                      step={50}
+                      value={fuelPrices[fuelTypeId] || 10000}
+                      onChange={(e) => {
+                        const nextP = Number(e.target.value) || 10000
+                        const nextMap = { ...fuelPrices, [fuelTypeId]: nextP }
+                        setFuelPrices(nextMap)
+                        saveBaliFuelPrice(fuelTypeId, nextP)
+                        syncFuelFromLiters(fuelLiters, fuelTypeId, nextMap)
+                      }}
+                      className="input-field font-mono-num font-semibold"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="pay-fuel-liters" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                    {bi('Jumlah Liter', 'Liters Filled')}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="pay-fuel-liters"
+                      type="number"
+                      step="0.01"
+                      min="0.1"
+                      max="200"
+                      value={fuelLiters}
+                      onChange={(e) => syncFuelFromLiters(e.target.value)}
+                      className="input-field font-mono-num font-semibold flex-1"
+                    />
+                    {[1.5, 2.0, 2.5, 3.0].map((l) => (
+                      <button
+                        key={l}
+                        type="button"
+                        onClick={() => syncFuelFromLiters(l.toFixed(2))}
+                        className="btn btn-secondary min-h-[34px] text-[11px] font-mono-num px-2.5 shrink-0"
+                      >
+                        {l}L
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="pay-rec-amt" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                  {bi('Nominal Dicatat', 'Amount to Log')} ({activeAccounts.find((a) => a.id === payAccountId)?.currency || confirmPay.currency})
+                </label>
+                <MoneyInput
+                  id="pay-rec-amt"
+                  currency={activeAccounts.find((a) => a.id === payAccountId)?.currency || confirmPay.currency}
+                  value={payAmount}
+                  onChange={syncFuelFromAmount}
+                />
+              </div>
+              <div>
+                <label htmlFor="pay-rec-acct" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                  {bi('Dompet', 'Wallet')}
+                </label>
+                <CustomSelect
+                  id="pay-rec-acct"
+                  value={payAccountId}
+                  onChange={setPayAccountId}
+                  ariaLabel={bi('Dompet pembayaran', 'Wallet')}
+                  options={activeAccounts.map((a) => ({
+                    value: a.id,
+                    label: localizeAccountName(a.name, lang),
+                    meta: formatCompact(a.balance_minor, a.currency, lang),
+                  }))}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="pay-rec-date" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                  {bi('Tanggal', 'Date')}
+                </label>
+                <DatePicker id="pay-rec-date" value={payDate} onChange={setPayDate} />
+              </div>
+              <div>
+                <label htmlFor="pay-rec-note" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                  {bi('Catatan', 'Note')}
+                </label>
+                <input id="pay-rec-note" value={payNote} onChange={(e) => setPayNote(e.target.value)} className="input-field" />
+              </div>
+            </div>
+
+            <div className="p-3 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
+              <ToggleSwitch
+                id="pay-rec-advance"
+                size="sm"
+                checked={payAdvanceDue}
+                onChange={setPayAdvanceDue}
+                label={bi('Selesaikan periode ini & geser jatuh tempo', 'Complete period & advance due date')}
+                description={bi(
+                  'Matikan untuk pengisian sebagian (mis. isi bensin berkali-kali dalam sebulan) agar jatah rutin tidak langsung hilang.',
+                  'Turn off for partial entries (e.g., multiple fuel refills per month).',
+                )}
+              />
+            </div>
+
+            {payErr && <div role="alert" className="text-xs font-medium text-[var(--neg-text)] bg-[var(--neg-bg)] px-3 py-2 rounded-[9px]">{payErr}</div>}
+            <div className="flex gap-2.5 pt-1">
+              <button type="button" className="btn btn-secondary flex-1" onClick={closePayModal}>{bi('Batal', 'Cancel')}</button>
+              <button type="submit" className="btn btn-primary flex-1" disabled={busy}>
+                {busy ? bi('Menyimpan...', 'Saving...') : bi('Catat Sekarang', 'Log Now')}
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
 
       <ConfirmDialog
         open={Boolean(confirmRule)}

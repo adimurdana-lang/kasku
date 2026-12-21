@@ -35,6 +35,7 @@ import {
   listAccounts,
   reconcileAccount,
   removeAccount,
+  triggerAccrueInterest,
   updateAccount,
 } from './routes/accounts.js'
 import {
@@ -209,7 +210,7 @@ export function createApp(opts: CreateAppOptions = {}) {
     c.json({
       ok: true,
       service: 'kasku-api',
-      version: '2.0.0',
+      version: '2.1.0',
       runtime: 'vercel-hono-turso',
     }),
   )
@@ -261,6 +262,7 @@ export function createApp(opts: CreateAppOptions = {}) {
   // Accounts
   app.get('/api/accounts', (c) => listAccounts(c, db))
   app.post('/api/accounts', (c) => createAccount(c, db))
+  app.post('/api/accounts/accrue-interest', (c) => triggerAccrueInterest(c, db))
   app.patch('/api/accounts/:id', (c) => updateAccount(c, db))
   app.delete('/api/accounts/:id', (c) => removeAccount(c, db))
   app.post('/api/accounts/:id/reconcile', (c) => reconcileAccount(c, db))

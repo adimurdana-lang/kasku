@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import type { Context } from 'hono'
 import type { InValue } from '@libsql/client'
 import type { DbClient } from '../db.js'
+import { ensureNamedCategory } from '../db.js'
 import { checkRateLimit, requireAuth } from '../auth.js'
 import { AppError } from '../error.js'
 import {
@@ -16,7 +17,18 @@ import {
 } from '../money.js'
 
 const VALID_TX_TYPES = ['income', 'expense', 'transfer', 'adjustment']
-const VALID_SOURCES = ['manual', 'ai_text', 'receipt_scan', 'csv_import', 'recurring', 'balance_check']
+const VALID_SOURCES = [
+  'manual',
+  'ai_text',
+  'receipt_scan',
+  'csv_import',
+  'recurring',
+  'balance_check',
+  'interest',
+  'transfer_fee',
+  'debt_payment',
+  'receivable',
+]
 
 export function csvSafeCell(val: string): string {
   const trimmed = val.replace(/^[\s\x00-\x1f]+/, '')
@@ -261,6 +273,52 @@ export async function createTransaction(c: Context, db: DbClient) {
   const rawSrc = String(req?.source ?? '').trim().toLowerCase()
   const source = VALID_SOURCES.includes(rawSrc) ? rawSrc : 'manual'
   const id = crypto.randomUUID()
+  const now = nowUnix()
+
+  let adminFeeMinor = 0
+  if (txType === 'transfer' && req?.admin_fee_minor !== undefined && req?.admin_fee_minor !== null && req?.admin_fee_minor !== '') {
+    const rawFee = Math.trunc(Number(req.admin_fee_minor))
+    if (!Number.isFinite(rawFee) || rawFee < 0) {
+      throw AppError.badRequest('Biaya admin transfer tidak boleh negatif')
+    }
+    adminFeeMinor = validateAmountBound(rawFee)
+  }
+
+  let feeTxId: string | null = null
+  if (txType === 'transfer' && adminFeeMinor > 0) {
+    const feeCatId = await ensureNamedCategory(db, user.id, {
+      name: 'Biaya Admin',
+      kind: 'expense',
+      bucket: 'needs',
+      color: '#64748B',
+      icon: 'receipt',
+    })
+    const [feeFx, feeBase] = await convertToBaseForUser(db, user.id, adminFeeMinor, currency, user.base_currency)
+    feeTxId = crypto.randomUUID()
+    const feeNote = note ? `Biaya admin transfer: ${note}` : 'Biaya admin transfer'
+    await db.batch(
+      [
+        {
+          sql: `INSERT INTO transactions (
+                  id, user_id, type, account_id, to_account_id, category_id,
+                  amount_minor, currency, to_amount_minor, fx_rate_to_base, base_amount_minor,
+                  occurred_at, note, source, receipt_path, worth_it, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+          args: [id, user.id, txType, accountId, toAccountId, categoryId, amountMinor, currency, toAmountMinor, fxRate, baseAmt, occurredAt, note, source, worthIt, now],
+        },
+        {
+          sql: `INSERT INTO transactions (
+                  id, user_id, type, account_id, to_account_id, category_id,
+                  amount_minor, currency, to_amount_minor, fx_rate_to_base, base_amount_minor,
+                  occurred_at, note, source, receipt_path, worth_it, created_at
+                ) VALUES (?, ?, 'expense', ?, NULL, ?, ?, ?, NULL, ?, ?, ?, ?, 'transfer_fee', NULL, NULL, ?)`,
+          args: [feeTxId, user.id, accountId, feeCatId, adminFeeMinor, currency, feeFx, feeBase, occurredAt, feeNote, now],
+        },
+      ],
+      'write',
+    )
+    return c.json({ id, base_amount_minor: baseAmt, fee_transaction_id: feeTxId }, 201)
+  }
 
   // Zero-storage cloud mode: do not persist external receipt filenames on new transactions
   await db.execute({
@@ -269,10 +327,10 @@ export async function createTransaction(c: Context, db: DbClient) {
             amount_minor, currency, to_amount_minor, fx_rate_to_base, base_amount_minor,
             occurred_at, note, source, receipt_path, worth_it, created_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
-    args: [id, user.id, txType, accountId, toAccountId, categoryId, amountMinor, currency, toAmountMinor, fxRate, baseAmt, occurredAt, note, source, worthIt, nowUnix()],
+    args: [id, user.id, txType, accountId, toAccountId, categoryId, amountMinor, currency, toAmountMinor, fxRate, baseAmt, occurredAt, note, source, worthIt, now],
   })
 
-  return c.json({ id, base_amount_minor: baseAmt }, 201)
+  return c.json({ id, base_amount_minor: baseAmt, fee_transaction_id: null }, 201)
 }
 
 export async function updateTransaction(c: Context, db: DbClient) {

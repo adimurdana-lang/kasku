@@ -1,6 +1,8 @@
 import crypto from 'node:crypto'
 import type { Context } from 'hono'
+import type { InStatement } from '@libsql/client'
 import type { DbClient } from '../db.js'
+import { ensureNamedCategory } from '../db.js'
 import type { AuthUser } from '../auth.js'
 import { checkRateLimit, requireAuth } from '../auth.js'
 import { AppError } from '../error.js'
@@ -8,6 +10,7 @@ import {
   computeAccountBalances,
   convertToBaseForUser,
   currentMonthIso,
+  daysInMonth,
   nowUnix,
   todayIso,
   validateAmountBound,
@@ -15,6 +18,153 @@ import {
   validateIsoDate,
 } from '../money.js'
 import { extractGeminiText, GEMINI_MODELS, resolveGeminiKey } from './ai.js'
+
+export function addMonthsIso(isoDate: string, months: number): string {
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number)
+  const totalMonths = (y * 12 + (m - 1)) + Math.trunc(months)
+  const ny = Math.floor(totalMonths / 12)
+  const nm = (totalMonths % 12) + 1
+  const maxD = daysInMonth(ny, nm)
+  const nd = Math.min(Math.max(1, d || 1), maxD)
+  return `${ny}-${String(nm).padStart(2, '0')}-${String(nd).padStart(2, '0')}`
+}
+
+function diffDaysIso(fromIso: string, toIso: string): number {
+  const [fy, fm, fd] = fromIso.slice(0, 10).split('-').map(Number)
+  const [ty, tm, td] = toIso.slice(0, 10).split('-').map(Number)
+  const a = Date.UTC(fy, fm - 1, fd)
+  const b = Date.UTC(ty, tm - 1, td)
+  return Math.round((b - a) / 86_400_000)
+}
+
+export interface DebtCoverage {
+  liquid_cash_minor: number
+  due_this_month_minor: number
+  total_remaining_debt_minor: number
+  shortfall_this_month_minor: number
+  shortfall_total_minor: number
+  nearest_due_date: string | null
+  nearest_due_name: string | null
+  nearest_due_amount_minor: number
+  days_to_nearest_due: number
+  daily_needed_minor: number
+  severity: 'ok' | 'warn' | 'critical'
+}
+
+export async function computeDebtCoverage(
+  db: DbClient,
+  user: AuthUser,
+  month?: string,
+): Promise<DebtCoverage> {
+  const refMonth = month || currentMonthIso()
+  const [my, mm] = refMonth.split('-').map(Number)
+  const endOfMonth = `${refMonth}-${String(daysInMonth(my, mm)).padStart(2, '0')}`
+  const today = todayIso()
+
+  const balances = await computeAccountBalances(db, user.id)
+  const acctsRes = await db.execute({
+    sql: 'SELECT id, currency, initial_balance_minor FROM accounts WHERE user_id = ? AND is_archived = 0',
+    args: [user.id],
+  })
+  let liquidCash = 0
+  for (const r of acctsRes.rows) {
+    const bal = balances.get(String(r.id)) ?? Number(r.initial_balance_minor ?? 0)
+    const [, baseBal] = await convertToBaseForUser(db, user.id, bal, String(r.currency), user.base_currency)
+    liquidCash += baseBal
+  }
+
+  const [dRes, iRes] = await Promise.all([
+    db.execute({
+      sql: `SELECT id, name, remaining_minor, monthly_installment_minor, currency, due_date
+            FROM debts WHERE user_id = ? AND status = 'active'`,
+      args: [user.id],
+    }),
+    db.execute({
+      sql: `SELECT debt_id, due_date, amount_minor, paid_minor, status
+            FROM debt_installments
+            WHERE user_id = ? AND status != 'paid'
+            ORDER BY due_date ASC, installment_no ASC`,
+      args: [user.id],
+    }),
+  ])
+
+  const instByDebt = new Map<string, Array<{ due_date: string; rem: number }>>()
+  for (const r of iRes.rows) {
+    const debtId = String(r.debt_id)
+    const rem = Math.max(0, Number(r.amount_minor ?? 0) - Number(r.paid_minor ?? 0))
+    if (rem <= 0) continue
+    const list = instByDebt.get(debtId) ?? []
+    list.push({ due_date: String(r.due_date), rem })
+    instByDebt.set(debtId, list)
+  }
+
+  let totalRemainingDebt = 0
+  let dueThisMonth = 0
+  let nearestDueDate: string | null = null
+  let nearestDueName: string | null = null
+  let nearestDueAmt = 0
+
+  for (const r of dRes.rows) {
+    const id = String(r.id)
+    const name = String(r.name)
+    const currency = String(r.currency)
+    const remaining = Number(r.remaining_minor ?? 0)
+    const monthly = Number(r.monthly_installment_minor ?? 0)
+    const dueDate = r.due_date !== null && r.due_date !== undefined ? String(r.due_date) : null
+    if (remaining <= 0) continue
+
+    const [, baseRem] = await convertToBaseForUser(db, user.id, remaining, currency, user.base_currency)
+    totalRemainingDebt += baseRem
+
+    const debtInsts = instByDebt.get(id)
+    if (debtInsts && debtInsts.length > 0) {
+      for (const item of debtInsts) {
+        const [, baseItem] = await convertToBaseForUser(db, user.id, item.rem, currency, user.base_currency)
+        if (item.due_date <= endOfMonth) {
+          dueThisMonth += baseItem
+        }
+        if (nearestDueDate === null || item.due_date < nearestDueDate) {
+          nearestDueDate = item.due_date
+          nearestDueName = name
+          nearestDueAmt = baseItem
+        }
+      }
+    } else {
+      const legacyDueAmt = Math.min(remaining, monthly > 0 ? monthly : remaining)
+      const [, baseLegacy] = await convertToBaseForUser(db, user.id, legacyDueAmt, currency, user.base_currency)
+      if (!dueDate || dueDate <= endOfMonth) {
+        dueThisMonth += baseLegacy
+      }
+      if (dueDate && (nearestDueDate === null || dueDate < nearestDueDate)) {
+        nearestDueDate = dueDate
+        nearestDueName = name
+        nearestDueAmt = baseLegacy
+      }
+    }
+  }
+
+  const usableCash = Math.max(0, liquidCash)
+  const shortfallThisMonth = Math.max(0, dueThisMonth - usableCash)
+  const shortfallTotal = Math.max(0, totalRemainingDebt - usableCash)
+  const daysToNearest = nearestDueDate ? Math.max(1, diffDaysIso(today, nearestDueDate)) : 1
+  const dailyNeeded = shortfallThisMonth > 0 ? Math.ceil(shortfallThisMonth / daysToNearest) : 0
+  const severity: 'ok' | 'warn' | 'critical' =
+    shortfallThisMonth > 0 ? 'critical' : shortfallTotal > 0 ? 'warn' : 'ok'
+
+  return {
+    liquid_cash_minor: liquidCash,
+    due_this_month_minor: dueThisMonth,
+    total_remaining_debt_minor: totalRemainingDebt,
+    shortfall_this_month_minor: shortfallThisMonth,
+    shortfall_total_minor: shortfallTotal,
+    nearest_due_date: nearestDueDate,
+    nearest_due_name: nearestDueName,
+    nearest_due_amount_minor: nearestDueAmt,
+    days_to_nearest_due: nearestDueDate ? Math.max(0, diffDaysIso(today, nearestDueDate)) : 0,
+    daily_needed_minor: dailyNeeded,
+    severity,
+  }
+}
 
 async function computeIncomeBasis(db: DbClient, user: AuthUser): Promise<number> {
   if (user.monthly_income_minor > 0) return user.monthly_income_minor
@@ -37,17 +187,57 @@ async function computeIncomeBasis(db: DbClient, user: AuthUser): Promise<number>
 
 export async function listDebts(c: Context, db: DbClient) {
   const user = await requireAuth(c, db)
-  const res = await db.execute({
-    sql: `SELECT id, name, lender, kind, principal_minor, remaining_minor,
-                 monthly_installment_minor, interest_rate_pct, currency, due_date,
-                 note, status, created_at
-          FROM debts
-          WHERE user_id = ?
-          ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END,
-                   remaining_minor DESC,
-                   created_at DESC`,
-    args: [user.id],
-  })
+  const [res, instRes] = await Promise.all([
+    db.execute({
+      sql: `SELECT id, name, lender, kind, principal_minor, remaining_minor,
+                   monthly_installment_minor, interest_rate_pct, currency, due_date,
+                   note, status, created_at
+            FROM debts
+            WHERE user_id = ?
+            ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END,
+                     remaining_minor DESC,
+                     created_at DESC`,
+      args: [user.id],
+    }),
+    db.execute({
+      sql: `SELECT id, debt_id, installment_no, due_date, amount_minor, paid_minor, status, paid_at
+            FROM debt_installments
+            WHERE user_id = ?
+            ORDER BY installment_no ASC`,
+      args: [user.id],
+    }),
+  ])
+
+  const instMap = new Map<
+    string,
+    Array<{
+      id: string
+      installment_no: number
+      due_date: string
+      amount_minor: number
+      paid_minor: number
+      remaining_minor: number
+      status: string
+      paid_at: string | null
+    }>
+  >()
+  for (const ir of instRes.rows) {
+    const did = String(ir.debt_id)
+    const amt = Number(ir.amount_minor ?? 0)
+    const paid = Number(ir.paid_minor ?? 0)
+    const arr = instMap.get(did) ?? []
+    arr.push({
+      id: String(ir.id),
+      installment_no: Number(ir.installment_no ?? 1),
+      due_date: String(ir.due_date),
+      amount_minor: amt,
+      paid_minor: paid,
+      remaining_minor: Math.max(0, amt - paid),
+      status: String(ir.status),
+      paid_at: ir.paid_at !== null && ir.paid_at !== undefined ? String(ir.paid_at) : null,
+    })
+    instMap.set(did, arr)
+  }
 
   const debts = []
   let totalRemaining = 0
@@ -55,38 +245,52 @@ export async function listDebts(c: Context, db: DbClient) {
   let paylaterMonthly = 0
 
   for (const r of res.rows) {
+    const id = String(r.id)
     const remaining = Number(r.remaining_minor ?? 0)
     const monthly = Number(r.monthly_installment_minor ?? 0)
     const currency = String(r.currency)
     const kind = String(r.kind)
     const status = String(r.status)
+    const insts = instMap.get(id) ?? []
+    const paidCount = insts.filter((x) => x.status === 'paid').length
+    const nextInst = insts.find((x) => x.status !== 'paid') ?? null
+    const effectiveMo = nextInst ? nextInst.remaining_minor : monthly
     const [, baseRem] = await convertToBaseForUser(db, user.id, remaining, currency, user.base_currency)
-    const [, baseMo] = await convertToBaseForUser(db, user.id, monthly, currency, user.base_currency)
+    const [, baseMo] = await convertToBaseForUser(db, user.id, effectiveMo, currency, user.base_currency)
     if (status === 'active') {
       totalRemaining += baseRem
       totalMonthly += baseMo
       if (kind === 'paylater') paylaterMonthly += baseMo
     }
     debts.push({
-      id: String(r.id),
+      id,
       name: String(r.name),
       lender: String(r.lender),
       kind,
       principal_minor: Number(r.principal_minor ?? 0),
       remaining_minor: remaining,
-      monthly_installment_minor: monthly,
+      monthly_installment_minor: effectiveMo,
       interest_rate_pct: Number(r.interest_rate_pct ?? 0),
       currency,
       base_remaining_minor: baseRem,
       base_monthly_installment_minor: baseMo,
-      due_date: r.due_date !== null && r.due_date !== undefined ? String(r.due_date) : null,
+      due_date: nextInst
+        ? nextInst.due_date
+        : r.due_date !== null && r.due_date !== undefined
+        ? String(r.due_date)
+        : null,
       note: String(r.note ?? ''),
       status,
       created_at: Number(r.created_at ?? 0),
+      installments: insts,
+      total_installments_count: insts.length,
+      paid_installments_count: paidCount,
+      next_installment: nextInst,
     })
   }
 
   const incomeBasis = await computeIncomeBasis(db, user)
+  const coverage = await computeDebtCoverage(db, user)
   const paylaterRatioPct =
     incomeBasis > 0
       ? Math.round((paylaterMonthly / incomeBasis) * 1000) / 10
@@ -111,6 +315,7 @@ export async function listDebts(c: Context, db: DbClient) {
       paylater_ratio_pct: paylaterRatioPct,
       total_debt_ratio_pct: totalDebtRatioPct,
       status,
+      coverage,
     },
   })
 }
@@ -128,6 +333,57 @@ export async function createDebt(c: Context, db: DbClient) {
   }
   const rawKind = String(req?.kind || 'paylater').trim().toLowerCase()
   const kind = rawKind === 'personal' || rawKind === 'installment' ? rawKind : 'paylater'
+  const rate = Number(req?.interest_rate_pct ?? 0)
+  if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+    throw AppError.badRequest('Bunga harus antara 0% sampai 100%.')
+  }
+  const currency = validateCurrency(String(req?.currency || user.base_currency))
+  const rawDueDate =
+    req?.due_date && String(req.due_date).trim() ? validateIsoDate(String(req.due_date)) : null
+  const note = [...String(req?.note ?? '').trim()].slice(0, 300).join('')
+  const id = crypto.randomUUID()
+  const now = nowUnix()
+
+  if (Array.isArray(req?.installments) && req.installments.length > 0) {
+    if (req.installments.length > 60) {
+      throw AppError.badRequest('Maksimal 60 bulan jadwal cicilan.')
+    }
+    const baseDue = rawDueDate || todayIso()
+    const normalizedInsts: Array<{ no: number; dueDate: string; amountMinor: number }> = []
+    let sumAmt = 0
+    for (let i = 0; i < req.installments.length; i++) {
+      const item = req.installments[i]
+      const amt = validateAmountBound(Math.trunc(Number(item?.amount_minor ?? 0)))
+      if (amt <= 0) {
+        throw AppError.badRequest(`Nominal cicilan bulan ke-${i + 1} harus lebih dari 0.`)
+      }
+      const dStr =
+        item?.due_date && String(item.due_date).trim()
+          ? validateIsoDate(String(item.due_date))
+          : addMonthsIso(baseDue, i)
+      normalizedInsts.push({ no: i + 1, dueDate: dStr, amountMinor: amt })
+      sumAmt += amt
+    }
+    const first = normalizedInsts[0]
+    const stmts: InStatement[] = [
+      {
+        sql: `INSERT INTO debts (
+                id, user_id, name, lender, kind, principal_minor, remaining_minor,
+                monthly_installment_minor, interest_rate_pct, currency, due_date, note, status, created_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+        args: [id, user.id, name, lender, kind, sumAmt, sumAmt, first.amountMinor, rate, currency, first.dueDate, note, now],
+      },
+      ...normalizedInsts.map((inst) => ({
+        sql: `INSERT INTO debt_installments (
+                id, debt_id, user_id, installment_no, due_date, amount_minor, paid_minor, status, paid_at, created_at
+              ) VALUES (?, ?, ?, ?, ?, ?, 0, 'pending', NULL, ?)`,
+        args: [crypto.randomUUID(), id, user.id, inst.no, inst.dueDate, inst.amountMinor, now],
+      })),
+    ]
+    await db.batch(stmts, 'write')
+    return c.json({ id, principal_minor: sumAmt, installments_count: normalizedInsts.length }, 201)
+  }
+
   const principal = validateAmountBound(Math.trunc(Number(req?.principal_minor ?? 0)))
   if (principal <= 0) throw AppError.badRequest('Total pokok utang harus lebih dari 0.')
   let monthly = principal
@@ -136,22 +392,13 @@ export async function createDebt(c: Context, db: DbClient) {
     if (v < 0) throw AppError.badRequest('Cicilan bulanan tidak boleh negatif.')
     monthly = validateAmountBound(v)
   }
-  const rate = Number(req?.interest_rate_pct ?? 0)
-  if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
-    throw AppError.badRequest('Bunga harus antara 0% sampai 100%.')
-  }
-  const currency = validateCurrency(String(req?.currency || user.base_currency))
-  const dueDate =
-    req?.due_date && String(req.due_date).trim() ? validateIsoDate(String(req.due_date)) : null
-  const note = [...String(req?.note ?? '').trim()].slice(0, 300).join('')
-  const id = crypto.randomUUID()
 
   await db.execute({
     sql: `INSERT INTO debts (
             id, user_id, name, lender, kind, principal_minor, remaining_minor,
             monthly_installment_minor, interest_rate_pct, currency, due_date, note, status, created_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
-    args: [id, user.id, name, lender, kind, principal, principal, monthly, rate, currency, dueDate, note, nowUnix()],
+    args: [id, user.id, name, lender, kind, principal, principal, monthly, rate, currency, rawDueDate, note, now],
   })
   return c.json({ id }, 201)
 }
@@ -239,7 +486,7 @@ export async function payDebt(c: Context, db: DbClient) {
       : todayIso()
 
   const ex = await db.execute({
-    sql: 'SELECT name, lender, remaining_minor, currency, status FROM debts WHERE id = ? AND user_id = ?',
+    sql: 'SELECT name, lender, remaining_minor, monthly_installment_minor, currency, due_date, status FROM debts WHERE id = ? AND user_id = ?',
     args: [id, user.id],
   })
   const row = ex.rows[0]
@@ -256,14 +503,87 @@ export async function payDebt(c: Context, db: DbClient) {
   })
   if (acctRes.rows.length === 0) throw AppError.badRequest('Dompet pembayaran tidak ditemukan.')
 
-  const catRes = await db.execute({
-    sql: "SELECT id FROM categories WHERE user_id = ? AND kind = 'expense' AND bucket = 'needs' AND is_archived = 0 LIMIT 1",
-    args: [user.id],
-  })
-  const catId = catRes.rows[0]?.id ? String(catRes.rows[0].id) : null
+  let catId: string
+  const requestedCatId = req?.category_id ? String(req.category_id).trim() : ''
+  if (requestedCatId) {
+    const cCheck = await db.execute({
+      sql: "SELECT id FROM categories WHERE id = ? AND user_id = ? AND kind = 'expense'",
+      args: [requestedCatId, user.id],
+    })
+    if (!cCheck.rows[0]?.id) throw AppError.badRequest('Kategori pengeluaran tidak valid.')
+    catId = String(cCheck.rows[0].id)
+  } else {
+    catId = await ensureNamedCategory(db, user.id, {
+      name: 'Cicilan & Utang',
+      kind: 'expense',
+      bucket: 'needs',
+      color: '#B83232',
+      icon: 'credit-card',
+    })
+  }
+
   const currency = String(row.currency)
+  const curDue = row.due_date !== null && row.due_date !== undefined ? String(row.due_date) : null
+  const curMo = Number(row.monthly_installment_minor ?? 0)
   const [fxRate, baseAmt] = await convertToBaseForUser(db, user.id, payAmt, currency, user.base_currency)
-  const newRemaining = Math.max(0, remaining - payAmt)
+
+  // Allocate payment across unpaid installment schedule rows if present
+  const instRes = await db.execute({
+    sql: `SELECT id, installment_no, due_date, amount_minor, paid_minor, status
+          FROM debt_installments
+          WHERE debt_id = ? AND user_id = ?
+          ORDER BY installment_no ASC`,
+    args: [id, user.id],
+  })
+  const preferredInstId = req?.installment_id ? String(req.installment_id).trim() : ''
+  const stmts: InStatement[] = []
+  let nextDueDate: string | null = curDue
+  let nextMonthlyMinor = curMo
+  let newRemaining = Math.max(0, remaining - payAmt)
+
+  if (instRes.rows.length > 0) {
+    const insts = instRes.rows.map((r) => ({
+      id: String(r.id),
+      no: Number(r.installment_no ?? 1),
+      dueDate: String(r.due_date),
+      amount: Number(r.amount_minor ?? 0),
+      paid: Number(r.paid_minor ?? 0),
+      status: String(r.status),
+    }))
+    const orderedUnpaid = insts
+      .filter((x) => x.status !== 'paid' && x.amount > x.paid)
+      .sort((a, b) => {
+        if (preferredInstId) {
+          if (a.id === preferredInstId) return -1
+          if (b.id === preferredInstId) return 1
+        }
+        return a.no - b.no
+      })
+    let left = payAmt
+    for (const item of orderedUnpaid) {
+      if (left <= 0) break
+      const itemRem = item.amount - item.paid
+      const apply = Math.min(left, itemRem)
+      item.paid += apply
+      item.status = item.paid >= item.amount ? 'paid' : 'partial'
+      left -= apply
+      stmts.push({
+        sql: 'UPDATE debt_installments SET paid_minor = ?, status = ?, paid_at = ? WHERE id = ? AND user_id = ?',
+        args: [item.paid, item.status, occurredAt, item.id, user.id],
+      })
+    }
+    const stillUnpaid = insts.filter((x) => x.status !== 'paid' && x.amount > x.paid)
+    newRemaining = stillUnpaid.reduce((acc, x) => acc + (x.amount - x.paid), 0)
+    if (stillUnpaid.length > 0) {
+      nextDueDate = stillUnpaid[0].dueDate
+      nextMonthlyMinor = stillUnpaid[0].amount - stillUnpaid[0].paid
+    } else {
+      nextMonthlyMinor = 0
+    }
+  } else if (newRemaining > 0 && curDue) {
+    nextDueDate = addMonthsIso(curDue, 1)
+  }
+
   const newStatus = newRemaining === 0 ? 'paid' : 'active'
   const noteTxt =
     req?.note && String(req.note).trim()
@@ -271,22 +591,20 @@ export async function payDebt(c: Context, db: DbClient) {
       : `Bayar cicilan ${String(row.name)} (${String(row.lender)})`
   const txId = crypto.randomUUID()
 
-  await db.batch(
-    [
-      {
-        sql: `INSERT INTO transactions (id, user_id, type, account_id, category_id, amount_minor, currency, fx_rate_to_base, base_amount_minor, occurred_at, note, source, created_at)
-              VALUES (?, ?, 'expense', ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?)`,
-        args: [txId, user.id, accountId, catId, payAmt, currency, fxRate, baseAmt, occurredAt, noteTxt, nowUnix()],
-      },
-      {
-        sql: 'UPDATE debts SET remaining_minor = ?, status = ? WHERE id = ? AND user_id = ?',
-        args: [newRemaining, newStatus, id, user.id],
-      },
-    ],
-    'write',
+  stmts.unshift(
+    {
+      sql: `INSERT INTO transactions (id, user_id, type, account_id, category_id, amount_minor, currency, fx_rate_to_base, base_amount_minor, occurred_at, note, source, created_at)
+            VALUES (?, ?, 'expense', ?, ?, ?, ?, ?, ?, ?, ?, 'debt_payment', ?)`,
+      args: [txId, user.id, accountId, catId, payAmt, currency, fxRate, baseAmt, occurredAt, noteTxt, nowUnix()],
+    },
+    {
+      sql: 'UPDATE debts SET remaining_minor = ?, monthly_installment_minor = ?, due_date = ?, status = ? WHERE id = ? AND user_id = ?',
+      args: [newRemaining, nextMonthlyMinor, nextDueDate, newStatus, id, user.id],
+    },
   )
 
-  return c.json({ ok: true, transaction_id: txId, remaining_minor: newRemaining, status: newStatus })
+  await db.batch(stmts, 'write')
+  return c.json({ ok: true, transaction_id: txId, remaining_minor: newRemaining, due_date: nextDueDate, status: newStatus })
 }
 
 export async function analyzeDebts(

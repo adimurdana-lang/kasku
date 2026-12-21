@@ -218,6 +218,18 @@ export async function initDatabase(client: DbClient, dbUrl?: string): Promise<vo
       status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','partial','settled')),
       created_at INTEGER NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS debt_installments (
+      id TEXT PRIMARY KEY,
+      debt_id TEXT NOT NULL REFERENCES debts(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      installment_no INTEGER NOT NULL,
+      due_date TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      paid_minor INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','partial','paid')),
+      paid_at TEXT,
+      created_at INTEGER NOT NULL
+    )`,
     `CREATE TABLE IF NOT EXISTS rate_limits (
       key TEXT PRIMARY KEY,
       window_start INTEGER NOT NULL,
@@ -228,6 +240,7 @@ export async function initDatabase(client: DbClient, dbUrl?: string): Promise<vo
   await client.batch(schemaStatements, 'write')
   await migrateUsersTable(client)
   await migrateRecurringRulesTable(client)
+  await migrateAccountsTable(client)
 
   const indexStatements = [
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_budgets_bucket ON monthly_budgets(user_id, month, bucket) WHERE category_id IS NULL`,
@@ -240,6 +253,8 @@ export async function initDatabase(client: DbClient, dbUrl?: string): Promise<vo
     `CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)`,
     `CREATE INDEX IF NOT EXISTS idx_invite_codes_code ON invite_codes(code)`,
     `CREATE INDEX IF NOT EXISTS idx_debts_user ON debts(user_id, status)`,
+    `CREATE INDEX IF NOT EXISTS idx_debt_inst_debt ON debt_installments(debt_id, installment_no)`,
+    `CREATE INDEX IF NOT EXISTS idx_debt_inst_user_due ON debt_installments(user_id, status, due_date)`,
     `CREATE INDEX IF NOT EXISTS idx_receivables_user ON receivables(user_id, status)`,
     `CREATE INDEX IF NOT EXISTS idx_audit_created ON admin_audit_logs(created_at DESC)`,
   ]
@@ -293,6 +308,45 @@ async function migrateRecurringRulesTable(client: DbClient): Promise<void> {
       })
     }
   }
+}
+
+async function migrateAccountsTable(client: DbClient): Promise<void> {
+  const info = await client.execute('PRAGMA table_info(accounts)')
+  const existing = new Set(info.rows.map((r) => String(r.name)))
+  const columns: [string, string][] = [
+    ['interest_rate_pa', 'REAL NOT NULL DEFAULT 0.0'],
+    ['interest_payout', "TEXT NOT NULL DEFAULT 'none'"],
+    ['interest_tax_mode', "TEXT NOT NULL DEFAULT 'auto_id'"],
+    ['last_interest_date', 'TEXT'],
+  ]
+  for (const [col, ddl] of columns) {
+    if (!existing.has(col)) {
+      await client.execute(`ALTER TABLE accounts ADD COLUMN ${col} ${ddl}`).catch((err) => {
+        if (!String(err).toLowerCase().includes('duplicate column')) throw err
+      })
+    }
+  }
+}
+
+export async function ensureNamedCategory(
+  exec: DbExecutor,
+  userId: string,
+  opts: { name: string; kind: 'income' | 'expense'; bucket: string | null; color: string; icon: string },
+): Promise<string> {
+  const ex = await exec.execute({
+    sql: `SELECT id FROM categories
+          WHERE user_id = ? AND kind = ? AND LOWER(name) = LOWER(?)
+          LIMIT 1`,
+    args: [userId, opts.kind, opts.name],
+  })
+  if (ex.rows[0]?.id) return String(ex.rows[0].id)
+  const id = crypto.randomUUID()
+  await exec.execute({
+    sql: `INSERT INTO categories (id, user_id, name, kind, bucket, color, icon, is_archived)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 0)`,
+    args: [id, userId, opts.name, opts.kind, opts.bucket, opts.color, opts.icon],
+  })
+  return id
 }
 
 export async function seedExchangeRates(client: DbClient): Promise<void> {
@@ -421,11 +475,15 @@ export async function seedUserDefaults(
     ['Kuota & Utilitas', 'expense', 'needs', '#4E5560', 'wifi'],
     ['Buku & Kuliah', 'expense', 'education', '#1D4ED8', 'book-open'],
     ['Tools & Hardware', 'expense', 'education', '#334155', 'cpu'],
+    ['Kerja & AI', 'expense', 'education', '#4F46E5', 'briefcase'],
     ['Jajan & Nongkrong', 'expense', 'hedon', '#B45309', 'coffee'],
     ['Hobi & Game', 'expense', 'hedon', '#B83232', 'gamepad-2'],
     ['Tabungan & Dana Darurat', 'expense', 'savings', '#0F5132', 'piggy-bank'],
+    ['Cicilan & Utang', 'expense', 'needs', '#B83232', 'credit-card'],
+    ['Biaya Admin', 'expense', 'needs', '#64748B', 'receipt'],
     ['Uang Bulanan', 'income', null, '#137A50', 'wallet'],
     ['Gaji / Proyek', 'income', null, '#15803D', 'briefcase'],
+    ['Bunga Bank', 'income', null, '#0F766E', 'trending-up'],
     ['Lainnya', 'income', null, '#4E5560', 'plus-circle'],
   ]
 

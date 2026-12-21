@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { currentMonth, formatMonthLabel } from '../../lib/format'
-import { computePopoverLayout } from '../../lib/popoverPosition'
+import { computeFixedPopoverLayout } from '../../lib/popoverPosition'
 import { usePreferences } from '../../lib/preferences'
 
 interface MonthPickerProps {
@@ -37,6 +37,7 @@ export function MonthPicker({
   const { lang, bi } = usePreferences()
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [openUp, setOpenUp] = useState(false)
   const [panelStyle, setPanelStyle] = useState<CSSProperties>({})
@@ -49,10 +50,18 @@ export function MonthPicker({
     const [y] = (value || currentMonth()).split('-').map(Number)
     if (y) setViewYear(y)
 
+    const panel = panelRef.current
+    try {
+      if (panel && typeof panel.showPopover === 'function' && !panel.matches(':popover-open')) {
+        panel.showPopover()
+      }
+    } catch {
+      /* fallback for older browsers */
+    }
     const updatePos = () => {
       const rect = triggerRef.current?.getBoundingClientRect()
       if (!rect) return
-      const layout = computePopoverLayout(rect, 260, 290, align)
+      const layout = computeFixedPopoverLayout(rect, 260, 295, align)
       setOpenUp(layout.openUp)
       setPanelStyle(layout.style)
     }
@@ -79,6 +88,13 @@ export function MonthPicker({
       window.removeEventListener('scroll', updatePos, { capture: true })
       document.removeEventListener('mousedown', onOutside)
       document.removeEventListener('keydown', onKey)
+      try {
+        if (panel && typeof panel.hidePopover === 'function' && panel.matches(':popover-open')) {
+          panel.hidePopover()
+        }
+      } catch {
+        /* ignore */
+      }
     }
   }, [open, value, align])
 
@@ -140,11 +156,13 @@ export function MonthPicker({
 
       {open && (
         <div
+          ref={panelRef}
+          popover="manual"
           role="dialog"
           aria-label={ariaLabel || bi('Pilih bulan dan tahun', 'Pick month and year')}
           style={panelStyle}
-          className={`absolute z-50 p-3.5 rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[var(--shadow-float)] ${
-            openUp ? 'bottom-[calc(100%+8px)] kasku-popover-up' : 'top-[calc(100%+8px)] kasku-popover-enter'
+          className={`kasku-top-popover fixed z-[999] overflow-y-auto p-3.5 rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[var(--shadow-float)] ${
+            openUp ? 'kasku-popover-up' : 'kasku-popover-enter'
           }`}
         >
           <div className="flex items-center justify-between mb-3">

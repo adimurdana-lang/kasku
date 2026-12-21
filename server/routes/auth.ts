@@ -25,9 +25,10 @@ import {
   verifyPassword,
 } from '../auth.js'
 import { AppError } from '../error.js'
-import { currentMonthIso, nowUnix, validateAmountBound, validateCurrency } from '../money.js'
+import { currentMonthIso, nowUnix, todayIso, validateAmountBound, validateCurrency, validateIsoDate } from '../money.js'
 import { writeAudit } from './admin.js'
 import { maskKey } from './ai.js'
+import { addMonthsIso } from './debts.js'
 
 function isGoogleEnabled(env: Record<string, string | undefined>): boolean {
   return Boolean(env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim())
@@ -577,11 +578,36 @@ export async function completeOnboarding(c: Context, db: DbClient) {
         if (!rname || [...rname].length > 80 || amtRaw <= 0) continue
         const amt = validateAmountBound(amtRaw)
         const targetBucket = String(item?.bucket || 'needs')
-        let catRes = await tx.execute({
-          sql: `SELECT id FROM categories
-                WHERE user_id = ? AND kind = 'expense' AND bucket = ? AND is_archived = 0 LIMIT 1`,
-          args: [user.id, targetBucket],
-        })
+        const rLow = rname.toLowerCase()
+        const preferTerms =
+          /bensin|fuel|transport|pertalite|pertamax|bbm/.test(rLow)
+            ? ['bensin', 'transport']
+            : /kuota|wifi|internet|kost|sewa|listrik|data|rent|dorm/.test(rLow)
+            ? ['kuota', 'utilitas']
+            : /skincare|perawatan|care/.test(rLow)
+            ? ['skincare', 'perawatan']
+            : /langganan|digital|antigravity|kerja|ai|subs|subscription/.test(rLow)
+            ? ['kerja', 'tools', 'hobi']
+            : []
+        let catRes: { rows: Array<Record<string, unknown>> } = { rows: [] }
+        for (const term of preferTerms) {
+          const found = await tx.execute({
+            sql: `SELECT id FROM categories
+                  WHERE user_id = ? AND kind = 'expense' AND LOWER(name) LIKE ? AND is_archived = 0 LIMIT 1`,
+            args: [user.id, `%${term}%`],
+          })
+          if (found.rows.length > 0) {
+            catRes = found
+            break
+          }
+        }
+        if (catRes.rows.length === 0) {
+          catRes = await tx.execute({
+            sql: `SELECT id FROM categories
+                  WHERE user_id = ? AND kind = 'expense' AND bucket = ? AND is_archived = 0 LIMIT 1`,
+            args: [user.id, targetBucket],
+          })
+        }
         if (catRes.rows.length === 0) {
           catRes = await tx.execute({
             sql: `SELECT id FROM categories WHERE user_id = ? AND kind = 'expense' AND is_archived = 0 LIMIT 1`,
@@ -615,6 +641,64 @@ export async function completeOnboarding(c: Context, db: DbClient) {
             now,
           ],
         })
+      }
+    }
+
+    if (Array.isArray(req?.debts)) {
+      for (const item of req.debts.slice(0, 6)) {
+        const dname = String(item?.name ?? '').trim()
+        const lender = String(item?.lender ?? 'PayLater').trim() || 'PayLater'
+        if (!dname || [...dname].length > 100) continue
+        const rawKind = String(item?.kind || 'paylater').toLowerCase()
+        const dkind = rawKind === 'personal' || rawKind === 'installment' ? rawKind : 'paylater'
+        const baseDue =
+          item?.due_date && String(item.due_date).trim()
+            ? validateIsoDate(String(item.due_date))
+            : todayIso()
+        const rawInsts = Array.isArray(item?.installments) ? item.installments.slice(0, 36) : []
+        const insts: Array<{ no: number; dueDate: string; amountMinor: number }> = []
+        let sumAmt = 0
+        for (let i = 0; i < rawInsts.length; i++) {
+          const amtRaw = Math.trunc(Number(rawInsts[i]?.amount_minor ?? 0))
+          if (amtRaw <= 0) continue
+          const amt = validateAmountBound(amtRaw)
+          const due =
+            rawInsts[i]?.due_date && String(rawInsts[i].due_date).trim()
+              ? validateIsoDate(String(rawInsts[i].due_date))
+              : addMonthsIso(baseDue, insts.length)
+          insts.push({ no: insts.length + 1, dueDate: due, amountMinor: amt })
+          sumAmt += amt
+        }
+        if (insts.length === 0 || sumAmt <= 0) continue
+        const debtId = crypto.randomUUID()
+        await tx.execute({
+          sql: `INSERT INTO debts (
+                  id, user_id, name, lender, kind, principal_minor, remaining_minor,
+                  monthly_installment_minor, interest_rate_pct, currency, due_date, note, status, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'active', ?)`,
+          args: [
+            debtId,
+            user.id,
+            dname,
+            lender.slice(0, 100),
+            dkind,
+            sumAmt,
+            sumAmt,
+            insts[0].amountMinor,
+            baseCurrency,
+            insts[0].dueDate,
+            'Dicatat saat setup awal',
+            now,
+          ],
+        })
+        for (const inst of insts) {
+          await tx.execute({
+            sql: `INSERT INTO debt_installments (
+                    id, debt_id, user_id, installment_no, due_date, amount_minor, paid_minor, status, paid_at, created_at
+                  ) VALUES (?, ?, ?, ?, ?, ?, 0, 'pending', NULL, ?)`,
+            args: [crypto.randomUUID(), debtId, user.id, inst.no, inst.dueDate, inst.amountMinor, now],
+          })
+        }
       }
     }
 
@@ -748,9 +832,11 @@ export async function exportBackup(c: Context, db: DbClient) {
   const user = await requireAuth(c, db)
   await checkRateLimit(db, `export:${user.id}`, 300, 20)
 
-  const [accountsRes, catsRes, budgetsRes, recRes, coolRes, txRes, debtsRes, recvRes] = await Promise.all([
+  const [accountsRes, catsRes, budgetsRes, recRes, coolRes, txRes, debtsRes, debtInstRes, recvRes] = await Promise.all([
     db.execute({
-      sql: 'SELECT id, name, type, currency, initial_balance_minor, is_archived, created_at FROM accounts WHERE user_id = ? ORDER BY created_at ASC',
+      sql: `SELECT id, name, type, currency, initial_balance_minor, is_archived,
+                   interest_rate_pa, interest_payout, interest_tax_mode, last_interest_date, created_at
+            FROM accounts WHERE user_id = ? ORDER BY created_at ASC`,
       args: [user.id],
     }),
     db.execute({
@@ -775,6 +861,10 @@ export async function exportBackup(c: Context, db: DbClient) {
     }),
     db.execute({
       sql: 'SELECT id, name, lender, kind, principal_minor, remaining_minor, monthly_installment_minor, interest_rate_pct, currency, due_date, note, status, created_at FROM debts WHERE user_id = ? ORDER BY created_at DESC',
+      args: [user.id],
+    }),
+    db.execute({
+      sql: 'SELECT id, debt_id, installment_no, due_date, amount_minor, paid_minor, status, paid_at, created_at FROM debt_installments WHERE user_id = ? ORDER BY debt_id ASC, installment_no ASC',
       args: [user.id],
     }),
     db.execute({
@@ -806,6 +896,10 @@ export async function exportBackup(c: Context, db: DbClient) {
       currency: String(r.currency),
       initial_balance_minor: Number(r.initial_balance_minor ?? 0),
       is_archived: Number(r.is_archived ?? 0) !== 0,
+      interest_rate_pa: Number(r.interest_rate_pa ?? 0),
+      interest_payout: String(r.interest_payout ?? 'none'),
+      interest_tax_mode: String(r.interest_tax_mode ?? 'auto_id'),
+      last_interest_date: r.last_interest_date !== null ? String(r.last_interest_date) : null,
       created_at: Number(r.created_at ?? 0),
     })),
     categories: catsRes.rows.map((r) => ({
@@ -877,6 +971,17 @@ export async function exportBackup(c: Context, db: DbClient) {
       due_date: r.due_date !== null ? String(r.due_date) : null,
       note: String(r.note ?? ''),
       status: String(r.status),
+      created_at: Number(r.created_at ?? 0),
+    })),
+    debt_installments: debtInstRes.rows.map((r) => ({
+      id: String(r.id),
+      debt_id: String(r.debt_id),
+      installment_no: Number(r.installment_no ?? 1),
+      due_date: String(r.due_date),
+      amount_minor: Number(r.amount_minor ?? 0),
+      paid_minor: Number(r.paid_minor ?? 0),
+      status: String(r.status),
+      paid_at: r.paid_at !== null ? String(r.paid_at) : null,
       created_at: Number(r.created_at ?? 0),
     })),
     receivables: recvRes.rows.map((r) => ({

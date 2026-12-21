@@ -125,7 +125,7 @@ describe('KasKu v2.0 security, auth, Google OAuth & audit sync', () => {
     const { app } = await makeTestApp()
     const h = await reqJson(app, 'GET', '/api/health')
     expect(h.status).toBe(200)
-    expect(h.json.version).toBe('2.0.0')
+    expect(h.json.version).toBe('2.1.0')
     expect(h.headers.get('x-content-type-options')).toBe('nosniff')
     expect(h.headers.get('x-frame-options')).toBe('DENY')
     expect(h.headers.get('referrer-policy')).toBe('same-origin')
@@ -555,5 +555,250 @@ describe('KasKu v2.0 core finance, multi-tenant isolation, backup & in-memory AI
 
     // Old file-serving route cleanly reports disabled zero-storage mode
     expect((await reqJson(app, 'GET', '/api/receipts/anything.png', { cookie: a.cookie })).status).toBe(404)
+  })
+
+  it('supports daily bank interest (auto tax <= Rp7.5M vs > Rp7.5M), receivable deduction, flexible installments, debt coverage warning, and transfer admin fee', async () => {
+    const { app } = await makeTestApp()
+    const u = await registerUser(app, 'Adi', 'adi@x.test', 'KasKu#Adi123')
+
+    // 1. Bank interest: SeaBank Rp2.000.000 (0% tax) vs SeaBank Besar Rp10.000.000 (20% tax) at 3.5% p.a.
+    const sbSmall = await reqJson(app, 'POST', '/api/accounts', {
+      cookie: u.cookie,
+      body: {
+        name: 'SeaBank Kecil',
+        type: 'bank',
+        currency: 'IDR',
+        initial_balance_minor: 2_000_000,
+        interest_rate_pa: 3.5,
+        interest_payout: 'daily',
+        interest_tax_mode: 'auto_id',
+      },
+    })
+    expect(sbSmall.status).toBe(201)
+    expect(sbSmall.json.account.est_daily_interest_minor).toBe(Math.floor((2_000_000 * 0.035) / 365))
+
+    const sbBig = await reqJson(app, 'POST', '/api/accounts', {
+      cookie: u.cookie,
+      body: {
+        name: 'SeaBank Besar',
+        type: 'bank',
+        currency: 'IDR',
+        initial_balance_minor: 10_000_000,
+        interest_rate_pa: 3.5,
+        interest_payout: 'daily',
+        interest_tax_mode: 'auto_id',
+      },
+    })
+    expect(sbBig.status).toBe(201)
+    expect(sbBig.json.account.est_daily_interest_minor).toBe(Math.floor(((10_000_000 * 0.035) / 365) * 0.8))
+
+    // Backdate last_interest_date to 2026-12-01 and accrue as of 2026-12-05 (posts Dec 2, 3, 4 = 3 days each)
+    await reqJson(app, 'PATCH', `/api/accounts/${sbSmall.json.account.id}`, {
+      cookie: u.cookie,
+      body: { last_interest_date: '2026-12-01' },
+    })
+    await reqJson(app, 'PATCH', `/api/accounts/${sbBig.json.account.id}`, {
+      cookie: u.cookie,
+      body: { last_interest_date: '2026-12-01' },
+    })
+    const acc1 = await reqJson(app, 'POST', '/api/accounts/accrue-interest', {
+      cookie: u.cookie,
+      body: { as_of_date: '2026-12-05' },
+    })
+    expect(acc1.status).toBe(200)
+    expect(acc1.json.posted_count).toBe(6)
+
+    // Calling again is strictly idempotent (zero duplicate interest)
+    const acc2 = await reqJson(app, 'POST', '/api/accounts/accrue-interest', {
+      cookie: u.cookie,
+      body: { as_of_date: '2026-12-05' },
+    })
+    expect(acc2.json.posted_count).toBe(0)
+
+    // 2. Transfer with admin fee
+    const acctsRes = await reqJson(app, 'GET', '/api/accounts', { cookie: u.cookie })
+    const cashAcct = acctsRes.json.accounts.find((x: any) => x.name === 'Tunai')
+    const bankAcct = acctsRes.json.accounts.find((x: any) => x.name === 'Bank Utama')
+    await reqJson(app, 'POST', '/api/transactions', {
+      cookie: u.cookie,
+      body: { type: 'income', account_id: bankAcct.id, amount_minor: 200_000, occurred_at: '2026-12-10', note: 'Modal' },
+    })
+    const tr = await reqJson(app, 'POST', '/api/transactions', {
+      cookie: u.cookie,
+      body: {
+        type: 'transfer',
+        account_id: bankAcct.id,
+        to_account_id: cashAcct.id,
+        amount_minor: 100_000,
+        admin_fee_minor: 2_500,
+        occurred_at: '2026-12-10',
+        note: 'Tarik e-wallet',
+      },
+    })
+    expect(tr.status).toBe(201)
+    expect(tr.json.fee_transaction_id).toBeTruthy()
+    const afterTr = await reqJson(app, 'GET', '/api/accounts', { cookie: u.cookie })
+    const bankAfter = afterTr.json.accounts.find((x: any) => x.id === bankAcct.id)
+    const cashAfter = afterTr.json.accounts.find((x: any) => x.id === cashAcct.id)
+    expect(bankAfter.balance_minor).toBe(97_500)
+    expect(cashAfter.balance_minor).toBe(100_000)
+
+    // 3. Receivable with deduct_from_account reduces wallet balance without inflating 4-bucket spent
+    const recv = await reqJson(app, 'POST', '/api/receivables', {
+      cookie: u.cookie,
+      body: {
+        title: 'Pinjam Bensin',
+        person_name: 'Raka',
+        amount_minor: 50_000,
+        deduct_from_account: true,
+        account_id: cashAcct.id,
+        occurred_at: '2026-12-11',
+      },
+    })
+    expect(recv.status).toBe(201)
+    expect(recv.json.deducted_transaction_id).toBeTruthy()
+    const afterRecv = await reqJson(app, 'GET', '/api/accounts', { cookie: u.cookie })
+    expect(afterRecv.json.accounts.find((x: any) => x.id === cashAcct.id).balance_minor).toBe(50_000)
+
+    // 4. Flexible 3-month variable installment debt + category Cicilan & Utang + advance due_date
+    const dRes = await reqJson(app, 'POST', '/api/debts', {
+      cookie: u.cookie,
+      body: {
+        name: 'Upgrade Router',
+        lender: 'SPayLater',
+        kind: 'paylater',
+        due_date: '2026-12-25',
+        installments: [
+          { due_date: '2026-12-25', amount_minor: 152_500 },
+          { due_date: '2027-01-25', amount_minor: 148_000 },
+          { due_date: '2027-02-25', amount_minor: 148_000 },
+        ],
+      },
+    })
+    expect(dRes.status).toBe(201)
+    expect(dRes.json.principal_minor).toBe(448_500)
+    expect(dRes.json.installments_count).toBe(3)
+
+    const listD = await reqJson(app, 'GET', '/api/debts', { cookie: u.cookie })
+    const createdDebt = listD.json.debts[0]
+    expect(createdDebt.installments.length).toBe(3)
+    expect(createdDebt.next_installment.amount_minor).toBe(152_500)
+
+    // Pay month 1 -> lands in Cicilan & Utang and advances due_date to 2027-01-25
+    const pay1 = await reqJson(app, 'POST', `/api/debts/${createdDebt.id}/pay`, {
+      cookie: u.cookie,
+      body: {
+        amount_minor: 152_500,
+        account_id: sbSmall.json.account.id,
+        occurred_at: '2026-12-15',
+      },
+    })
+    expect(pay1.status).toBe(200)
+    expect(pay1.json.remaining_minor).toBe(296_000)
+    expect(pay1.json.due_date).toBe('2027-01-25')
+
+    const txList = await reqJson(app, 'GET', '/api/transactions', { cookie: u.cookie })
+    const debtTx = txList.json.transactions.find((t: any) => t.id === pay1.json.transaction_id)
+    expect(debtTx.category_name).toBe('Cicilan & Utang')
+    expect(debtTx.source).toBe('debt_payment')
+
+    // 5. Debt coverage warning when cash < due_this_month_minor
+    const uPoor = await registerUser(app, 'Bima', 'bima@x.test', 'KasKu#Bima123')
+    await reqJson(app, 'POST', '/api/debts', {
+      cookie: uPoor.cookie,
+      body: {
+        name: 'Cicilan HP',
+        lender: 'Kredivo',
+        kind: 'paylater',
+        due_date: '2026-12-28',
+        installments: [{ due_date: '2026-12-28', amount_minor: 500_000 }],
+      },
+    })
+    const sumPoor = await reqJson(app, 'GET', '/api/summary?month=2026-12', { cookie: uPoor.cookie })
+    expect(sumPoor.status).toBe(200)
+    expect(sumPoor.json.debt_coverage.severity).toBe('critical')
+    expect(sumPoor.json.debt_coverage.shortfall_this_month_minor).toBe(500_000)
+    expect(sumPoor.json.safe_to_spend.unpaid_debt_minor).toBe(500_000)
+  })
+
+  it('maps onboarding recurring bills semantically, supports full recurring edit & partial fuel refuel, and parses Bali fuel + Work & AI in AI', async () => {
+    const { app } = await makeTestApp()
+    const u = await registerUser(app, 'Nanda', 'nanda@x.test', 'KasKu#Nanda1')
+
+    // 1. Onboarding recurring bills map semantically (never Makanan & Minum)
+    const onb = await reqJson(app, 'POST', '/api/auth/onboarding', {
+      cookie: u.cookie,
+      body: {
+        base_currency: 'IDR',
+        monthly_income_minor: 1_500_000,
+        recurring: [
+          { name: 'Kuota & WiFi', amount_minor: 50_000, day_of_month: 10, bucket: 'needs', is_essential: true },
+          { name: 'Bensin & Transport', amount_minor: 230_000, day_of_month: 5, bucket: 'needs', is_essential: true },
+          { name: 'Langganan Digital', amount_minor: 300_000, day_of_month: 20, bucket: 'hedon', is_essential: false },
+        ],
+      },
+    })
+    expect(onb.status).toBe(200)
+
+    const recList = await reqJson(app, 'GET', '/api/recurring', { cookie: u.cookie })
+    expect(recList.status).toBe(200)
+    const wifi = recList.json.rules.find((r: any) => r.name === 'Kuota & WiFi')
+    const fuel = recList.json.rules.find((r: any) => r.name === 'Bensin & Transport')
+    const sub = recList.json.rules.find((r: any) => r.name === 'Langganan Digital')
+    expect(wifi.category_name).toBe('Kuota & Utilitas')
+    expect(fuel.category_name).toBe('Bensin & Transport')
+    expect(sub.category_name).toBe('Kerja & AI')
+
+    // 2. Full Edit on recurring rule updates category, account, and frequency
+    const accts = await reqJson(app, 'GET', '/api/accounts', { cookie: u.cookie })
+    const bank = accts.json.accounts.find((a: any) => a.name === 'Bank Utama')
+    const cats = await reqJson(app, 'GET', '/api/categories', { cookie: u.cookie })
+    const toolsCat = cats.json.categories.find((c: any) => c.name === 'Tools & Hardware')
+    const upd = await reqJson(app, 'PATCH', `/api/recurring/${sub.id}`, {
+      cookie: u.cookie,
+      body: {
+        name: 'Antigravity Pro',
+        account_id: bank.id,
+        category_id: toolsCat.id,
+        frequency: 'weekly',
+      },
+    })
+    expect(upd.status).toBe(200)
+    const recAfterEdit = await reqJson(app, 'GET', '/api/recurring', { cookie: u.cookie })
+    const editedSub = recAfterEdit.json.rules.find((r: any) => r.id === sub.id)
+    expect(editedSub.name).toBe('Antigravity Pro')
+    expect(editedSub.account_id).toBe(bank.id)
+    expect(editedSub.category_id).toBe(toolsCat.id)
+    expect(editedSub.frequency).toBe('weekly')
+
+    // 3. Partial fuel refuel keeps next_due_date intact and tracks spent_this_month_minor
+    const origFuelDue = fuel.next_due_date
+    const refuel = await reqJson(app, 'POST', `/api/recurring/${fuel.id}/pay`, {
+      cookie: u.cookie,
+      body: {
+        amount_minor: 25_000,
+        note: 'Isi Pertalite 2,50 L @ Rp10.000/L (Bali)',
+        advance_due: false,
+      },
+    })
+    expect(refuel.status).toBe(200)
+    expect(refuel.json.advanced).toBe(false)
+    expect(refuel.json.next_due_date).toBe(origFuelDue)
+
+    const recAfterFuel = await reqJson(app, 'GET', '/api/recurring', { cookie: u.cookie })
+    const fuelAfter = recAfterFuel.json.rules.find((r: any) => r.id === fuel.id)
+    expect(fuelAfter.next_due_date).toBe(origFuelDue)
+    expect(fuelAfter.spent_this_month_minor).toBe(25_000)
+    expect(fuelAfter.payments_this_month_count).toBe(1)
+
+    // 4. AI parses Bali per-liter fuel and Work & AI keyword (Antigravity)
+    expect(extractAmount('isi pertalite 2.5 liter')).toEqual([25_000, 'IDR'])
+    expect(extractAmount('pertamax 2 liter')).toEqual([31_900, 'IDR'])
+    const aiWork = await reqJson(app, 'POST', '/api/ai/command', {
+      cookie: u.cookie,
+      body: { prompt: 'langganan antigravity 300rb', lang: 'id' },
+    })
+    expect(aiWork.status).toBe(200)
+    expect(aiWork.json.draft.category_name).toBe('Kerja & AI')
   })
 })

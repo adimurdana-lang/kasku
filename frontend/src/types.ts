@@ -18,6 +18,31 @@ export interface User {
   savings_locked_minor?: number
 }
 
+export interface DebtInstallment {
+  id: string
+  installment_no: number
+  due_date: string
+  amount_minor: number
+  paid_minor: number
+  remaining_minor: number
+  status: 'pending' | 'partial' | 'paid'
+  paid_at: string | null
+}
+
+export interface DebtCoverage {
+  liquid_cash_minor: number
+  due_this_month_minor: number
+  total_remaining_debt_minor: number
+  shortfall_this_month_minor: number
+  shortfall_total_minor: number
+  nearest_due_date: string | null
+  nearest_due_name: string | null
+  nearest_due_amount_minor: number
+  days_to_nearest_due: number
+  daily_needed_minor: number
+  severity: 'ok' | 'warn' | 'critical'
+}
+
 export interface DebtItem {
   id: string
   name: string
@@ -34,6 +59,10 @@ export interface DebtItem {
   note: string
   status: 'active' | 'paid'
   created_at: number
+  installments?: DebtInstallment[]
+  total_installments_count?: number
+  paid_installments_count?: number
+  next_installment?: DebtInstallment | null
 }
 
 export interface DebtSummary {
@@ -44,6 +73,7 @@ export interface DebtSummary {
   paylater_ratio_pct: number
   total_debt_ratio_pct: number
   status: 'safe' | 'warn' | 'danger'
+  coverage?: DebtCoverage
 }
 
 export interface DebtsResponse {
@@ -166,6 +196,12 @@ export interface Account {
   base_balance_minor: number
   fx_rate_to_base: number
   is_archived: boolean
+  interest_rate_pa?: number
+  interest_payout?: 'none' | 'daily' | 'monthly'
+  interest_tax_mode?: 'auto_id' | 'exempt' | 'tax_20'
+  last_interest_date?: string | null
+  est_daily_interest_minor?: number
+  est_monthly_interest_minor?: number
 }
 
 export interface Category {
@@ -236,6 +272,8 @@ export interface RecurringRule {
   trial_ends_at?: string | null
   is_essential: boolean
   is_active: boolean
+  spent_this_month_minor?: number
+  payments_this_month_count?: number
 }
 
 export interface CoolingItem {
@@ -278,8 +316,10 @@ export interface SummaryResponse {
     remaining_days: number
     planned_base_minor: number
     unpaid_recurring_minor: number
+    unpaid_debt_minor?: number
     savings_reserved_minor: number
   }
+  debt_coverage?: DebtCoverage
   buckets: {
     bucket: BucketKey
     label: string

@@ -329,15 +329,15 @@ export function SettingsPage({
           <KasKuLogo size={42} />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">KasKu v2.0</h2>
+              <h2 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">KasKu v2.1</h2>
               <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
                 {bi('Privat & Lokal', 'Private & Local')}
               </span>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5 m-0 leading-relaxed">
               {bi(
-                '4 Pos Amplop · Rust + SQLite lokal · Enkripsi Argon2id · Gemini 3.5 Flash Lite',
-                '4 Budget Envelopes · Local Rust + SQLite · Argon2id Security · Gemini 3.5 Flash Lite',
+                '4 Pos Amplop · Hono + Turso SQLite · Enkripsi Argon2id · Gemini 3.5 Flash Lite',
+                '4 Budget Envelopes · Hono + Turso SQLite · Argon2id Security · Gemini 3.5 Flash Lite',
               )}
             </p>
           </div>
@@ -906,19 +906,19 @@ export function SettingsPage({
         <div className="kasku-tab-enter grid grid-cols-1 md:grid-cols-3 gap-5">
           {[
             {
-              ver: 'v2.0',
+              ver: 'v2.1',
               status: bi('Aktif Sekarang', 'Live Now'),
               active: true,
               Icon: CheckCircle2,
               items: [
-                bi('Siap online 24/7 di Vercel + Turso SQLite Cloud (sakawi.me)', 'Ready 24/7 on Vercel + Turso SQLite Cloud (sakawi.me)'),
-                bi('Login Google OAuth 2.0 + PKCE tetap terproteksi link undangan', 'Google OAuth 2.0 + PKCE sign-in protected by invite links'),
-                bi('Scan struk Vision AI langsung di memori tanpa beban storage', 'In-memory Vision AI receipt scan with zero storage overhead'),
-                bi('Laporan Tahunan, Inflasi Pribadi, Bocor Halus, & Portal Admin privat', 'Annual Reports, Personal Inflation, Micro-Leaks, & Private Admin Portal'),
+                bi('Bunga tabungan harian otomatis (mis. 3,5% p.a.) lengkap dengan aturan pajak bunga', 'Automatic daily savings interest (e.g. 3.5% p.a.) with interest tax rules'),
+                bi('Cicilan PayLater per bulan dengan nominal berbeda + peringatan saldo tidak cukup', 'Monthly PayLater installments with varying amounts + low-balance warning'),
+                bi('Biaya admin transfer, potong saldo saat catat piutang, kategori Kerja & AI', 'Transfer admin fees, wallet deduction for receivables, Work & AI category'),
+                bi('Isi bensin per liter harga Bali + edit kategori, dompet, & frekuensi tagihan rutin', 'Per-liter Bali fuel refills + edit category, wallet & frequency of recurring bills'),
               ],
             },
             {
-              ver: 'v2.1',
+              ver: 'v2.2',
               status: bi('Rencana Berikutnya', 'Up Next'),
               active: false,
               Icon: Rocket,
@@ -929,7 +929,7 @@ export function SettingsPage({
               ],
             },
             {
-              ver: 'v2.2',
+              ver: 'v2.3',
               status: bi('Jangka Panjang', 'Later'),
               active: false,
               Icon: Compass,

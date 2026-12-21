@@ -409,6 +409,61 @@ export function DashboardPage({
         </section>
       )}
 
+      {/* Debt Coverage Warning Banner (high visibility when cash < due/total debt) */}
+      {summary?.debt_coverage && summary.debt_coverage.severity !== 'ok' && (
+        <section
+          role="alert"
+          className={`order-1 rounded-[16px] border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            summary.debt_coverage.severity === 'critical'
+              ? 'bg-[var(--neg-bg)] border-[var(--neg-border)] text-[var(--neg-text)]'
+              : 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)]'
+          }`}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <AlertTriangle size={20} className="shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="text-[14.5px] font-bold">
+                {summary.debt_coverage.severity === 'critical'
+                  ? bi(
+                      `Saldo saat ini kurang ${formatMoney(summary.debt_coverage.shortfall_this_month_minor, cur, lang)} untuk bayar cicilan bulan ini`,
+                      `Current balance is short ${formatMoney(summary.debt_coverage.shortfall_this_month_minor, cur, lang)} for this month's installments`,
+                    )
+                  : bi(
+                      `Total sisa utang melebihi saldo sebesar ${formatMoney(summary.debt_coverage.shortfall_total_minor, cur, lang)}`,
+                      `Total remaining debt exceeds cash by ${formatMoney(summary.debt_coverage.shortfall_total_minor, cur, lang)}`,
+                    )}
+              </div>
+              <div className="text-xs opacity-90 mt-1 leading-relaxed">
+                {bi(
+                  `Saldo tersedia: ${formatMoney(summary.debt_coverage.liquid_cash_minor, cur, lang)} · Cicilan bulan ini: ${formatMoney(summary.debt_coverage.due_this_month_minor, cur, lang)}${
+                    summary.debt_coverage.nearest_due_name && summary.debt_coverage.nearest_due_date
+                      ? ` · Terdekat: ${summary.debt_coverage.nearest_due_name} (${formatDateShort(summary.debt_coverage.nearest_due_date, lang)})`
+                      : ''
+                  }${
+                    summary.debt_coverage.daily_needed_minor > 0
+                      ? ` · Perlu sisihkan ~${formatMoney(summary.debt_coverage.daily_needed_minor, cur, lang)}/hari`
+                      : ''
+                  }`,
+                  `Available cash: ${formatMoney(summary.debt_coverage.liquid_cash_minor, cur, lang)} · Due this month: ${formatMoney(summary.debt_coverage.due_this_month_minor, cur, lang)}${
+                    summary.debt_coverage.nearest_due_name && summary.debt_coverage.nearest_due_date
+                      ? ` · Next: ${summary.debt_coverage.nearest_due_name} (${formatDateShort(summary.debt_coverage.nearest_due_date, lang)})`
+                      : ''
+                  }`,
+                )}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('debts')}
+            className="btn btn-primary rounded-full shrink-0 self-start sm:self-center text-xs px-4"
+          >
+            <CreditCard size={14} aria-hidden="true" />
+            <span>{bi('Atur Cicilan', 'Manage Debts')}</span>
+          </button>
+        </section>
+      )}
+
       {/* ROW 1 PRIORITY: Total Saldo / KPI Cards FIRST (desktop + mobile via order-1) */}
       <section data-tour="mob-balance" className="order-1 md:hidden pt-2 pb-1 flex flex-col items-center text-center gap-2">
         <div className="text-[12.5px] font-medium text-[var(--ink-muted)]">
@@ -541,7 +596,7 @@ export function DashboardPage({
         <div className="kasku-expand" data-open={showCalc} aria-hidden={!showCalc}>
           <div className="kasku-expand-inner">
             {summary && (
-              <div className="surface-card p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs font-mono-num money-val">
+              <div className="surface-card p-4 grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs font-mono-num money-val">
                 <div>
                   <div className="text-[var(--ink-muted)]">{bi('Rencana', 'Planned')}</div>
                   <div className="font-bold text-[var(--ink-primary)] mt-0.5">{formatCompact(summary.safe_to_spend.planned_base_minor, cur, lang)}</div>
@@ -553,6 +608,10 @@ export function DashboardPage({
                 <div>
                   <div className="text-[var(--ink-muted)]">{bi('- Rutin', '- Recurring')}</div>
                   <div className="font-bold text-[var(--ink-primary)] mt-0.5">{formatCompact(summary.safe_to_spend.unpaid_recurring_minor, cur, lang)}</div>
+                </div>
+                <div>
+                  <div className="text-[var(--ink-muted)]">{bi('- Cicilan', '- Debts')}</div>
+                  <div className="font-bold text-[var(--ink-primary)] mt-0.5">{formatCompact(summary.safe_to_spend.unpaid_debt_minor || 0, cur, lang)}</div>
                 </div>
                 <div>
                   <div className="text-[var(--ink-muted)]">{bi('- Terpakai', '- Spent')}</div>

@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
-import { computePopoverLayout } from '../../lib/popoverPosition'
+import { computeFixedPopoverLayout } from '../../lib/popoverPosition'
 
 export interface SelectOption {
   value: string
@@ -37,6 +37,7 @@ export function CustomSelect({
   const listboxId = useId()
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLUListElement>(null)
   const [open, setOpen] = useState(false)
   const [openUp, setOpenUp] = useState(false)
   const [panelStyle, setPanelStyle] = useState<CSSProperties>({})
@@ -50,11 +51,19 @@ export function CustomSelect({
 
   useLayoutEffect(() => {
     if (!open) return
+    const panel = panelRef.current
+    try {
+      if (panel && typeof panel.showPopover === 'function' && !panel.matches(':popover-open')) {
+        panel.showPopover()
+      }
+    } catch {
+      /* fallback for older browsers */
+    }
     const updatePos = () => {
       const rect = triggerRef.current?.getBoundingClientRect()
       if (!rect) return
       const width = Math.max(rect.width, 180)
-      const layout = computePopoverLayout(rect, width, 250, align)
+      const layout = computeFixedPopoverLayout(rect, width, 260, align)
       setOpenUp(layout.openUp)
       setPanelStyle(layout.style)
     }
@@ -73,6 +82,13 @@ export function CustomSelect({
       window.removeEventListener('resize', updatePos)
       window.removeEventListener('scroll', updatePos, { capture: true })
       document.removeEventListener('mousedown', onOutside)
+      try {
+        if (panel && typeof panel.hidePopover === 'function' && panel.matches(':popover-open')) {
+          panel.hidePopover()
+        }
+      } catch {
+        /* ignore */
+      }
     }
   }, [open, selectedIndex, align])
 
@@ -164,12 +180,14 @@ export function CustomSelect({
 
       {open && (
         <ul
+          ref={panelRef}
+          popover="manual"
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
           style={panelStyle}
-          className={`absolute z-50 max-h-[240px] overflow-y-auto list-none p-1.5 m-0 rounded-[14px] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[var(--shadow-float)] ${
-            openUp ? 'bottom-[calc(100%+6px)] kasku-popover-up' : 'top-[calc(100%+6px)] kasku-popover-enter'
+          className={`kasku-top-popover fixed z-[999] max-h-[240px] overflow-y-auto list-none p-1.5 m-0 rounded-[14px] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[var(--shadow-float)] ${
+            openUp ? 'kasku-popover-up' : 'kasku-popover-enter'
           }`}
         >
           {options.map((opt, idx) => {

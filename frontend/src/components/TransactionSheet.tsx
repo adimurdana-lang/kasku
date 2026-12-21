@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { X, Clock, AlertTriangle } from 'lucide-react'
+import { X, Clock, AlertTriangle, Fuel } from 'lucide-react'
+import {
+  BALI_FUEL_PRESETS,
+  formatFuelNote,
+  isFuelLike,
+  loadBaliFuelPrices,
+  saveBaliFuelPrice,
+  type BaliFuelPreset,
+} from '../lib/fuelBali'
 import type { Account, BucketKey, Category, DebtItem, DebtSummary, PageRoute, SummaryResponse, Transaction } from '../types'
 import {
   formatCompact,
@@ -77,6 +85,10 @@ export function TransactionSheet({
   const [occurredAt, setOccurredAt] = useState(todayIso())
   const [note, setNote] = useState('')
   const [worthIt, setWorthIt] = useState<'' | 'worth' | 'neutral' | 'regret'>('')
+  const [adminFee, setAdminFee] = useState('')
+  const [fuelTypeId, setFuelTypeId] = useState<BaliFuelPreset['id']>('pertalite')
+  const [fuelPrices, setFuelPrices] = useState<Record<string, number>>(() => loadBaliFuelPrices())
+  const [fuelLiters, setFuelLiters] = useState('')
   const [usePaylater, setUsePaylater] = useState(false)
   const [lender, setLender] = useState('SPayLater')
   const [customLender, setCustomLender] = useState('')
@@ -112,6 +124,9 @@ export function TransactionSheet({
         setOccurredAt(initial?.occurred_at || todayIso())
         setNote(initial?.note || '')
         setWorthIt('')
+        setAdminFee('')
+        setFuelPrices(loadBaliFuelPrices())
+        setFuelLiters('')
         setUsePaylater(false)
         setLender('SPayLater')
         setCustomLender('')
@@ -215,6 +230,7 @@ export function TransactionSheet({
           }),
         })
       } else {
+        const feeMinor = txType === 'transfer' ? Math.max(0, toMinor(adminFee || '0', currency)) : 0
         await api('/api/transactions', {
           method: 'POST',
           body: JSON.stringify({
@@ -223,6 +239,7 @@ export function TransactionSheet({
             to_account_id: txType === 'transfer' ? toAccountId : undefined,
             category_id: txType !== 'transfer' && categoryId ? categoryId : undefined,
             amount_minor: amountMinor,
+            admin_fee_minor: txType === 'transfer' && feeMinor > 0 ? feeMinor : undefined,
             currency,
             occurred_at: occurredAt,
             note,
@@ -454,6 +471,148 @@ export function TransactionSheet({
             ariaLabel={bi('Tanggal transaksi', 'Transaction date')}
           />
         </div>
+
+        {txType === 'transfer' && !isEditing && (() => {
+          const feeMinor = Math.max(0, toMinor(adminFee || '0', currency))
+          const presets = currency === 'IDR'
+            ? [
+                { label: 'Rp0', val: '' },
+                { label: 'Rp1.000', val: '1000' },
+                { label: 'Rp2.500', val: '2500' },
+                { label: 'Rp6.500', val: '6500' },
+              ]
+            : [
+                { label: '0', val: '' },
+                { label: '1', val: '1' },
+                { label: '2.50', val: '2.50' },
+              ]
+          return (
+            <div className="rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-3.5 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="tx-admin-fee" className="text-xs font-semibold text-[var(--ink-secondary)]">
+                  {bi('Biaya Admin Transfer (opsional)', 'Transfer Admin Fee (optional)')}
+                </label>
+                <span className="text-[11px] text-[var(--ink-muted)]">
+                  {bi('Masuk Biaya Admin', 'Logged as fee')}
+                </span>
+              </div>
+              <MoneyInput
+                id="tx-admin-fee"
+                currency={currency}
+                value={adminFee}
+                onChange={setAdminFee}
+                placeholder={currency === 'IDR' ? '2.500' : '1.00'}
+                className="input-field font-mono-num text-sm font-semibold"
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {presets.map((p) => {
+                  const active = (adminFee || '') === p.val
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => setAdminFee(p.val)}
+                      className={`text-[11.5px] font-semibold font-mono-num px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)]'
+                          : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)]'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  )
+                })}
+              </div>
+              {feeMinor > 0 && liveAmountMinor > 0 && (
+                <div className="text-[11.5px] font-mono-num text-[var(--ink-secondary)] pt-0.5">
+                  {bi(
+                    `Total keluar dari dompet asal: ${formatMoney(liveAmountMinor + feeMinor, currency, lang)} (tujuan terima ${formatMoney(liveAmountMinor, currency, lang)})`,
+                    `Total debited: ${formatMoney(liveAmountMinor + feeMinor, currency, lang)} (destination gets ${formatMoney(liveAmountMinor, currency, lang)})`,
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        })()}
+
+        {!isEditing && txType === 'expense' && currency === 'IDR' && isFuelLike(selectedCat?.name, note) && (() => {
+          const preset = BALI_FUEL_PRESETS.find((p) => p.id === fuelTypeId) || BALI_FUEL_PRESETS[0]
+          const price = fuelPrices[preset.id] || preset.defaultPriceIdr
+          const applyLiters = (literStr: string, fid: BaliFuelPreset['id'] = fuelTypeId, map = fuelPrices) => {
+            setFuelLiters(literStr)
+            const pr = BALI_FUEL_PRESETS.find((p) => p.id === fid) || BALI_FUEL_PRESETS[0]
+            const unit = map[pr.id] || pr.defaultPriceIdr
+            const l = Number(literStr.replace(',', '.'))
+            if (Number.isFinite(l) && l > 0) {
+              setAmount(String(Math.round(l * unit)))
+              setNote(formatFuelNote(pr.shortLabel, l, unit))
+            }
+          }
+          return (
+            <div className="rounded-[12px] bg-[var(--accent-primary-soft)]/50 border border-[var(--accent-primary-border)] p-3.5 flex flex-col gap-2.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--accent-primary)]">
+                <Fuel size={14} aria-hidden="true" />
+                <span>{bi('Kalkulator BBM Bali (Per Liter)', 'Bali Fuel Calculator (Per Liter)')}</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <CustomSelect
+                  value={fuelTypeId}
+                  onChange={(v) => {
+                    const fid = v as BaliFuelPreset['id']
+                    setFuelTypeId(fid)
+                    if (fuelLiters) applyLiters(fuelLiters, fid)
+                  }}
+                  ariaLabel={bi('Jenis BBM Bali', 'Bali fuel type')}
+                  compact
+                  options={BALI_FUEL_PRESETS.map((p) => ({
+                    value: p.id,
+                    label: p.shortLabel,
+                    meta: `Rp${(fuelPrices[p.id] || p.defaultPriceIdr).toLocaleString('id-ID')}/L`,
+                  }))}
+                />
+                <input
+                  type="number"
+                  min={1000}
+                  max={100000}
+                  step={50}
+                  aria-label={bi('Harga per liter', 'Price per liter')}
+                  value={price}
+                  onChange={(e) => {
+                    const np = Number(e.target.value) || 10000
+                    const map = { ...fuelPrices, [fuelTypeId]: np }
+                    setFuelPrices(map)
+                    saveBaliFuelPrice(fuelTypeId, np)
+                    if (fuelLiters) applyLiters(fuelLiters, fuelTypeId, map)
+                  }}
+                  className="input-field min-h-[36px] py-1 text-xs font-mono-num"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.1"
+                  max="200"
+                  placeholder={bi('Jumlah liter', 'Liters')}
+                  aria-label={bi('Jumlah liter', 'Liters')}
+                  value={fuelLiters}
+                  onChange={(e) => applyLiters(e.target.value)}
+                  className="input-field min-h-[36px] py-1 text-xs font-mono-num flex-1"
+                />
+                {[1.5, 2, 2.5, 3].map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => applyLiters(l.toFixed(2))}
+                    className="btn btn-secondary min-h-[32px] px-2 text-[11px] font-mono-num"
+                  >
+                    {l}L
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+        })()}
 
         <div>
           <label htmlFor="tx-note" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-2">

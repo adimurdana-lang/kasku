@@ -12,6 +12,7 @@ import {
   validateIsoMonth,
 } from '../money.js'
 import { monthlyEquivalent } from './recurring.js'
+import { computeDebtCoverage } from './debts.js'
 
 function pctDelta(curr: number, prev: number): number {
   if (prev === 0) return curr > 0 ? 100.0 : 0.0
@@ -158,9 +159,11 @@ export async function getSummary(c: Context, db: DbClient) {
     }
   }
 
+  const debtCoverage = await computeDebtCoverage(db, user, month)
   const plannedBase =
     totalBudgetMinor > 0 ? totalBudgetMinor : incomeMinor > 0 ? incomeMinor : Math.max(0, netWorth)
-  const safeRemaining = plannedBase - savingsLimitMinor - unpaidRecurringThisMonth - expenseMinor
+  const safeRemaining =
+    plannedBase - savingsLimitMinor - unpaidRecurringThisMonth - debtCoverage.due_this_month_minor - expenseMinor
   const safeDaily = Math.trunc(safeRemaining / remainingDays)
   const recurringBurdenPct = plannedBase > 0 ? (recurringTotalMonthly / plannedBase) * 100 : 0
 
@@ -269,8 +272,10 @@ export async function getSummary(c: Context, db: DbClient) {
       remaining_days: remainingDays,
       planned_base_minor: plannedBase,
       unpaid_recurring_minor: unpaidRecurringThisMonth,
+      unpaid_debt_minor: debtCoverage.due_this_month_minor,
       savings_reserved_minor: savingsLimitMinor,
     },
+    debt_coverage: debtCoverage,
     buckets,
     daily_series: dailySeries,
     top_categories: topCategories,

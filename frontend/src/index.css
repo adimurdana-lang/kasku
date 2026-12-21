@@ -902,6 +902,16 @@ dialog.modal-dialog[open] {
   contain: layout style;
 }
 
+.kasku-top-popover {
+  margin: 0;
+  inset: auto;
+  color: inherit;
+}
+
+.kasku-top-popover::backdrop {
+  display: none;
+}
+
 dialog.sheet-dialog[open] {
   display: flex;
   flex-direction: column;

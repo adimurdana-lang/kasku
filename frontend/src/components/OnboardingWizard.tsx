@@ -1,13 +1,23 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Sparkles, Wallet, Repeat, ShieldCheck, Target } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Sparkles, Wallet, Repeat, ShieldCheck, Target, CreditCard } from 'lucide-react'
 import { api } from '../lib/api'
-import { formatCompact, formatMoney, toMinor } from '../lib/format'
+import { formatCompact, formatMoney, todayIso, toMinor } from '../lib/format'
 import { usePreferences } from '../lib/preferences'
 import { useToast } from '../lib/toast'
 import { RangeSlider } from './ui/RangeSlider'
 import { ToggleSwitch } from './ui/ToggleSwitch'
 import { MoneyInput } from './ui/MoneyInput'
+import { DatePicker } from './ui/DatePicker'
 import type { BucketKey, User } from '../types'
+
+function addMonthsLocal(isoDate: string, months: number): string {
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number)
+  const total = y * 12 + (m - 1) + months
+  const ny = Math.floor(total / 12)
+  const nm = (total % 12) + 1
+  const maxD = new Date(Date.UTC(ny, nm, 0)).getUTCDate()
+  return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(Math.max(1, d || 1), maxD)).padStart(2, '0')}`
+}
 
 interface Props {
   user: User
@@ -87,6 +97,23 @@ export function OnboardingWizard({ user, isReplay = false, onDone, onCancelRepla
   const [createFunWallet, setCreateFunWallet] = useState(true)
   const [coolingMajor, setCoolingMajor] = useState(currency === 'IDR' ? 50_000 : 35)
 
+  const [hasDebt, setHasDebt] = useState(false)
+  const [debtName, setDebtName] = useState('')
+  const [debtLender, setDebtLender] = useState('SPayLater')
+  const [debtMonths, setDebtMonths] = useState(3)
+  const [debtFirstDue, setDebtFirstDue] = useState(todayIso())
+  const [debtAmts, setDebtAmts] = useState<string[]>(['', '', ''])
+
+  const updateDebtMonths = (n: number) => {
+    const clamped = Math.max(1, Math.min(12, Math.trunc(n) || 1))
+    setDebtMonths(clamped)
+    setDebtAmts((prev) =>
+      clamped <= prev.length
+        ? prev.slice(0, clamped)
+        : [...prev, ...Array.from({ length: clamped - prev.length }, () => prev[0] || '')],
+    )
+  }
+
   const switchCurrency = (nextCur: string) => {
     setCurrency(nextCur)
     if (nextCur === 'IDR') {
@@ -161,6 +188,23 @@ export function OnboardingWizard({ user, isReplay = false, onDone, onCancelRepla
         }))
         .filter((b) => b.amount_minor > 0)
 
+      const debts = hasDebt && debtName.trim()
+        ? [
+            {
+              name: debtName.trim(),
+              lender: debtLender.trim() || 'PayLater',
+              kind: 'paylater',
+              due_date: debtFirstDue || todayIso(),
+              installments: debtAmts
+                .map((amt, idx) => ({
+                  due_date: addMonthsLocal(debtFirstDue || todayIso(), idx),
+                  amount_minor: Math.max(0, toMinor(amt || '0', currency)),
+                }))
+                .filter((x) => x.amount_minor > 0),
+            },
+          ].filter((d) => d.installments.length > 0)
+        : []
+
       const res = await api<{ user: User }>('/api/auth/onboarding', {
         method: 'POST',
         body: JSON.stringify({
@@ -178,6 +222,7 @@ export function OnboardingWizard({ user, isReplay = false, onDone, onCancelRepla
           ],
           wallets,
           recurring,
+          debts,
         }),
       })
       toast.success(bi('KasKu sudah disesuaikan dengan profilmu!', 'KasKu is now tailored to your profile!'))
@@ -210,7 +255,7 @@ export function OnboardingWizard({ user, isReplay = false, onDone, onCancelRepla
                 {bi('Personalisasi Awal', 'Quick Setup')}
               </div>
               <div className="text-[11.5px] text-[var(--ink-muted)] font-mono-num">
-                {bi(`Langkah ${step} dari 4`, `Step ${step} of 4`)}
+                {bi(`Langkah ${step} dari 5`, `Step ${step} of 5`)}
               </div>
             </div>
           </div>
@@ -228,7 +273,7 @@ export function OnboardingWizard({ user, isReplay = false, onDone, onCancelRepla
         <div className="h-1.5 w-full rounded-full bg-[var(--bar-track-bg)] overflow-hidden" aria-hidden="true">
           <div
             className="bar-fill bg-[var(--accent-primary)]"
-            style={{ width: `${(step / 4) * 100}%` }}
+            style={{ width: `${(step / 5) * 100}%` }}
           />
         </div>
 
@@ -480,7 +525,156 @@ export function OnboardingWizard({ user, isReplay = false, onDone, onCancelRepla
           )}
 
           {step === 4 && (
-            <div key="step-4" className="kasku-step-enter flex flex-col gap-5">
+            <div key="step-4-debts" className="kasku-step-enter flex flex-col gap-5">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-[12px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                  <CreditCard size={20} aria-hidden="true" />
+                </div>
+                <div>
+                  <h1 className="text-[22px] font-bold text-[var(--ink-primary)] leading-tight">
+                    {bi('Apakah kamu sedang punya cicilan PayLater?', 'Any active PayLater or installments?')}
+                  </h1>
+                  <p className="text-[13px] text-[var(--ink-secondary)] mt-1 leading-relaxed">
+                    {bi('Kalau ada, masukkan nominal tiap bulannya agar KasKu otomatis memperingatkan jika saldo tidak cukup.', 'Optional. Enter monthly amounts so KasKu can warn you before a due date runs short.')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setHasDebt(false)}
+                  className={`rounded-[14px] border p-4 text-left cursor-pointer transition-colors ${
+                    !hasDebt
+                      ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary-border)] text-[var(--accent-primary)]'
+                      : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
+                  }`}
+                >
+                  <div className="text-sm font-bold">{bi('Tidak ada', 'No active debt')}</div>
+                  <div className="text-xs opacity-80 mt-0.5">{bi('Bebas cicilan saat ini', 'Clear right now')}</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHasDebt(true)}
+                  className={`rounded-[14px] border p-4 text-left cursor-pointer transition-colors ${
+                    hasDebt
+                      ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary-border)] text-[var(--accent-primary)]'
+                      : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
+                  }`}
+                >
+                  <div className="text-sm font-bold">{bi('Ya, ada cicilan', 'Yes, I do')}</div>
+                  <div className="text-xs opacity-80 mt-0.5">{bi('Atur bulan 1, 2, 3, dst.', 'Set month 1, 2, 3...')}</div>
+                </button>
+              </div>
+
+              {hasDebt && (
+                <div className="rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="onb-debt-name" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                        {bi('Nama cicilan', 'Item name')}
+                      </label>
+                      <input
+                        id="onb-debt-name"
+                        type="text"
+                        value={debtName}
+                        onChange={(e) => setDebtName(e.target.value)}
+                        placeholder={bi('Mis. Cicilan HP / Router', 'e.g. Phone installment')}
+                        className="input-field"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="onb-debt-lender" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                        {bi('Platform', 'Platform')}
+                      </label>
+                      <input
+                        id="onb-debt-lender"
+                        type="text"
+                        value={debtLender}
+                        onChange={(e) => setDebtLender(e.target.value)}
+                        placeholder="SPayLater / Kredivo"
+                        className="input-field"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="onb-debt-months" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                        {bi('Berapa bulan?', 'How many months?')}
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        {[1, 3, 6, 12].map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => updateDebtMonths(m)}
+                            className={`text-xs font-semibold px-2.5 py-1 rounded-full border cursor-pointer ${
+                              debtMonths === m
+                                ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)]'
+                                : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-hairline)]'
+                            }`}
+                          >
+                            {m}
+                          </button>
+                        ))}
+                        <input
+                          id="onb-debt-months"
+                          type="number"
+                          min={1}
+                          max={12}
+                          value={debtMonths}
+                          onChange={(e) => updateDebtMonths(Number(e.target.value))}
+                          className="input-field w-[58px] min-h-[34px] py-1 px-2 text-xs font-mono-num"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="onb-debt-due" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                        {bi('Jatuh tempo bulan ke-1', 'Month 1 due date')}
+                      </label>
+                      <DatePicker id="onb-debt-due" value={debtFirstDue} onChange={setDebtFirstDue} />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[var(--ink-secondary)]">
+                      {bi('Nominal tiap bulan', 'Amount per month')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (debtAmts[0]) setDebtAmts(Array.from({ length: debtMonths }, () => debtAmts[0]))
+                      }}
+                      className="text-xs font-semibold text-[var(--accent-primary)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                    >
+                      {bi('Samakan semua bulan', 'Copy Month 1 to all')}
+                    </button>
+                  </div>
+                  <div className="max-h-[200px] overflow-y-auto pr-1 flex flex-col gap-2">
+                    {debtAmts.map((val, idx) => (
+                      <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                        <span className="col-span-5 text-xs text-[var(--ink-secondary)]">
+                          {bi(`Bulan ${idx + 1}`, `Month ${idx + 1}`)}
+                        </span>
+                        <div className="col-span-7">
+                          <MoneyInput
+                            currency={currency}
+                            ariaLabel={bi(`Cicilan bulan ${idx + 1}`, `Month ${idx + 1} payment`)}
+                            value={val}
+                            onChange={(next) => setDebtAmts((p) => p.map((x, j) => (j === idx ? next : x)))}
+                            placeholder="150.000"
+                            className="input-field min-h-[36px] text-xs font-mono-num"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {step === 5 && (
+            <div key="step-5" className="kasku-step-enter flex flex-col gap-5">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-[12px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                   <ShieldCheck size={20} aria-hidden="true" />
@@ -571,7 +765,7 @@ export function OnboardingWizard({ user, isReplay = false, onDone, onCancelRepla
               <span />
             )}
 
-            {step < 4 ? (
+            {step < 5 ? (
               <button type="button" className="btn btn-primary rounded-full px-6" onClick={() => setStep((s) => s + 1)}>
                 <span>{bi('Lanjut', 'Continue')}</span>
                 <ArrowRight size={15} aria-hidden="true" />

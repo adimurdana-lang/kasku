@@ -238,6 +238,26 @@ export function extractAmount(text: string): [number, string] | null {
       if (v >= 500 && v <= MAX_AMOUNT_MINOR) return [v, 'IDR']
     }
   }
+
+  // Bali Pertamina per-liter fuel fallback (e.g., "isi pertalite 2.5 liter")
+  const literMatch = /([\d]+(?:[.,][\d]+)?)\s*(?:liter|ltr|l)\b/.exec(low)
+  if (literMatch) {
+    const liters = Number(literMatch[1].replace(',', '.'))
+    if (Number.isFinite(liters) && liters > 0 && liters <= 200) {
+      const pricePerL = low.includes('pertamax turbo')
+        ? 19_600
+        : low.includes('pertamax')
+        ? 15_950
+        : low.includes('pertamina dex')
+        ? 25_200
+        : low.includes('dexlite')
+        ? 23_700
+        : low.includes('biosolar') || low.includes('solar')
+        ? 6_800
+        : 10_000
+      return [Math.round(liters * pricePerL), 'IDR']
+    }
+  }
   return null
 }
 
@@ -343,7 +363,8 @@ function detectNavigateTarget(low: string): string | null {
 
 export function classifyIntent(prompt: string): string {
   const low = prompt.toLowerCase()
-  if (detectNavigateTarget(low)) return 'navigate'
+  const hasAmount = extractAmount(prompt) !== null
+  if (!hasAmount && detectNavigateTarget(low)) return 'navigate'
   if (
     low.includes('aman gak') ||
     low.includes('aman nggak') ||
@@ -383,19 +404,21 @@ export function classifyIntent(prompt: string): string {
   }
   if (
     low.includes('?') ||
-    low.includes('berapa') ||
-    low.includes('boros') ||
-    low.includes('sisa budget') ||
-    low.includes('sisa uang') ||
-    low.includes('sisa anggaran') ||
-    low.includes('ringkasan') ||
-    low.includes('langganan') ||
-    low.includes('how much') ||
-    low.includes('overspend') ||
-    low.includes('remaining') ||
-    low.includes('summary') ||
-    low.includes('subscription') ||
-    low.includes('balance')
+    (!hasAmount && (
+      low.includes('berapa') ||
+      low.includes('boros') ||
+      low.includes('sisa budget') ||
+      low.includes('sisa uang') ||
+      low.includes('sisa anggaran') ||
+      low.includes('ringkasan') ||
+      low.includes('langganan') ||
+      low.includes('how much') ||
+      low.includes('overspend') ||
+      low.includes('remaining') ||
+      low.includes('summary') ||
+      low.includes('subscription') ||
+      low.includes('balance')
+    ))
   ) {
     return 'insight'
   }
@@ -512,6 +535,7 @@ function matchCategory(
     [['skincare', 'sunscreen', 'serum', 'sabun'], ['skincare', 'perawatan']],
     [['kuota', 'pulsa', 'wifi', 'internet', 'listrik', 'pln', 'kost'], ['kuota', 'utilitas']],
     [['buku', 'book', 'kuliah', 'kursus', 'course', 'sertifikasi'], ['buku', 'kuliah']],
+    [['antigravity', 'chatgpt', 'claude', 'gemini', 'cursor', 'copilot', 'openai', 'github', 'vercel', 'vps', 'domain', 'hosting', 'kerja', 'work', 'saas', 'figma', 'notion', 'canva'], ['kerja', 'tools', 'hardware']],
     [['router', 'mikrotik', 'kabel', 'ssd', 'ram', 'keyboard', 'laptop', 'hardware'], ['tools', 'hardware']],
     [['jajan', 'nongkrong', 'snack', 'boba', 'cafe'], ['jajan', 'nongkrong']],
     [['game', 'clash', 'steam', 'hobi', 'netflix', 'spotify'], ['hobi', 'game']],
@@ -521,8 +545,9 @@ function matchCategory(
   ]
   for (const [kws, terms] of rules) {
     if (kws.some((k) => low.includes(k))) {
-      for (const c of cats) {
-        if (c.kind === targetKind && terms.some((t) => c.name.toLowerCase().includes(t))) return c
+      for (const t of terms) {
+        const hit = cats.find((c) => c.kind === targetKind && c.name.toLowerCase().includes(t))
+        if (hit) return hit
       }
     }
   }

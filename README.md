@@ -1,113 +1,311 @@
-# KasKu v2.0
+<div align="center">
 
-Aplikasi pencatatan keuangan pribadi multi-user dan multi-mata uang berbasis perilaku (sistem 4 amplop, jeda 48 jam, tagihan rutin, utang/PayLater, split bill/piutang, radar bocor halus, inflasi pribadi, edukasi, dan asisten Gemini AI opsional).
+# KasKu
 
-Versi **2.0** dirancang berjalan **gratis 24/7 di Vercel** dengan database cloud **Turso (libSQL / SQLite)**, **Login Google (OAuth 2.0 + PKCE)**, mode pendaftaran undangan privat, dan scan struk Vision AI langsung di memori tanpa menyimpan file foto di server.
+**Pencatat Keuangan Pribadi Berbasis Perilaku dengan Sistem 4 Amplop & Asisten Gemini AI**
 
-## Arsitektur
+[![Version](https://img.shields.io/badge/Version-2.1.0-2563EB)](CHANGELOG.md)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![Hono](https://img.shields.io/badge/Hono-4-E36002?logo=hono&logoColor=white)](https://hono.dev/)
+[![Turso](https://img.shields.io/badge/Turso-libSQL-4FF8D2?logo=turso&logoColor=black)](https://turso.tech/)
+[![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com/)
+[![Live](https://img.shields.io/badge/Live-sakawi.me-0F172A)](https://sakawi.me/)
 
-- **Frontend:** React 18, TypeScript, Vite 6, Tailwind CSS v4 (disajikan langsung oleh Vercel CDN).
-- **Backend API:** Hono + TypeScript (`api/index.ts`, dihitung 1 Serverless Function di Vercel) + Node 24 native Argon2id.
-- **Database:** **Turso Cloud SQLite** via `@libsql/client` (lokal otomatis memakai `file:data/kasku.db`).
-- **Auth:** Email/Password (Argon2id + kekuatan password 10+ karakter) **dan Login Google OAuth 2.0 + PKCE**.
+Aplikasi web multi-user dan multi-mata uang untuk mengatur uang tanpa harus mencatat setiap receh. Uang bulanan dibagi ke **4 pos (Kebutuhan, Pendidikan, Hedon, Tabungan)**, lalu KasKu membantu menjaga ritme lewat jeda 48 jam, tagihan rutin, utang & PayLater, piutang, radar bocor halus, dan asisten **Gemini AI** opsional.
 
-## Keamanan Utama
+[Live](https://sakawi.me/) · [Fitur](#fitur-utama) · [Arsitektur](#arsitektur-sistem) · [API](#referensi-endpoint-api) · [Quick Start](#quick-start-lokal) · [Deploy](#deploy-ke-produksi) · [Changelog](CHANGELOG.md)
 
-- Hash password **Argon2id** (kompatibel lintas versi dengan hash database lama) + dummy timing equalization agar email nonaktif/tidak terdaftar tidak bisa ditebak.
-- Cookie sesi `HttpOnly; SameSite=Lax; Secure` (saat produksi/HTTPS) + `Strict-Transport-Security`.
-- Guard **CSRF** (`Origin`, `Sec-Fetch-Site`, `X-Requested-With: kasku`).
-- **Rate limiter terdistribusi** di tabel SQLite/Turso `rate_limits` sehingga proteksi brute-force tetap berlaku di semua instance serverless Vercel.
-- Penegakan **`must_change_password` di server**: akun hasil reset admin hanya boleh memanggil `GET /api/auth/me`, `POST /api/auth/change-password`, dan `POST /api/auth/logout`.
-- **Single Admin Privacy-Safe**: admin mengelola user, kode undangan, status berbagi Gemini key, dan log aktivitas tanpa pernah mengakses data transaksi keuangan user lain.
-- **Log tersinkron penuh**: `admin_audit_logs` mencatat `admin_google_bootstrap`, `set_registration_mode`, `create_invite`, `revoke_invite`, `invite_used` (termasuk pendaftaran via Google + undangan), `reset_password`, `suspend_user`, `activate_user`, `revoke_sessions`, `delete_user`, dan `toggle_gemini_sharing`.
-- **Scan struk hemat storage**: gambar dicek magic bytes (JPEG/PNG/WebP, maks 4,5 MB) dan dikirim ke Gemini Vision langsung dari memori tanpa menulis file ke disk.
+</div>
 
-## Menjalankan Lokal & LAN (Windows)
+---
 
+## Daftar Isi
+
+- [Yang Baru di v2.1](#yang-baru-di-v21)
+- [Fitur Utama](#fitur-utama)
+- [Arsitektur Sistem](#arsitektur-sistem)
+- [Keamanan & Privasi](#keamanan--privasi)
+- [Referensi Endpoint API](#referensi-endpoint-api)
+- [Skema Database](#skema-database)
+- [Quick Start Lokal](#quick-start-lokal)
+- [Pengujian](#pengujian)
+- [Deploy ke Produksi](#deploy-ke-produksi)
+- [Setup Admin & Undang Teman](#setup-admin--undang-teman)
+- [Struktur Direktori](#struktur-direktori)
+
+---
+
+## Yang Baru di v2.1
+
+| Fitur | Ringkasan |
+|---|---|
+| **Bunga tabungan harian** | Bunga `% p.a.` dihitung per hari dan dicatat otomatis. Pajak 0% untuk saldo `<= Rp7,5 juta`, 20% di atasnya. |
+| **Cicilan PayLater per bulan** | Nominal tiap bulan boleh berbeda, ditanyakan saat onboarding dan di halaman Utang. |
+| **Peringatan saldo kurang** | Banner muncul jika saldo tidak cukup menutup cicilan bulan ini. |
+| **Biaya admin transfer** | Otomatis tercatat sebagai pengeluaran `Biaya Admin`. |
+| **Potong saldo saat pinjamkan uang** | Piutang bisa langsung mengurangi saldo dompet sumber. |
+| **Kategori `Kerja & AI`** | Untuk langganan AI, hosting, domain, dan tools kerja. |
+| **Bensin per liter (harga Bali)** | Isi bensin berkali-kali per bulan dengan kalkulator liter. |
+| **Edit tagihan rutin lengkap** | Ubah dompet, kategori, frekuensi, dan jatuh tempo. |
+
+Detail lengkap ada di [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Fitur Utama
+
+### Pengguna
+- **Sistem 4 Amplop:** Pemasukan bulanan dibagi otomatis ke Kebutuhan, Pendidikan, Hedon, dan Tabungan sesuai jawaban wizard onboarding. Selama saldo pos masih ada, kamu bebas memakainya.
+- **Sisa Aman Dipakai:** Dashboard menghitung uang yang benar-benar aman dibelanjakan setelah dikurangi tagihan rutin dan cicilan bulan ini.
+- **Catat Cepat & AI Bar:** Ketik `kopi 28rb` atau `bensin 2 liter pertalite`, nominal dan kategori langsung terisi. Pertanyaan seperti `aman nggak beli router 350rb?` dijawab Gemini dengan konteks keuanganmu.
+- **Scan Struk:** Foto struk dibaca Gemini Vision langsung dari memori, tanpa menyimpan file di server.
+- **Jeda 48 Jam:** Belanja non-wajib di atas ambang tertentu disarankan diparkir 48 jam dulu.
+- **Tagihan Rutin & Kalender Jatuh Tempo:** Langganan mingguan/bulanan/tahunan, pengingat free trial, dan tanda "bisa di-cut".
+- **Utang, PayLater & Simulasi Sebelum Gesek:** Jadwal cicilan fleksibel, analisis pelunasan, batas aman PayLater, dan perbandingan biaya jika tidak memakai PayLater.
+- **Piutang & Split Bill:** Catat teman yang berutang, tandai lunas, dan opsional potong saldo dompet.
+- **Multi Dompet & Multi Mata Uang:** Tunai, bank, e-wallet, kurs manual atau sinkron, rekonsiliasi saldo, dan bunga tabungan harian.
+- **Analitik:** Kurva kumulatif, arus kas, simulasi tabungan, laporan tahunan, inflasi pribadi, radar bocor halus, cost per use, dan dana darurat.
+- **Cegah Input Ganda:** Transaksi, anggaran, dan utang yang mirip akan dikonfirmasi dulu sebelum disimpan.
+- **Import & Export:** Import mutasi bank CSV dengan deteksi duplikat, export CSV aman formula injection, dan backup JSON.
+- **Bilingual (ID / EN), Mode Gelap, Mode Privasi Nominal, Tur Panduan,** dan halaman **Manual** untuk setiap menu.
+
+### Admin (Satu Orang)
+- **Portal Admin Terpisah (`/admin`):** Kelola user, reset password, suspend, cabut sesi, dan hapus akun.
+- **Tanpa Akses Data Keuangan:** Admin tidak pernah bisa melihat transaksi, saldo, atau anggaran user lain.
+- **Kode Undangan:** Mode `open`, `invite_only`, atau `closed`, dengan link undangan sekali pakai.
+- **Bagikan Gemini API Key:** Teman yang diundang bisa langsung memakai AI tanpa membuat key sendiri.
+- **Log Aktivitas Admin:** Semua aksi admin tercatat di `admin_audit_logs`.
+
+---
+
+## Arsitektur Sistem
+
+```mermaid
+flowchart LR
+    B["Browser (React + Vite)"] -->|"fetch /api + Cookie HttpOnly"| V["Vercel Serverless (api/index.ts)"]
+    V --> H["Hono App (server/app.ts)"]
+    H -->|"CSRF + Rate Limit + Auth"| R["Routes (server/routes/*)"]
+    R -->|"@libsql/client"| T[("Turso Cloud SQLite")]
+    R -->|"Opsional"| G["Gemini API (Chat + Vision)"]
+    B -->|"OAuth 2.0 + PKCE"| O["Google Identity"]
+    O -->|"/api/auth/google/callback"| H
+```
+
+| Lapisan | Teknologi |
+|---|---|
+| **Frontend** | React 18, TypeScript, Vite 6, Tailwind CSS v4, lucide-react |
+| **Backend** | Hono 4 + TypeScript, 1 Vercel Serverless Function (`api/index.ts`), Node 24 native Argon2id |
+| **Database** | Turso Cloud (libSQL) via `@libsql/client`. Lokal otomatis memakai `file:data/kasku.db` |
+| **Auth** | Email & password (Argon2id) dan Login Google OAuth 2.0 + PKCE |
+| **AI** | Gemini 3.5 Flash Lite (opsional), dengan mesin lokal sebagai cadangan offline |
+
+---
+
+## Keamanan & Privasi
+
+| Lapisan | Implementasi | File Terkait |
+|---|---|---|
+| **Password** | Hash Argon2id, minimal 10 karakter dengan meter kekuatan, dummy timing agar email tidak bisa ditebak. | [server/auth.ts](server/auth.ts) |
+| **Sesi** | Cookie `HttpOnly; SameSite=Lax; Secure` + HSTS di produksi, daftar sesi aktif, dan logout semua perangkat. | [server/auth.ts](server/auth.ts), [server/routes/auth.ts](server/routes/auth.ts) |
+| **CSRF & CORS** | Validasi `Origin`, `Sec-Fetch-Site`, dan header `X-Requested-With: kasku` di semua request yang mengubah data. | [server/app.ts](server/app.ts) |
+| **Anti Brute-Force** | Rate limiter tersimpan di tabel `rate_limits` sehingga tetap berlaku di semua instance serverless. | [server/auth.ts](server/auth.ts) |
+| **Reset Paksa** | Akun hasil reset admin hanya boleh memanggil `me`, `change-password`, dan `logout` sampai password diganti. | [server/routes/auth.ts](server/routes/auth.ts) |
+| **Isolasi Data** | Semua query berparameter dan difilter `user_id`. Admin tidak punya endpoint untuk membaca data keuangan. | [server/routes/](server/routes/) |
+| **Upload Struk** | Validasi magic bytes (JPEG/PNG/WebP), maksimal 4,5 MB, diproses di memori tanpa ditulis ke disk. | [server/routes/ai.ts](server/routes/ai.ts) |
+| **Header** | CSP `default-src 'none'`, `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy`, `Cache-Control: no-store`. | [server/app.ts](server/app.ts) |
+
+---
+
+## Referensi Endpoint API
+
+Semua endpoint di bawah `/api`. Kecuali `health`, `auth/policy`, `register`, `login`, dan OAuth, setiap endpoint butuh sesi login.
+
+### Auth & Akun
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/api/health` | Status layanan dan versi |
+| `GET` | `/api/auth/policy` | Mode registrasi dan status Google login |
+| `POST` | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Daftar (dengan kode undangan), masuk, keluar |
+| `GET` | `/api/auth/google`, `/api/auth/google/callback` | Login Google OAuth 2.0 + PKCE |
+| `GET`, `PATCH` | `/api/auth/me` | Profil, mata uang utama, ambang jeda 48 jam |
+| `POST` | `/api/auth/onboarding` | Simpan hasil wizard (pemasukan, 4 pos, tagihan, cicilan) |
+| `POST` | `/api/auth/change-password`, `/api/auth/logout-all` | Keamanan akun |
+| `GET` | `/api/auth/backup` | Backup JSON tanpa secret |
+| `GET`, `POST`, `DELETE` | `/api/auth/invites` | Kelola kode undangan (admin) |
+
+### Keuangan
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET`, `POST`, `PATCH`, `DELETE` | `/api/accounts` | Dompet, bank, e-wallet |
+| `POST` | `/api/accounts/accrue-interest` | Hitung bunga harian yang tertunda (idempoten) |
+| `POST` | `/api/accounts/:id/reconcile` | Rekonsiliasi saldo |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/api/transactions` | Transaksi, transfer, biaya admin |
+| `GET` | `/api/transactions/export` | Export CSV |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/api/categories` | Kategori dan pos amplop |
+| `GET`, `PUT`, `DELETE` | `/api/budgets` | Anggaran bulanan (+ `copy-previous`) |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/api/recurring` | Tagihan rutin (+ `/:id/pay`) |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/api/debts` | Utang & PayLater (+ `/:id/pay`, `/analyze`) |
+| `GET`, `POST`, `DELETE` | `/api/receivables` | Piutang & split bill (+ `/:id/settle`) |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/api/cooling` | Daftar jeda 48 jam |
+| `GET` | `/api/summary`, `/api/summary/insights` | Dashboard, sisa aman, insight |
+| `GET`, `PUT`, `POST` | `/api/rates` | Kurs mata uang (+ `/sync`) |
+| `POST` | `/api/imports/csv` | Import mutasi bank |
+
+### AI & Admin
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `POST`, `DELETE` | `/api/ai/config` | Simpan atau hapus Gemini API key pribadi |
+| `POST` | `/api/ai/command`, `/api/ai/chat` | AI bar dan ruang chat |
+| `POST` | `/api/ai/scan-receipt` | Scan struk di memori |
+| `GET` | `/api/admin/overview` | Ringkasan user dan log (tanpa data keuangan) |
+| `POST`, `PATCH`, `DELETE` | `/api/admin/users/:id/...` | Reset password, status, cabut sesi, hapus |
+| `PATCH` | `/api/admin/gemini-sharing` | Bagikan Gemini key admin |
+
+---
+
+## Skema Database
+
+Migrasi berjalan otomatis dan idempoten saat cold start ([server/db.ts](server/db.ts)), dengan 10 indeks kueri.
+
+| Tabel | Fungsi Utama |
+|---|---|
+| `users`, `sessions` | Akun, hash Argon2id, preferensi, status onboarding, dan sesi login |
+| `accounts` | Dompet, saldo, mata uang, dan pengaturan bunga harian |
+| `categories` | Kategori beserta pos amplop (`needs`, `education`, `wants`, `savings`) |
+| `transactions` | Pemasukan, pengeluaran, transfer, bunga, biaya admin, pembayaran utang |
+| `monthly_budgets` | Anggaran per kategori per bulan |
+| `recurring_rules` | Tagihan rutin, frekuensi, jatuh tempo, dan free trial |
+| `debts`, `debt_installments` | Utang/PayLater dan jadwal cicilan per bulan |
+| `receivables` | Piutang dan split bill |
+| `cooling_items` | Barang yang sedang dijeda 48 jam |
+| `exchange_rates`, `user_exchange_rates` | Kurs global dan kurs pribadi |
+| `user_ai_settings`, `app_settings` | Gemini key per user dan pengaturan server |
+| `invite_codes`, `admin_audit_logs` | Undangan dan log aktivitas admin |
+| `rate_limits` | Pembatas percobaan login terdistribusi |
+
+---
+
+## Quick Start Lokal
+
+### Prasyarat
+- **Node.js 24.x**
+- `npm`
+
+### Langkah Menjalankan
+
+**Windows (PowerShell):**
 ```powershell
-# Install dependensi pertama kali
+git clone https://github.com/adimurdana-lang/kasku.git
+Set-Location kasku
 npm install
 npm --prefix frontend install
-
-# Jalankan localhost (API :3001 + UI :5173)
+Copy-Item .env.example .env
 .\start-kasku.ps1
-
-# Atau jalankan mode Wi-Fi/LAN untuk tes dari HP
-.\start-lan.ps1
 ```
 
-## Pengujian & Typecheck
+**macOS / Linux:**
+```bash
+git clone https://github.com/adimurdana-lang/kasku.git
+cd kasku
+npm install
+npm --prefix frontend install
+cp .env.example .env
+npm run dev:server & npm run dev:frontend
+```
+
+Aplikasi akan aktif di:
+- **Aplikasi:** `http://localhost:5173/`
+- **Portal Admin:** `http://localhost:5173/admin`
+- **API:** `http://localhost:3001/api/health`
+
+> **Tips uji di HP (Wi-Fi yang sama):** jalankan `.\start-lan.ps1`, lalu buka alamat IP yang ditampilkan dari browser HP.
+
+---
+
+## Pengujian
 
 ```powershell
-npm test
-npm run typecheck
+npm test            # Vitest: keamanan, auth, OAuth, isolasi data, fitur keuangan, AI
+npm run typecheck   # tsc server + tsc frontend + vite build
 ```
 
-## Panduan Online Gratis 24/7 ke `sakawi.me` (Vercel + Turso + Google)
+---
 
-### 1. Push ke GitHub (Privat)
-File `.gitignore` sudah mengecualikan `data/`, `*.db*`, `.env`, `node_modules/`, dan `frontend/dist/` sehingga database lokal dan API key **tidak akan ter-upload**.
+## Deploy ke Produksi
 
-```powershell
-git add .
-git commit -m "KasKu v2.0 Vercel + Turso + Google OAuth"
-git branch -M main
-git remote add origin https://github.com/USERNAME/kasku.git
-git push -u origin main
+Salin [`.env.example`](.env.example) sebagai acuan environment variable:
+
+| Variabel | Wajib | Keterangan |
+|---|---|---|
+| `TURSO_DATABASE_URL` | **Ya** | URL database Turso (`libsql://...turso.io`) |
+| `TURSO_AUTH_TOKEN` | **Ya** | Token akses Turso |
+| `APP_URL` | **Ya** | Domain utama, mis. `https://sakawi.me` |
+| `ALLOWED_ORIGINS` | **Ya** | Origin yang diizinkan, mis. `https://sakawi.me` |
+| `COOKIE_SECURE` | **Ya** | `true` di produksi |
+| `ADMIN_EMAIL` | Disarankan | Email Google yang otomatis jadi admin pertama |
+| `KASKU_REGISTRATION_MODE` | Disarankan | `open`, `invite_only`, atau `closed` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Untuk Google login | Dari Google Cloud Console |
+| `OAUTH_STATE_SECRET` | Untuk Google login | String acak minimal 32 karakter |
+| `GEMINI_API_KEY` | Opsional | Key Gemini dari Google AI Studio |
+
+### 1. Database Turso
+1. Buka [app.turso.tech](https://app.turso.tech), buat database `kasku` di region terdekat (mis. Singapore).
+2. Salin **Database URL** dan buat **Auth Token**.
+3. Tabel dibuat otomatis saat cold start, atau jalankan manual dengan `npm run db:init`.
+
+### 2. Login Google
+1. Di [Google Cloud Console](https://console.cloud.google.com), buat OAuth client ID tipe **Web application**.
+2. **Authorized JavaScript origins:** `https://sakawi.me` dan `http://localhost:5173`.
+3. **Authorized redirect URIs:** `https://sakawi.me/api/auth/google/callback` dan `http://localhost:5173/api/auth/google/callback`.
+4. Selama consent screen masih mode **Testing**, tambahkan email teman di **Test users**.
+
+### 3. Vercel
+1. Import repo ini di [vercel.com](https://vercel.com) (`vercel.json` otomatis terbaca).
+2. Isi environment variable di atas, lalu **Deploy**.
+3. Di **Settings > Domains**, tambahkan domain dan pasang record DNS `A` / `CNAME` yang diberikan Vercel. HTTPS aktif otomatis.
+
+Setiap `git push` ke branch `main` akan memicu deploy ulang otomatis.
+
+---
+
+## Setup Admin & Undang Teman
+
+1. Pastikan `ADMIN_EMAIL` sudah terpasang di Vercel.
+2. Buka `https://sakawi.me/admin`, klik **Masuk Admin dengan Google** memakai email tersebut. Akun admin dibuat otomatis dan langsung masuk wizard setup.
+3. Di **Portal Admin**, pastikan mode registrasi **Undangan Saja**.
+4. Buat kode undangan (batas pakai `1`, berlaku `7` hari), klik **Salin Link**, lalu kirim ke teman.
+5. Teman bisa daftar dengan email & password atau Google. Pemakaian kode tercatat di Log Aktivitas Admin.
+6. Aktifkan **Bagikan Gemini API Key Admin** agar teman bisa langsung memakai AI.
+
+---
+
+## Struktur Direktori
+
+```text
+kasku/
+├── api/
+│   └── index.ts                   # Entry point Vercel Serverless (Hono)
+├── server/
+│   ├── app.ts                     # Middleware keamanan, CORS, CSRF, & daftar rute
+│   ├── auth.ts                    # Argon2id, sesi, cookie, & rate limit
+│   ├── db.ts                      # Klien libSQL, migrasi skema, & seed kategori
+│   ├── money.ts                   # Helper nominal minor unit & mata uang
+│   ├── dev.ts                     # Server lokal (port 3001)
+│   ├── routes/                    # accounts, transactions, debts, receivables, recurring, ai, admin, ...
+│   ├── scripts/init-db.ts         # Inisialisasi skema manual
+│   └── tests/api.test.ts          # Suite Vitest
+├── frontend/
+│   ├── public/                    # Logo & skrip tema awal
+│   └── src/
+│       ├── App.tsx                # Router & state aplikasi
+│       ├── components/            # AppShell, TransactionSheet, OnboardingWizard, GuidedTour, ...
+│       ├── components/ui/         # DatePicker, CustomSelect, MoneyInput, MonthPicker, ...
+│       ├── pages/                 # Dashboard, Transaksi, Utang, Tagihan, Laporan, Admin, Manual, ...
+│       └── lib/                   # api, format, preferensi, toast, fuelBali, duplicateCheck
+├── .env.example                   # Contoh environment variable
+├── vercel.json                    # Konfigurasi build & rewrite Vercel
+├── start-kasku.ps1                # Jalankan lokal (Windows)
+├── start-lan.ps1                  # Jalankan mode Wi-Fi/LAN untuk tes di HP
+└── CHANGELOG.md                   # Riwayat versi
 ```
-
-### 2. Buat Database Gratis di Turso
-1. Buka https://app.turso.tech dan login (bisa pakai GitHub).
-2. Buat database baru bernama `kasku` (pilih region terdekat, misalnya `sin` / Singapore).
-3. Salin **Database URL** (`libsql://kasku-...turso.io`) dan buat **Auth Token**.
-4. Inisialisasi tabel pertama kali (opsional, juga otomatis berjalan saat cold start):
-   ```powershell
-   $env:TURSO_DATABASE_URL="libsql://..."
-   $env:TURSO_AUTH_TOKEN="..."
-   npm run db:init
-   ```
-
-### 3. Aktifkan Login Google (Google Cloud Console)
-1. Buka https://console.cloud.google.com > buat project `KasKu`.
-2. Buka **Google Auth Platform / OAuth consent screen** > pilih External, isi nama `KasKu` dan emailmu (saat mode Testing, tambahkan email teman di **Test users**, atau klik Publish App agar semua email Gmail bisa login lewat link undangan).
-3. Buka **Credentials > Create Credentials > OAuth client ID > Web application**.
-4. Tambahkan **Authorized JavaScript origins**:
-   - `https://sakawi.me`
-   - `http://localhost:5173` (untuk tes lokal)
-5. Tambahkan **Authorized redirect URIs**:
-   - `https://sakawi.me/api/auth/google/callback`
-   - `http://localhost:5173/api/auth/google/callback` (untuk tes lokal)
-6. Salin **Client ID** dan **Client Secret**.
-
-### 4. Deploy ke Vercel & Hubungkan `sakawi.me`
-1. Buka https://vercel.com > **Add New Project** > import repo GitHub `kasku` (`vercel.json` otomatis terdeteksi).
-2. Tambahkan **Environment Variables** di Vercel (Production):
-   - `TURSO_DATABASE_URL` = URL Turso
-   - `TURSO_AUTH_TOKEN` = Token Turso
-   - `APP_URL` = `https://sakawi.me`
-   - `ALLOWED_ORIGINS` = `https://sakawi.me`
-   - `COOKIE_SECURE` = `true`
-   - `KASKU_REGISTRATION_MODE` = `invite_only`
-   - `ADMIN_EMAIL` = email Google admin utamamu (misal `emailgooglemu@gmail.com`) agar hanya email ini yang bisa menjadi Admin pertama di database kosong tanpa perlu kode undangan sementara
-   - `GOOGLE_CLIENT_ID` = Client ID Google
-   - `GOOGLE_CLIENT_SECRET` = Client Secret Google
-   - `OAUTH_STATE_SECRET` = string acak panjang minimal 32 karakter
-   - `GEMINI_API_KEY` = (opsional) API key Gemini dari Google AI Studio
-3. Klik **Deploy**.
-4. Di Vercel > **Settings > Domains**, tambahkan `sakawi.me` lalu pasang DNS record `A` / `CNAME` yang ditampilkan Vercel di panel domain `sakawi.me`. HTTPS otomatis aktif.
-
-## Cara Setup Admin Pertama (Database Baru & Kosong) & Mendaftarkan Teman
-
-Database Turso Cloud di `sakawi.me` mulai **100% baru dan kosong** (tanpa data demo lokal).
-
-1. Pastikan `ADMIN_EMAIL=emailgooglemu@gmail.com` sudah dipasang di Vercel Environment Variables bersama kredensial Google OAuth.
-2. Buka `https://sakawi.me/admin` lalu klik **Masuk Admin dengan Google** menggunakan email Google admin tersebut.
-   - Tidak perlu mematikan `invite_only` atau membuat `KASKU_INVITE_CODE` sementara.
-   - Akun admin otomatis dibuat (terhubung ke Google) dan langsung masuk ke wizard setup awal untuk mengisi data keuangan barumu sendiri.
-   - Akun lain tidak bisa mengambil alih role admin meski mendaftar lebih dulu.
-3. Setelah selesai setup, buka **Admin > Portal Admin Server**.
-4. Pastikan **Mode Registrasi** = **Undangan Saja (`invite_only`)**.
-5. Di **Kode Undangan**, isi nama teman, batas pakai `1`, masa berlaku `7` hari, lalu klik **Buat Kode**.
-6. Klik **Salin Link** dan kirim `https://sakawi.me/register?invite=KASKU-XXXX-XXXX` ke temanmu.
-7. Temanmu bisa daftar memakai **Email & Password** maupun tombol **Daftar dengan Google** (kode undangan otomatis tervalidasi dan tercatat di **Log Aktivitas Admin**).
-8. Aktifkan toggle **Bagikan Gemini API Key Admin** agar temanmu langsung bisa memakai AI & scan struk tanpa membuat API key sendiri.

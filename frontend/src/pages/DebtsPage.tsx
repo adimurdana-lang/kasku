@@ -44,6 +44,16 @@ import { DueCalendarPanel } from '../components/DueCalendarPanel'
 import { CustomSelect } from '../components/ui/CustomSelect'
 import { MoneyInput } from '../components/ui/MoneyInput'
 import { DatePicker } from '../components/ui/DatePicker'
+import { ToggleSwitch } from '../components/ui/ToggleSwitch'
+
+function addMonthsLocal(isoDate: string, months: number): string {
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number)
+  const total = y * 12 + (m - 1) + months
+  const ny = Math.floor(total / 12)
+  const nm = (total % 12) + 1
+  const maxD = new Date(Date.UTC(ny, nm, 0)).getUTCDate()
+  return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(Math.max(1, d || 1), maxD)).padStart(2, '0')}`
+}
 
 type DebtsTab = 'debts' | 'receivables' | 'simulate' | 'calendar'
 
@@ -118,13 +128,21 @@ export function DebtsPage({
   const [interest, setInterest] = useState('0')
   const [dueDate, setDueDate] = useState('')
   const [note, setNote] = useState('')
+  const [useSchedule, setUseSchedule] = useState(false)
+  const [tenorCount, setTenorCount] = useState(3)
+  const [firstDueDate, setFirstDueDate] = useState(todayIso())
+  const [scheduleAmts, setScheduleAmts] = useState<string[]>(['', '', ''])
+  const [dismissEmptyPrompt, setDismissEmptyPrompt] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   const [dupMatch, setDupMatch] = useState<DuplicateMatch | null>(null)
+  const formRef = useRef<HTMLElement>(null)
 
   // Pay modal
   const payDlgRef = useRef<HTMLDialogElement>(null)
   const [payingDebt, setPayingDebt] = useState<DebtItem | null>(null)
+  const [payingInstId, setPayingInstId] = useState<string>('')
+  const [payCategoryId, setPayCategoryId] = useState('')
   const [payAmount, setPayAmount] = useState('')
   const [payAccountId, setPayAccountId] = useState(activeAccounts[0]?.id || '')
   const [payDate, setPayDate] = useState(todayIso())
@@ -162,9 +180,52 @@ export function DebtsPage({
   const status = summary?.status || 'safe'
   const barWidth = Math.min(100, Math.round((ratioPct / 30) * 100))
 
+  const applyTenor = (nextLen: number) => {
+    const clamped = Math.max(1, Math.min(36, Math.trunc(nextLen) || 1))
+    setTenorCount(clamped)
+    setScheduleAmts((prev) => {
+      if (prev.length === clamped) return prev
+      if (clamped < prev.length) return prev.slice(0, clamped)
+      return [...prev, ...Array.from({ length: clamped - prev.length }, () => prev[0] || '')]
+    })
+  }
+
+  const startSchedulePrompt = (months: number) => {
+    setUseSchedule(true)
+    setKind('paylater')
+    applyTenor(months)
+    setDismissEmptyPrompt(true)
+    setTimeout(() => {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      document.getElementById('debt-name')?.focus()
+    }, 60)
+  }
+
+  const equalizeSchedule = () => {
+    const seed = scheduleAmts[0] || (principal.trim() ? toMajorString(Math.ceil(toMinor(principal, baseCurrency) / tenorCount), baseCurrency) : '')
+    if (!seed) return
+    setScheduleAmts(Array.from({ length: tenorCount }, () => seed))
+  }
+
+  const scheduleSumMinor = useSchedule
+    ? scheduleAmts.reduce((acc, s) => acc + Math.max(0, toMinor(s || '0', baseCurrency)), 0)
+    : 0
+
+  const coverage = summary?.coverage ?? null
+
   const performCreate = async () => {
-    const principalMinor = toMinor(principal, baseCurrency)
-    const monthlyMinor = monthly.trim() ? toMinor(monthly, baseCurrency) : principalMinor
+    const installmentsPayload = useSchedule
+      ? scheduleAmts.map((s, idx) => ({
+          due_date: addMonthsLocal(firstDueDate || todayIso(), idx),
+          amount_minor: toMinor(s || '0', baseCurrency),
+        }))
+      : undefined
+    const principalMinor = useSchedule ? scheduleSumMinor : toMinor(principal, baseCurrency)
+    const monthlyMinor = useSchedule
+      ? (installmentsPayload?.[0]?.amount_minor || 0)
+      : monthly.trim()
+      ? toMinor(monthly, baseCurrency)
+      : principalMinor
     const rateNum = Number(interest) || 0
     const resolvedLender = lenderChoice === '__custom__' ? customLender.trim() : lenderChoice
     const pickedCat = expenseCategories.find((c) => c.id === debtCategoryId)
@@ -183,7 +244,8 @@ export function DebtsPage({
           monthly_installment_minor: monthlyMinor,
           interest_rate_pct: Math.max(0, Math.min(100, rateNum)),
           currency: baseCurrency,
-          due_date: dueDate || undefined,
+          due_date: useSchedule ? (firstDueDate || todayIso()) : dueDate || undefined,
+          installments: installmentsPayload,
           note: finalNote,
         }),
       })
@@ -195,7 +257,12 @@ export function DebtsPage({
       setInterest('0')
       setDueDate('')
       setNote('')
-      toast.success(bi('Catatan utang / PayLater ditambahkan.', 'Debt / PayLater entry added.'))
+      setScheduleAmts(Array.from({ length: tenorCount }, () => ''))
+      toast.success(
+        useSchedule
+          ? bi(`Jadwal cicilan ${tenorCount} bulan disimpan.`, `${tenorCount}-month installment schedule saved.`)
+          : bi('Catatan utang / PayLater ditambahkan.', 'Debt / PayLater entry added.'),
+      )
       onRefresh()
     } catch (e2: any) {
       setErr(e2?.message || bi('Gagal menyimpan utang.', 'Failed to save debt.'))
@@ -207,14 +274,25 @@ export function DebtsPage({
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault()
     setErr('')
-    const principalMinor = toMinor(principal, baseCurrency)
-    const monthlyMinor = monthly.trim() ? toMinor(monthly, baseCurrency) : principalMinor
+    const principalMinor = useSchedule ? scheduleSumMinor : toMinor(principal, baseCurrency)
+    const monthlyMinor = useSchedule
+      ? toMinor(scheduleAmts[0] || '0', baseCurrency)
+      : monthly.trim()
+      ? toMinor(monthly, baseCurrency)
+      : principalMinor
     const resolvedLender = lenderChoice === '__custom__' ? customLender.trim() : lenderChoice
     if (!name.trim()) {
       setErr(bi('Nama utang atau barang wajib diisi.', 'Debt or item name is required.'))
       return
     }
-    if (principalMinor <= 0) {
+    if (useSchedule) {
+      for (let i = 0; i < scheduleAmts.length; i++) {
+        if (toMinor(scheduleAmts[i] || '0', baseCurrency) <= 0) {
+          setErr(bi(`Nominal bulan ke-${i + 1} harus lebih dari 0.`, `Month ${i + 1} amount must be greater than 0.`))
+          return
+        }
+      }
+    } else if (principalMinor <= 0) {
       setErr(bi('Total pokok utang harus lebih dari 0.', 'Principal amount must be greater than 0.'))
       return
     }
@@ -244,13 +322,23 @@ export function DebtsPage({
 
   const openPay = (d: DebtItem) => {
     setPayingDebt(d)
-    const suggested = d.monthly_installment_minor > 0
+    const nextInst = d.next_installment || d.installments?.find((x) => x.status !== 'paid') || null
+    const suggested = nextInst
+      ? nextInst.remaining_minor
+      : d.monthly_installment_minor > 0
       ? Math.min(d.remaining_minor, d.monthly_installment_minor)
       : d.remaining_minor
+    setPayingInstId(nextInst?.id || '')
+    const defaultDebtCat = expenseCategories.find((c) => c.name.toLowerCase() === 'cicilan & utang')
+    setPayCategoryId(defaultDebtCat?.id || '')
     setPayAmount(toMajorString(suggested, d.currency))
     setPayAccountId(activeAccounts[0]?.id || '')
     setPayDate(todayIso())
-    setPayNote(`Bayar cicilan ${d.name} (${d.lender})`)
+    setPayNote(
+      nextInst
+        ? `Cicilan ke-${nextInst.installment_no} ${d.name} (${d.lender})`
+        : `Bayar cicilan ${d.name} (${d.lender})`,
+    )
     setPayErr('')
     payDlgRef.current?.showModal()
   }
@@ -275,6 +363,8 @@ export function DebtsPage({
         body: JSON.stringify({
           amount_minor: amt,
           account_id: payAccountId,
+          category_id: payCategoryId || undefined,
+          installment_id: payingInstId || undefined,
           occurred_at: payDate,
           note: payNote.trim(),
         }),
@@ -415,6 +505,83 @@ export function DebtsPage({
 
       {tab === 'debts' && (
       <div key="debts" className="kasku-tab-enter flex flex-col gap-6">
+
+      {/* Debt Coverage Warning Banner */}
+      {coverage && coverage.severity !== 'ok' && (
+        <section
+          role="alert"
+          className={`rounded-[16px] border p-4 sm:p-5 flex items-start gap-3 ${
+            coverage.severity === 'critical'
+              ? 'bg-[var(--neg-bg)] border-[var(--neg-border)] text-[var(--neg-text)]'
+              : 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)]'
+          }`}
+        >
+          <AlertTriangle size={20} className="shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[14.5px] font-bold m-0">
+              {coverage.severity === 'critical'
+                ? bi(
+                    `Uang saat ini belum cukup untuk bayar cicilan bulan ini (kurang ${formatMoney(coverage.shortfall_this_month_minor, baseCurrency, lang)})`,
+                    `Available balance cannot cover this month's installments (short ${formatMoney(coverage.shortfall_this_month_minor, baseCurrency, lang)})`,
+                  )
+                : bi(
+                    `Total sisa utang melebihi saldo sekarang (selisih ${formatMoney(coverage.shortfall_total_minor, baseCurrency, lang)})`,
+                    `Total remaining debt exceeds current cash (gap ${formatMoney(coverage.shortfall_total_minor, baseCurrency, lang)})`,
+                  )}
+            </h2>
+            <p className="text-xs opacity-90 mt-1 mb-0 leading-relaxed">
+              {bi(
+                `Saldo semua dompet: ${formatMoney(coverage.liquid_cash_minor, baseCurrency, lang)} · Cicilan bulan ini: ${formatMoney(coverage.due_this_month_minor, baseCurrency, lang)} · Total sisa utang: ${formatMoney(coverage.total_remaining_debt_minor, baseCurrency, lang)}${
+                  coverage.nearest_due_name && coverage.nearest_due_date
+                    ? ` · Paling dekat: ${coverage.nearest_due_name} (${formatDateFull(coverage.nearest_due_date, lang)})`
+                    : ''
+                }${
+                  coverage.daily_needed_minor > 0
+                    ? ` · Target sisihkan: ${formatMoney(coverage.daily_needed_minor, baseCurrency, lang)}/hari`
+                    : ''
+                }`,
+                `All wallets: ${formatMoney(coverage.liquid_cash_minor, baseCurrency, lang)} · Due this month: ${formatMoney(coverage.due_this_month_minor, baseCurrency, lang)} · Total remaining: ${formatMoney(coverage.total_remaining_debt_minor, baseCurrency, lang)}`,
+              )}
+            </p>
+          </div>
+        </section>
+      )}
+
+      {/* First-time empty installment prompt */}
+      {debts.length === 0 && !dismissEmptyPrompt && (
+        <section className="surface-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)]/50">
+          <div>
+            <h2 className="text-[15.5px] font-bold text-[var(--ink-primary)] m-0">
+              {bi('Apakah kamu sedang punya cicilan aktif (PayLater / barang)?', 'Do you currently have any active installments or PayLater?')}
+            </h2>
+            <p className="text-xs text-[var(--ink-secondary)] mt-1 mb-0">
+              {bi(
+                'Pilih tenor di samping supaya kamu bisa isi nominal bulan ke-1, ke-2, ke-3, dst. Sistem akan otomatis mengingatkan jika saldo belum cukup.',
+                'Pick a term length to enter month-by-month amounts. KasKu warns you automatically if cash runs short.',
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            {[3, 6, 12].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => startSchedulePrompt(m)}
+                className="btn btn-primary rounded-full min-h-[36px] text-xs px-3.5"
+              >
+                {m} {bi('bulan', 'mo')}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setDismissEmptyPrompt(true)}
+              className="btn btn-secondary rounded-full min-h-[36px] text-xs px-3.5"
+            >
+              {bi('Tidak ada', 'None')}
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Top Guardrail PayLater 10% Card */}
       <section data-tour="debts-cap" className="surface-card p-6 flex flex-col gap-5">
@@ -691,9 +858,34 @@ export function DebtsPage({
                         />
                       </div>
 
+                      {d.installments && d.installments.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {d.installments.map((inst) => (
+                            <span
+                              key={inst.id}
+                              title={`${formatDateFull(inst.due_date, lang)} · ${formatMoney(inst.amount_minor, d.currency, lang)}`}
+                              className={`text-[10.5px] font-mono-num font-semibold px-2 py-0.5 rounded-full border ${
+                                inst.status === 'paid'
+                                  ? 'bg-[var(--pos-bg)] border-[var(--pos-border)] text-[var(--pos-text)]'
+                                  : inst.status === 'partial'
+                                  ? 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)]'
+                                  : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
+                              }`}
+                            >
+                              {bi(`Bln ${inst.installment_no}`, `M${inst.installment_no}`)}: {formatCompact(inst.remaining_minor > 0 ? inst.remaining_minor : inst.amount_minor, d.currency, lang)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-[var(--ink-muted)] font-mono-num">
-                          {pct}% {bi('terbayar dari', 'paid of')} {formatCompact(d.principal_minor, d.currency, lang)}
+                          {d.total_installments_count && d.total_installments_count > 0
+                            ? bi(
+                                `${d.paid_installments_count || 0}/${d.total_installments_count} bln lunas · ${pct}%`,
+                                `${d.paid_installments_count || 0}/${d.total_installments_count} mo paid · ${pct}%`,
+                              )
+                            : `${pct}% ${bi('terbayar dari', 'paid of')} ${formatCompact(d.principal_minor, d.currency, lang)}`}
                         </span>
                         <div className="flex items-center gap-1.5">
                           {!isPaid && (
@@ -725,7 +917,7 @@ export function DebtsPage({
         </div>
 
         {/* Right: Add Debt Form */}
-        <section className="lg:col-span-5 surface-card p-5 sm:p-6 flex flex-col gap-4">
+        <section ref={formRef} className="lg:col-span-5 surface-card p-5 sm:p-6 flex flex-col gap-4">
           <div className="flex items-center gap-2">
             <CreditCard size={17} className="text-[var(--accent-primary)]" aria-hidden="true" />
             <h2 className="text-[15.5px] font-bold text-[var(--ink-primary)] m-0">
@@ -822,34 +1014,140 @@ export function DebtsPage({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="debt-principal" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
-                  {bi('Total pokok', 'Principal')} ({baseCurrency})
-                </label>
-                <MoneyInput
-                  id="debt-principal"
-                  currency={baseCurrency}
-                  value={principal}
-                  onChange={setPrincipal}
-                  placeholder="300.000"
-                />
-              </div>
-              <div>
-                <label htmlFor="debt-monthly" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
-                  {bi('Cicilan / bln', 'Monthly pay')}
-                </label>
-                <MoneyInput
-                  id="debt-monthly"
-                  currency={baseCurrency}
-                  value={monthly}
-                  onChange={setMonthly}
-                  placeholder={bi('Otomatis = total', 'Default = total')}
-                />
-              </div>
+            <div className="rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-3.5 flex flex-col gap-3">
+              <ToggleSwitch
+                id="debt-use-schedule"
+                size="sm"
+                checked={useSchedule}
+                onChange={(v) => {
+                  setUseSchedule(v)
+                  if (v && scheduleAmts.every((x) => !x) && principal.trim()) {
+                    const share = Math.ceil(toMinor(principal, baseCurrency) / tenorCount)
+                    const s = toMajorString(share, baseCurrency)
+                    setScheduleAmts(Array.from({ length: tenorCount }, () => s))
+                  }
+                }}
+                label={bi('Pakai jadwal cicilan per bulan (beda tiap bulan boleh)', 'Use monthly installment schedule (flexible amounts)')}
+              />
+
+              {useSchedule ? (
+                <div className="flex flex-col gap-3 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="debt-tenor" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                        {bi('Berapa bulan?', 'How many months?')}
+                      </label>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {[1, 3, 6, 12].map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => applyTenor(m)}
+                            className={`text-xs font-semibold px-2.5 py-1 rounded-full border cursor-pointer ${
+                              tenorCount === m
+                                ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)]'
+                                : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-hairline)]'
+                            }`}
+                          >
+                            {m}
+                          </button>
+                        ))}
+                        <input
+                          id="debt-tenor"
+                          type="number"
+                          min={1}
+                          max={36}
+                          value={tenorCount}
+                          onChange={(e) => applyTenor(Number(e.target.value))}
+                          aria-label={bi('Jumlah bulan cicilan', 'Installment months')}
+                          className="input-field w-[64px] min-h-[34px] py-1 px-2 text-xs font-mono-num"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="debt-first-due" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                        {bi('Jatuh tempo bulan ke-1', 'Month 1 due date')}
+                      </label>
+                      <DatePicker id="debt-first-due" value={firstDueDate} onChange={setFirstDueDate} align="right" />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11.5px]">
+                    <span className="font-semibold text-[var(--ink-secondary)]">
+                      {bi(`Rincian Bulan 1-${tenorCount}`, `Month 1-${tenorCount} Breakdown`)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={equalizeSchedule}
+                      className="text-[11.5px] font-semibold text-[var(--accent-primary)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                    >
+                      {bi('Samakan semua bulan', 'Copy Month 1 to all')}
+                    </button>
+                  </div>
+
+                  <div className="max-h-[240px] overflow-y-auto pr-1 flex flex-col gap-2">
+                    {scheduleAmts.map((val, idx) => (
+                      <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                        <div className="col-span-5 text-[11.5px] text-[var(--ink-secondary)] leading-tight">
+                          <span className="font-semibold">{bi(`Bulan ${idx + 1}`, `Month ${idx + 1}`)}</span>
+                          <span className="block text-[10.5px] text-[var(--ink-muted)] font-mono-num">
+                            {formatDateFull(addMonthsLocal(firstDueDate || todayIso(), idx), lang)}
+                          </span>
+                        </div>
+                        <div className="col-span-7">
+                          <MoneyInput
+                            currency={baseCurrency}
+                            ariaLabel={bi(`Nominal bulan ke-${idx + 1}`, `Month ${idx + 1} amount`)}
+                            value={val}
+                            onChange={(next) =>
+                              setScheduleAmts((prev) => prev.map((x, j) => (j === idx ? next : x)))
+                            }
+                            placeholder="150.000"
+                            className="input-field min-h-[36px] text-xs font-mono-num font-semibold"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs pt-2 border-t border-[var(--border-hairline)]">
+                    <span className="text-[var(--ink-muted)]">{bi('Total semua cicilan', 'Total installments')}</span>
+                    <span className="font-mono-num font-bold text-[var(--ink-primary)]">
+                      {formatMoney(scheduleSumMinor, baseCurrency, lang)}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label htmlFor="debt-principal" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                      {bi('Total pokok', 'Principal')} ({baseCurrency})
+                    </label>
+                    <MoneyInput
+                      id="debt-principal"
+                      currency={baseCurrency}
+                      value={principal}
+                      onChange={setPrincipal}
+                      placeholder="300.000"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="debt-monthly" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                      {bi('Cicilan / bln', 'Monthly pay')}
+                    </label>
+                    <MoneyInput
+                      id="debt-monthly"
+                      currency={baseCurrency}
+                      value={monthly}
+                      onChange={setMonthly}
+                      placeholder={bi('Otomatis = total', 'Default = total')}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className={`grid grid-cols-1 ${useSchedule ? '' : 'sm:grid-cols-2'} gap-3`}>
               <div>
                 <label htmlFor="debt-rate" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
                   {bi('Bunga % / bln', 'Interest % / mo')}
@@ -865,18 +1163,20 @@ export function DebtsPage({
                   className="input-field font-mono-num"
                 />
               </div>
-              <div>
-                <label htmlFor="debt-due" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
-                  {bi('Jatuh tempo (opsional)', 'Due date (optional)')}
-                </label>
-                <DatePicker
-                  id="debt-due"
-                  value={dueDate}
-                  onChange={setDueDate}
-                  allowClear
-                  align="right"
-                />
-              </div>
+              {!useSchedule && (
+                <div>
+                  <label htmlFor="debt-due" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                    {bi('Jatuh tempo (opsional)', 'Due date (optional)')}
+                  </label>
+                  <DatePicker
+                    id="debt-due"
+                    value={dueDate}
+                    onChange={setDueDate}
+                    allowClear
+                    align="right"
+                  />
+                </div>
+              )}
             </div>
 
             <div>
@@ -968,6 +1268,27 @@ export function DebtsPage({
               }))}
             />
           </div>
+          {expenseCategories.length > 0 && (
+            <div>
+              <label htmlFor="pay-cat" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                {bi('Kategori transaksi', 'Expense category')}
+              </label>
+              <CustomSelect
+                id="pay-cat"
+                value={payCategoryId}
+                onChange={setPayCategoryId}
+                ariaLabel={bi('Pilih kategori pengeluaran', 'Select category')}
+                options={[
+                  { value: '', label: bi('Otomatis: Cicilan & Utang', 'Auto: Installments & Debt') },
+                  ...expenseCategories.map((c) => ({
+                    value: c.id,
+                    label: localizeCategoryName(c.name, lang),
+                    dotColor: c.color,
+                  })),
+                ]}
+              />
+            </div>
+          )}
           <div>
             <label htmlFor="pay-date" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
               {bi('Tanggal bayar', 'Payment date')}

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import type { Context } from 'hono'
 import type { DbClient } from '../db.js'
+import { ensureNamedCategory } from '../db.js'
 import { requireAuth } from '../auth.js'
 import { AppError } from '../error.js'
 import {
@@ -121,7 +122,24 @@ export async function createReceivable(c: Context, db: DbClient) {
   const entriesSum = entries.reduce((acc, [, a]) => acc + a, 0)
   const totalBillRaw = Number(req?.total_bill_minor ?? 0)
   const totalBill = totalBillRaw > 0 ? validateAmountBound(Math.trunc(totalBillRaw)) : entriesSum
+  const deductFromAccount = Boolean(req?.deduct_from_account)
+  const occurredAt =
+    req?.occurred_at && String(req.occurred_at).trim()
+      ? validateIsoDate(String(req.occurred_at))
+      : todayIso()
   const now = nowUnix()
+
+  let deductAcctId: string | null = null
+  if (deductFromAccount) {
+    const aid = String(req?.account_id ?? '').trim()
+    if (!aid) throw AppError.badRequest('Pilih dompet sumber untuk memotong saldo pinjaman.')
+    const aRes = await db.execute({
+      sql: 'SELECT id FROM accounts WHERE id = ? AND user_id = ? AND is_archived = 0',
+      args: [aid, user.id],
+    })
+    if (aRes.rows.length === 0) throw AppError.badRequest('Dompet sumber tidak ditemukan atau sudah diarsipkan.')
+    deductAcctId = aid
+  }
 
   const ids: string[] = []
   const stmts = entries.map(([pname, amt]) => {
@@ -135,8 +153,32 @@ export async function createReceivable(c: Context, db: DbClient) {
       args: [id, user.id, title, pname, totalBill, amt, currency, dueDate, note, now],
     }
   })
+
+  let deductedTxId: string | null = null
+  if (deductAcctId) {
+    // bucket: null so lending money reduces real wallet balance without inflating spending envelopes
+    const catId = await ensureNamedCategory(db, user.id, {
+      name: 'Piutang Teman',
+      kind: 'expense',
+      bucket: null,
+      color: '#3A67C0',
+      icon: 'users',
+    })
+    const [fxRate, baseAmt] = await convertToBaseForUser(db, user.id, entriesSum, currency, user.base_currency)
+    deductedTxId = crypto.randomUUID()
+    const namesSummary = entries.map(([n]) => n).join(', ')
+    const txNote = `Pinjaman ke ${namesSummary} (${title})`.slice(0, 500)
+    stmts.push({
+      sql: `INSERT INTO transactions (
+              id, user_id, type, account_id, category_id, amount_minor, currency,
+              fx_rate_to_base, base_amount_minor, occurred_at, note, source, created_at
+            ) VALUES (?, ?, 'expense', ?, ?, ?, ?, ?, ?, ?, ?, 'receivable', ?)`,
+      args: [deductedTxId, user.id, deductAcctId, catId, entriesSum, currency, fxRate, baseAmt, occurredAt, txNote, now],
+    })
+  }
+
   await db.batch(stmts, 'write')
-  return c.json({ ids, count: ids.length }, 201)
+  return c.json({ ids, count: ids.length, deducted_transaction_id: deductedTxId }, 201)
 }
 
 export async function settleReceivable(c: Context, db: DbClient) {

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
-import { computePopoverLayout } from '../../lib/popoverPosition'
+import { computeFixedPopoverLayout } from '../../lib/popoverPosition'
 import { usePreferences } from '../../lib/preferences'
 
 const SWATCHES: { hex: string; id: string; en: string }[] = [
@@ -80,6 +80,7 @@ export function ColorSwatchPicker({
   const { lang, bi } = usePreferences()
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [openUp, setOpenUp] = useState(false)
   const [panelStyle, setPanelStyle] = useState<CSSProperties>({})
@@ -95,10 +96,18 @@ export function ColorSwatchPicker({
     setHexDraft(normalized)
     setHsl(hexToHueLight(normalized))
 
+    const panel = panelRef.current
+    try {
+      if (panel && typeof panel.showPopover === 'function' && !panel.matches(':popover-open')) {
+        panel.showPopover()
+      }
+    } catch {
+      /* fallback for older browsers */
+    }
     const updatePos = () => {
       const rect = triggerRef.current?.getBoundingClientRect()
       if (!rect) return
-      const layout = computePopoverLayout(rect, 238, 250, align)
+      const layout = computeFixedPopoverLayout(rect, 238, 260, align)
       setOpenUp(layout.openUp)
       setPanelStyle(layout.style)
     }
@@ -125,6 +134,13 @@ export function ColorSwatchPicker({
       window.removeEventListener('scroll', updatePos, { capture: true })
       document.removeEventListener('mousedown', onOutside)
       document.removeEventListener('keydown', onKey)
+      try {
+        if (panel && typeof panel.hidePopover === 'function' && panel.matches(':popover-open')) {
+          panel.hidePopover()
+        }
+      } catch {
+        /* ignore */
+      }
     }
   }, [open, normalized, align])
 
@@ -195,11 +211,13 @@ export function ColorSwatchPicker({
 
       {open && (
         <div
+          ref={panelRef}
+          popover="manual"
           role="dialog"
           aria-label={ariaLabel}
           style={panelStyle}
-          className={`absolute z-50 p-3 rounded-[14px] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[var(--shadow-float)] flex flex-col gap-3 ${
-            openUp ? 'bottom-[calc(100%+6px)] kasku-popover-up' : 'top-[calc(100%+6px)] kasku-popover-enter'
+          className={`kasku-top-popover fixed z-[999] overflow-y-auto p-3 rounded-[14px] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[var(--shadow-float)] flex flex-col gap-3 ${
+            openUp ? 'kasku-popover-up' : 'kasku-popover-enter'
           }`}
         >
           <div className="grid grid-cols-6 gap-1.5">

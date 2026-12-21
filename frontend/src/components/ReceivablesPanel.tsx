@@ -68,6 +68,8 @@ export function ReceivablesPanel({
   ])
   const [dueDate, setDueDate] = useState('')
   const [note, setNote] = useState('')
+  const [deductFromAccount, setDeductFromAccount] = useState(false)
+  const [deductAccountId, setDeductAccountId] = useState(activeAccounts[0]?.id || '')
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
 
@@ -131,6 +133,9 @@ export function ReceivablesPanel({
             currency: baseCurrency,
             due_date: dueDate || undefined,
             note: note.trim(),
+            deduct_from_account: deductFromAccount,
+            account_id: deductFromAccount ? (deductAccountId || activeAccounts[0]?.id) : undefined,
+            occurred_at: todayIso(),
           }),
         })
         setTitle('')
@@ -163,6 +168,9 @@ export function ReceivablesPanel({
           currency: baseCurrency,
           due_date: dueDate || undefined,
           note: note.trim(),
+          deduct_from_account: deductFromAccount,
+          account_id: deductFromAccount ? (deductAccountId || activeAccounts[0]?.id) : undefined,
+          occurred_at: todayIso(),
         }),
       })
       setTitle('')
@@ -481,7 +489,11 @@ export function ReceivablesPanel({
               />
               <button
                 type="button"
-                onClick={() => setMode('single')}
+                onClick={() => {
+                  setMode('single')
+                  setDeductFromAccount(true)
+                  if (!deductAccountId && activeAccounts[0]?.id) setDeductAccountId(activeAccounts[0].id)
+                }}
                 aria-pressed={mode === 'single'}
                 className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-2.5 text-[11px] whitespace-nowrap ${
                   mode === 'single' ? '!text-[var(--seg-active-text)]' : ''
@@ -491,7 +503,10 @@ export function ReceivablesPanel({
               </button>
               <button
                 type="button"
-                onClick={() => setMode('split')}
+                onClick={() => {
+                  setMode('split')
+                  setDeductFromAccount(false)
+                }}
                 aria-pressed={mode === 'split'}
                 className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-2.5 text-[11px] whitespace-nowrap ${
                   mode === 'split' ? '!text-[var(--seg-active-text)]' : ''
@@ -655,6 +670,45 @@ export function ReceivablesPanel({
                 />
               </div>
             </div>
+
+            {activeAccounts.length > 0 && (
+              <div className="rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-3.5 flex flex-col gap-3">
+                <ToggleSwitch
+                  id="recv-deduct"
+                  size="sm"
+                  checked={deductFromAccount}
+                  onChange={(v) => {
+                    setDeductFromAccount(v)
+                    if (v && !deductAccountId && activeAccounts[0]?.id) {
+                      setDeductAccountId(activeAccounts[0].id)
+                    }
+                  }}
+                  label={bi('Potong saldo dompet saat pinjaman dicatat', 'Deduct from wallet balance when saved')}
+                  description={bi(
+                    'Saldo real berkurang sekarang tanpa menaikkan pengeluaran 4 amplop. Nanti saat dibayar, saldo otomatis balik.',
+                    'Reduces wallet balance now without inflating spending buckets. Restored when settled.',
+                  )}
+                />
+                {deductFromAccount && (
+                  <div>
+                    <label htmlFor="recv-wallet" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                      {bi('Ambil dari dompet', 'Source wallet')}
+                    </label>
+                    <CustomSelect
+                      id="recv-wallet"
+                      value={deductAccountId || activeAccounts[0]?.id || ''}
+                      onChange={setDeductAccountId}
+                      ariaLabel={bi('Pilih dompet sumber pinjaman', 'Choose source wallet')}
+                      options={activeAccounts.map((a) => ({
+                        value: a.id,
+                        label: localizeAccountName(a.name, lang),
+                        meta: formatCompact(a.balance_minor, a.currency, lang),
+                      }))}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             {err && (
               <div role="alert" className="text-xs font-medium text-[var(--neg-text)] bg-[var(--neg-bg)] px-3.5 py-2.5 rounded-[10px]">
