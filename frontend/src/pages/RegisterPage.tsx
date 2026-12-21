@@ -286,7 +286,7 @@ export function RegisterPage({ initialEmail = '', onAuth, onGoLanding, onGoLogin
                       autoFocus
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder={bi('Adi', 'Alex')}
+                      placeholder={bi('Nama tampilan', 'Display name')}
                       className="input-field"
                     />
                   </div>

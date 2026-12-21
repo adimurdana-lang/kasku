@@ -20,6 +20,7 @@ import {
   type ResolvedTimeZone,
   type TimeZonePref,
 } from './fuelBali'
+import { detectLowEndDevice } from './perf'
 
 export type Lang = 'id' | 'en'
 export type Theme = 'light' | 'dark'
@@ -114,6 +115,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     readInitialFuelRegion(readInitialTimeZone()),
   )
   const switchTimerRef = useRef<number | null>(null)
+  const themeAnimIndexRef = useRef(0)
 
   const theme: Theme = themeMode === 'system' ? systemTheme : themeMode
   const resolvedTz = useMemo(() => resolveTimeZone(timeZonePref), [timeZonePref])
@@ -174,7 +176,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const applyThemeTransition = useCallback((nextMode: ThemeMode, nextResolved: Theme) => {
+  const applyThemeTransition = useCallback((nextMode: ThemeMode, nextResolved: Theme, ev?: TriggerEvent) => {
     const root = document.documentElement
     if (switchTimerRef.current !== null) {
       window.clearTimeout(switchTimerRef.current)
@@ -187,11 +189,42 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       return
     }
 
+    const lowEnd = detectLowEndDevice()
     const doc = document as Document & {
-      startViewTransition?: (cb: () => void) => { finished: Promise<void> }
+      startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> }
     }
+
     if (typeof doc.startViewTransition === 'function') {
       root.classList.remove('theme-switching')
+      const styleIdx = themeAnimIndexRef.current % 3
+      themeAnimIndexRef.current = (styleIdx + 1) % 3
+
+      // Resolve click origin for the radial iris style
+      let originX = window.innerWidth * 0.5
+      let originY = window.innerHeight * 0.16
+      if (ev) {
+        if (typeof ev.clientX === 'number' && typeof ev.clientY === 'number' && (ev.clientX > 0 || ev.clientY > 0)) {
+          originX = ev.clientX
+          originY = ev.clientY
+        } else {
+          const el = (ev as ReactMouseEvent<HTMLElement>).currentTarget
+          if (el && typeof el.getBoundingClientRect === 'function') {
+            const rect = el.getBoundingClientRect()
+            originX = rect.left + rect.width / 2
+            originY = rect.top + rect.height / 2
+          }
+        }
+      }
+      const maxR = Math.hypot(
+        Math.max(originX, window.innerWidth - originX),
+        Math.max(originY, window.innerHeight - originY),
+      )
+
+      const useCustomClip = !lowEnd
+      if (useCustomClip) {
+        root.setAttribute('data-vt-theme', 'custom')
+      }
+
       try {
         const vt = doc.startViewTransition(() => {
           flushSync(() => {
@@ -199,11 +232,53 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
             setThemeModeState(nextMode)
           })
         })
-        vt.finished.catch(() => {
-          /* ignore interrupted transition */
-        })
+        if (useCustomClip) {
+          vt.ready
+            .then(() => {
+              const goingDark = nextResolved === 'dark'
+              const frames: string[] =
+                styleIdx === 0
+                  ? [
+                      `circle(0px at ${originX}px ${originY}px)`,
+                      `circle(${Math.ceil(maxR)}px at ${originX}px ${originY}px)`,
+                    ]
+                  : styleIdx === 1
+                  ? goingDark
+                    ? [
+                        'polygon(0% 0%, 0% 0%, -25% 100%, 0% 100%)',
+                        'polygon(0% 0%, 125% 0%, 100% 100%, 0% 100%)',
+                      ]
+                    : [
+                        'polygon(100% 0%, 100% 0%, 100% 100%, 125% 100%)',
+                        'polygon(-25% 0%, 100% 0%, 100% 100%, 0% 100%)',
+                      ]
+                  : goingDark
+                  ? ['inset(0% 0% 100% 0%)', 'inset(0% 0% 0% 0%)']
+                  : ['inset(100% 0% 0% 0%)', 'inset(0% 0% 0% 0%)']
+
+              root.animate(
+                { clipPath: frames },
+                {
+                  duration: 340,
+                  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                  pseudoElement: '::view-transition-new(root)',
+                },
+              )
+            })
+            .catch(() => {
+              /* ignore interrupted ready */
+            })
+        }
+        vt.finished
+          .catch(() => {
+            /* ignore interrupted transition */
+          })
+          .finally(() => {
+            root.removeAttribute('data-vt-theme')
+          })
         return
       } catch {
+        root.removeAttribute('data-vt-theme')
         /* fall back to synchronized CSS transition */
       }
     }
@@ -215,18 +290,18 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     switchTimerRef.current = window.setTimeout(() => {
       root.classList.remove('theme-switching')
       switchTimerRef.current = null
-    }, 240)
+    }, 180)
   }, [])
 
   const setThemeMode = useCallback(
-    (nextMode: ThemeMode, _ev?: TriggerEvent) => {
+    (nextMode: ThemeMode, ev?: TriggerEvent) => {
       if (nextMode === themeMode) return
       const nextResolved: Theme = nextMode === 'system' ? getSystemTheme() : nextMode
       if (nextResolved === theme) {
         setThemeModeState(nextMode)
         return
       }
-      applyThemeTransition(nextMode, nextResolved)
+      applyThemeTransition(nextMode, nextResolved, ev)
     },
     [themeMode, theme, applyThemeTransition],
   )

@@ -27,6 +27,8 @@
   --nav-active-text: #FFFFFF;
   --nav-active-border: #0E0F12;
   --nav-active-icon: #2EC37C;
+  --nav-active-chip-bg: rgba(255, 255, 255, 0.18);
+  --nav-active-muted: rgba(255, 255, 255, 0.82);
   --table-row-hover: #F2F7F4;
   --table-row-alt: #F8FAF9;
   --bar-track-bg: #E5E5E5;
@@ -152,6 +154,8 @@
   --nav-active-text: #0E0F12;
   --nav-active-border: #F5F7F8;
   --nav-active-icon: #15804D;
+  --nav-active-chip-bg: rgba(14, 15, 18, 0.12);
+  --nav-active-muted: rgba(14, 15, 18, 0.74);
   --table-row-hover: #1A2226;
   --table-row-alt: rgba(255, 255, 255, 0.025);
   --bar-track-bg: #232B30;
@@ -489,12 +493,12 @@ p {
   .kasku-3d-surface {
     position: relative;
     transform-style: preserve-3d;
-    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .kasku-3d-surface[data-tilting="true"] {
     will-change: transform;
-    transition: box-shadow 180ms ease;
+    transition: none;
   }
 
   /* Clips glare & metallic rim cleanly without flattening sibling preserve-3d layers */
@@ -855,18 +859,18 @@ p {
 
   /* Sidebar smooth collapse & tree accordion animations */
   .sidebar-shell {
-    transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+    transition: width 135ms cubic-bezier(0.2, 0, 0, 1), opacity 100ms ease;
   }
 
   .sidebar-inner {
-    transition: transform 230ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 135ms cubic-bezier(0.2, 0, 0, 1);
   }
 
   .tree-collapse {
     display: grid;
     grid-template-rows: 0fr;
     opacity: 0;
-    transition: grid-template-rows 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease;
+    transition: grid-template-rows 125ms cubic-bezier(0.22, 1, 0.36, 1), opacity 100ms ease;
   }
 
   .tree-collapse[data-open="true"] {
@@ -883,7 +887,7 @@ p {
     display: grid;
     grid-template-rows: 0fr;
     opacity: 0;
-    transition: grid-template-rows 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease;
+    transition: grid-template-rows 125ms cubic-bezier(0.22, 1, 0.36, 1), opacity 100ms ease;
   }
 
   .kasku-expand[data-open="true"] {
@@ -930,7 +934,7 @@ p {
     height: 100%;
     border-radius: var(--radius-pill);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-    transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+    transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
   }
 
   /* Sleek royal-indigo range slider on Dashcom #D9E1E8 track */
@@ -1164,14 +1168,14 @@ dialog.sheet-dialog[open] {
 
 @media (prefers-reduced-motion: no-preference) {
   dialog.sheet-dialog[open] {
-    transition: transform 210ms cubic-bezier(0.16, 1, 0.3, 1), opacity 170ms ease, display 210ms, overlay 210ms;
+    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), opacity 130ms ease, display 150ms, overlay 150ms;
     transition-behavior: allow-discrete;
     transform: translateX(0);
     opacity: 1;
   }
 
   dialog.modal-dialog[open] {
-    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms ease, display 180ms, overlay 180ms;
+    transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), opacity 120ms ease, display 140ms, overlay 140ms;
     transition-behavior: allow-discrete;
     transform: scale(1) translateY(0);
     opacity: 1;
@@ -1281,12 +1285,22 @@ dialog.sheet-dialog[open] {
   }
 }
 
-/* Silky GPU View Transition cross-fade for Light <-> Dark theme toggle */
+/* Varied GPU View Transitions for Light <-> Dark theme switch */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 280ms;
+  animation-duration: 180ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   mix-blend-mode: normal;
+}
+
+:root[data-vt-theme="custom"]::view-transition-old(root),
+:root[data-vt-theme="custom"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-vt-theme="custom"]::view-transition-new(root) {
+  z-index: 9999;
 }
 
 /* Synchronized fallback transition when View Transitions API is unavailable */
@@ -1299,9 +1313,9 @@ dialog.sheet-dialog[open] {
 :root.theme-switching .btn,
 :root.theme-switching .nav-link {
   transition:
-    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 180ms ease-out !important;
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 140ms ease-out !important;
 }
 
 @keyframes kaskuStepProgress {
@@ -1322,7 +1336,7 @@ dialog.sheet-dialog[open] {
 .kasku-reveal {
   opacity: 0;
   transform: translateY(10px);
-  transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1), transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .kasku-reveal.is-visible {
@@ -1584,60 +1598,60 @@ dialog.sheet-dialog[open] {
 
 @media (prefers-reduced-motion: no-preference) {
   .kasku-popover-enter {
-    animation: kaskuPopDown 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuPopDown 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
     transform-origin: top center;
   }
 
   .kasku-popover-up {
-    animation: kaskuPopUp 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuPopUp 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
     transform-origin: bottom center;
   }
 
   .kasku-drawer-enter {
-    animation: kaskuDrawerIn 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuDrawerIn 130ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .kasku-page-enter {
-    animation: kaskuPageIn 165ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuPageIn 125ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .kasku-toast-enter {
-    animation: kaskuToastIn 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuToastIn 130ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .kasku-step-enter {
-    animation: kaskuStepIn 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuStepIn 125ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .kasku-tab-enter {
-    animation: kaskuPageIn 155ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuPageIn 125ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .kasku-msg-enter {
-    animation: kaskuMsgIn 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuMsgIn 125ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .kasku-bar-rise {
     transform-origin: bottom center;
-    animation: kaskuBarRise 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuBarRise 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .kasku-bar-drop {
     transform-origin: top center;
-    animation: kaskuBarDrop 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuBarDrop 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .kasku-stroke-draw {
     stroke-dasharray: 100;
-    animation: kaskuStrokeDraw 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: kaskuStrokeDraw 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .kasku-fade-area {
-    animation: kaskuFadeArea 200ms ease both;
+    animation: kaskuFadeArea 150ms ease both;
   }
 
   .kasku-worth-pop {
-    animation: kaskuWorthPop 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: kaskuWorthPop 140ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .kasku-icon-swap {
@@ -1717,7 +1731,49 @@ dialog.sheet-dialog[open] {
   }
 }
 
+@keyframes kaskuAmbientOrbit {
+  from {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  }
+}
+
+.kasku-ambient-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  z-index: 0;
+}
+
+.kasku-ambient-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 145vmax;
+  height: 145vmax;
+  max-width: 1800px;
+  max-height: 1800px;
+  transform: translate3d(-50%, -50%, 0);
+  background:
+    radial-gradient(circle 34% at 72% 28%, rgba(46, 195, 124, 0.14) 0%, transparent 70%),
+    radial-gradient(circle 32% at 26% 72%, rgba(71, 110, 242, 0.09) 0%, transparent 70%);
+}
+
+:root[data-theme="dark"] .kasku-ambient-orbit {
+  background:
+    radial-gradient(circle 34% at 72% 28%, rgba(46, 195, 124, 0.17) 0%, transparent 70%),
+    radial-gradient(circle 32% at 26% 72%, rgba(71, 110, 242, 0.13) 0%, transparent 70%);
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .kasku-ambient-orbit {
+    animation: kaskuAmbientOrbit 46s linear infinite;
+    will-change: transform;
+  }
   .kasku-backdrop-enter {
     animation: kaskuBackdropIn 140ms ease-out both;
   }
@@ -1729,7 +1785,7 @@ dialog.sheet-dialog[open] {
   }
   .kasku-kinetic-enter {
     display: inline-block;
-    animation: kaskuKineticSwap 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuKineticSwap 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .kasku-gear-cw {
     transform-box: fill-box;
@@ -1741,12 +1797,37 @@ dialog.sheet-dialog[open] {
   }
 }
 
+/* Automatic low-end device tier (<=4 CPU cores, <=4GB RAM, or Save-Data) */
+:root[data-perf="low"] .sidebar-shell,
+:root[data-perf="low"] .sidebar-inner,
+:root[data-perf="low"] .tree-collapse,
+:root[data-perf="low"] .kasku-expand {
+  transition: none !important;
+}
+
+:root[data-perf="low"] .kasku-mascot-bob,
+:root[data-perf="low"] .kasku-mascot-blink,
+:root[data-perf="low"] .kasku-shimmer-bar,
+:root[data-perf="low"] .kasku-ambient-orbit {
+  animation: none !important;
+  will-change: auto;
+}
+
+:root[data-perf="low"] .kasku-page-enter,
+:root[data-perf="low"] .kasku-tab-enter,
+:root[data-perf="low"] .kasku-drawer-enter,
+:root[data-perf="low"] .kasku-popover-enter,
+:root[data-perf="low"] .kasku-popover-up,
+:root[data-perf="low"] .kasku-msg-enter {
+  animation-duration: 95ms !important;
+}
+
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
   .kasku-page-enter {
-    animation-duration: 125ms;
+    animation-duration: 105ms;
   }
   .kasku-drawer-enter {
-    animation-duration: 150ms;
+    animation-duration: 115ms;
   }
 }
 
@@ -1801,9 +1882,11 @@ dialog.sheet-dialog[open] {
   .kasku-dot-wave span,
   .kasku-step-progress,
   .kasku-gear-cw,
-  .kasku-boot-sweep {
+  .kasku-boot-sweep,
+  .kasku-ambient-orbit {
     animation: none !important;
     transition: none !important;
+    will-change: auto;
   }
 }
 

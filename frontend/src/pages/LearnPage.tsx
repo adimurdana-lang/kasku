@@ -466,20 +466,28 @@ export function LearnPage({
     return true
   })
 
-  const moduleCards: { num: string; tabId: LabTab; title: string; sub: string; bg: string; text: string }[] = [
+  const moduleCards: { num: string; tabId: LabTab; title: string; sub: string; desc: string; bg: string; text: string }[] = [
     {
       num: '01',
       tabId: 'drills',
       title: bi('Latihan Kasus', 'Case Drills'),
       sub: `${drillsCompleted}/${SCENARIO_DRILLS.length} ${bi('selesai', 'done')}`,
+      desc: bi(
+        'Uji keputusan di 6 situasi jebakan uang (PayLater, QRIS, promo). Aman, tidak mengubah saldomu.',
+        'Test choices across 6 real money traps. Safe simulation that never touches your balance.',
+      ),
       bg: 'var(--tile-mint-bg)',
       text: 'var(--tile-mint-ink)',
     },
     {
       num: '02',
       tabId: 'split',
-      title: bi('Bagi Uang', 'Payday Split'),
-      sub: bi('55/15 atau Custom', 'Preset or Custom'),
+      title: bi('Bagi Pemasukan', 'Payday Split'),
+      sub: bi('Preset / Custom', 'Preset / Custom'),
+      desc: bi(
+        'Pecah gaji atau bonus langsung ke 4 pos anggaran dan 2 kantong tabungan dalam satu klik.',
+        'Split a paycheck or bonus straight into your 4 buckets and 2 savings jars in one click.',
+      ),
       bg: 'var(--tile-sky-bg)',
       text: 'var(--tile-sky-ink)',
     },
@@ -487,9 +495,25 @@ export function LearnPage({
       num: '03',
       tabId: 'sim',
       title: bi('Uji Belanja', 'Spend Test'),
-      sub: bi('4 kalkulator', '4 live tools'),
+      sub: bi('4 alat uji', '4 live tools'),
+      desc: bi(
+        'Cek harga barang incaran vs sisa budget aslimu, lalu parkir 48 jam kalau masih ragu.',
+        'Check any item price against your real remaining budget, then pause 48h if unsure.',
+      ),
       bg: 'var(--tile-peach-bg)',
       text: 'var(--tile-peach-ink)',
+    },
+    {
+      num: '04',
+      tabId: 'rules',
+      title: bi('Kebiasaan & Skor', 'Habits & Score'),
+      sub: `${rulesDoneCount}/${PRACTICAL_RULES.length} ${bi('jalan', 'active')}`,
+      desc: bi(
+        'Pantau skor disiplin finansial dari aktivitasmu dan centang 10 aturan harian.',
+        'Track your discipline score across real habits and check off 10 daily rules.',
+      ),
+      bg: 'var(--bg-subtle)',
+      text: 'var(--ink-secondary)',
     },
   ]
 
@@ -516,8 +540,8 @@ export function LearnPage({
               </h2>
               <p className="text-[13px] text-[var(--ink-secondary)] mt-1.5 m-0 leading-relaxed max-w-[560px]">
                 {bi(
-                  'Bukan buku teori. Pilih skenario nyata, lihat grafik akibatnya dalam Rupiah, lalu terapkan langsung ke pos anggaramu.',
-                  'Skip dry textbooks. Pick real scenarios, inspect exact Rupiah outcomes on live charts, and apply them directly.',
+                  'Ruang simulasi aman yang nyambung ke angka KasKu-mu. Pakai buat latihan ambil keputusan sebelum keluar uang, bagi gaji ke 4 pos anggaran, uji harga barang incaran, atau pantau kebiasaan harian.',
+                  'A safe sandbox wired to your real KasKu numbers. Use it to practice tough money calls before spending, split paydays into 4 buckets, stress-test purchases, and track daily habits.',
                 )}
               </p>
             </div>
@@ -541,8 +565,8 @@ export function LearnPage({
             </div>
           </div>
 
-          {/* 3 Numbered Tactile Module Cards (Filko 01-03 inspired) */}
-          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+          {/* 4 Clear Function Cards explaining every Lab Praktik tool */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
             {moduleCards.map((mc) => {
               const active = tab === mc.tabId
               return (
@@ -550,20 +574,31 @@ export function LearnPage({
                   key={mc.num}
                   type="button"
                   onClick={() => setTab(mc.tabId)}
-                  className={`rounded-[16px] p-3 sm:p-3.5 text-left border cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 flex flex-col justify-between gap-2.5 ${
-                    active ? 'border-[var(--ink-primary)] ring-1 ring-[var(--ink-primary)]/15' : 'border-[var(--border-hairline)]'
+                  aria-pressed={active}
+                  className={`rounded-[16px] p-3.5 text-left border cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 flex flex-col justify-between gap-2 ${
+                    active
+                      ? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/20'
+                      : 'border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
                   }`}
                   style={{ background: mc.bg }}
                 >
-                  <span className="text-[11px] font-bold font-mono-num" style={{ color: mc.text }}>
-                    {mc.num}
-                  </span>
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <span className="text-[11px] font-bold font-mono-num" style={{ color: mc.text }}>
+                      {mc.num}
+                    </span>
+                    <span
+                      className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-surface)]/80 border border-[var(--border-hairline)]"
+                      style={{ color: mc.text }}
+                    >
+                      {mc.sub}
+                    </span>
+                  </div>
                   <div>
-                    <div className="text-[12.5px] sm:text-[13.5px] font-bold text-[var(--ink-primary)] leading-snug">
+                    <div className="text-[13.5px] font-bold text-[var(--ink-primary)] leading-snug">
                       {mc.title}
                     </div>
-                    <div className="text-[10.5px] sm:text-[11px] font-medium mt-0.5" style={{ color: mc.text }}>
-                      {mc.sub}
+                    <div className="text-[11.5px] text-[var(--ink-secondary)] mt-1 leading-relaxed">
+                      {mc.desc}
                     </div>
                   </div>
                 </button>
@@ -580,7 +615,7 @@ export function LearnPage({
               style={{ background: '#0B110F' }}
             >
               <div className="kasku-3d-z1 flex items-center justify-between gap-2 relative z-10">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-white/65">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-white/80">
                   {bi('Kit Praktik 3D', '3D Practice Kit')}
                 </span>
                 <span className="text-[11px] font-mono-num font-bold px-2.5 py-0.5 rounded-full bg-[#2EC37C]/20 text-[#86EFAC] border border-[#2EC37C]/35">
@@ -606,17 +641,17 @@ export function LearnPage({
               <div className="kasku-3d-z3 grid grid-cols-3 gap-2 relative z-10">
                 <div className="rounded-[12px] bg-[#141D1A] border border-white/10 px-2.5 py-2 text-center">
                   <div className="text-[13px] font-bold font-mono-num text-white">{drillsCompleted}/{SCENARIO_DRILLS.length}</div>
-                  <div className="text-[10px] text-white/60">{bi('Kasus', 'Cases')}</div>
+                  <div className="text-[10px] text-white/80">{bi('Kasus', 'Cases')}</div>
                 </div>
                 <div className="rounded-[12px] bg-[#141D1A] border border-white/10 px-2.5 py-2 text-center">
                   <div className="text-[13px] font-bold font-mono-num text-[#86EFAC]">{checkinStreak} {bi('mgg', 'wk')}</div>
-                  <div className="text-[10px] text-white/60">Streak</div>
+                  <div className="text-[10px] text-white/80">Streak</div>
                 </div>
                 <div className="rounded-[12px] bg-[#141D1A] border border-white/10 px-2.5 py-2 text-center">
                   <div className="text-[12.5px] font-bold font-mono-num text-white truncate money-val">
                     {formatCompact(coolingSaved, baseCurrency, lang)}
                   </div>
-                  <div className="text-[10px] text-white/60">{bi('Hemat 48j', 'Saved 48h')}</div>
+                  <div className="text-[10px] text-white/80">{bi('Hemat 48j', 'Saved 48h')}</div>
                 </div>
               </div>
             </div>
@@ -689,6 +724,14 @@ export function LearnPage({
               <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed mt-2 m-0">
                 {lang === 'en' ? activeDrill.situationEn : activeDrill.situationId}
               </p>
+            </div>
+
+            <div className="rounded-[12px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] px-3.5 py-2.5 text-[12px] text-[var(--ink-secondary)] leading-relaxed">
+              <strong className="text-[var(--ink-primary)]">{bi('Cara pakai: ', 'How it works: ')}</strong>
+              {bi(
+                'Pilih salah satu opsi A, B, atau C buat melihat perbandingan dampak Rupiahnya. Latihan ini simulasi aman dan tidak mengubah saldo dompetmu.',
+                'Pick option A, B, or C to compare real Rupiah outcomes. This is a safe simulation and does not change your wallet balance.',
+              )}
             </div>
 
             <div className="flex flex-col gap-2.5">
@@ -828,13 +871,21 @@ export function LearnPage({
 
           {/* Right Queue Rail */}
           <aside className="lg:col-span-4 surface-card p-5 flex flex-col gap-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[14.5px] font-bold text-[var(--ink-primary)] m-0">
-                {bi('Daftar Kasus', 'Case Queue')}
-              </h3>
-              <span className="text-xs font-mono-num font-bold text-[var(--accent-primary)]">
-                {drillsCompleted}/{SCENARIO_DRILLS.length}
-              </span>
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[14.5px] font-bold text-[var(--ink-primary)] m-0">
+                  {bi('Daftar Kasus', 'Case Queue')}
+                </h3>
+                <span className="text-xs font-mono-num font-bold text-[var(--accent-primary)]">
+                  {drillsCompleted}/{SCENARIO_DRILLS.length}
+                </span>
+              </div>
+              <p className="text-[11.5px] text-[var(--ink-secondary)] m-0 leading-snug">
+                {bi(
+                  'Pilih kasus mana saja untuk dicoba. Progres tersimpan otomatis.',
+                  'Pick any case to practice. Progress saves automatically.',
+                )}
+              </p>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -861,8 +912,8 @@ export function LearnPage({
                             ? 'bg-[#2EC37C] text-[#0E0F12]'
                             : 'bg-[#E8960C] text-[#0E0F12]'
                           : isAct
-                          ? 'bg-white/15 text-white'
-                          : 'bg-[var(--bg-surface)] text-[var(--ink-muted)] border border-[var(--border-hairline)]'
+                          ? 'bg-[var(--nav-active-chip-bg)] text-[var(--nav-active-text)]'
+                          : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border border-[var(--border-strong)]'
                       }`}
                     >
                       {isDone ? <Check size={12} /> : idx + 1}
@@ -871,7 +922,7 @@ export function LearnPage({
                       <div className="text-[12.5px] font-semibold truncate">
                         {lang === 'en' ? d.titleEn : d.titleId}
                       </div>
-                      <div className={`text-[10.5px] ${isAct ? 'opacity-75' : 'text-[var(--ink-muted)]'}`}>
+                      <div className={`text-[10.5px] ${isAct ? 'text-[var(--nav-active-muted)]' : 'text-[var(--ink-secondary)]'}`}>
                         {lang === 'en' ? d.tagEn : d.tagId}
                         {isDone ? (isBest ? bi(' · Tepat', ' · Optimal') : bi(' · Dicoba', ' · Tried')) : ''}
                       </div>
@@ -1248,56 +1299,84 @@ export function LearnPage({
                   </div>
                 </div>
 
-                <div className="lg:col-span-7 flex flex-col gap-3">
-                  <div className="flex items-center gap-4 text-[11.5px] font-medium text-[var(--ink-muted)]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-azure)]" />
-                      {bi('Disimpan (4%/thn)', 'Saved (4%/yr)')}
+                <div className="lg:col-span-7 rounded-[16px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-3 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--ink-primary)]">
+                      {bi('Proyeksi 12 Bulan', '12-Month Projection')}
                     </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-magenta)]" />
-                      {bi('Terpakai polos', 'Spent cumulative')}
-                    </span>
+                    <div className="flex flex-wrap items-center justify-end gap-3 ml-auto text-[11px] font-medium text-[var(--ink-secondary)]">
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-azure)] shrink-0" />
+                        {bi('Disimpan (4%/thn)', 'Saved (4%/yr)')}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-magenta)] shrink-0" />
+                        {bi('Terpakai polos', 'Spent cumulative')}
+                      </span>
+                    </div>
                   </div>
-                  <svg viewBox="0 0 540 210" className="w-full h-[210px] overflow-visible" role="img" aria-label={bi('Kurva 12 bulan QRIS', '12-month QRIS curve')}>
-                    <defs>
-                      <linearGradient id="qris-sav-a" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="var(--chart-azure)" stopOpacity="0.2" />
-                        <stop offset="100%" stopColor="var(--chart-azure)" stopOpacity="0.01" />
-                      </linearGradient>
-                    </defs>
-                    {[0, 0.25, 0.5, 0.75, 1].map((t) => {
-                      const y = 18 + 160 * (1 - t)
-                      return (
-                        <g key={t}>
-                          <line x1="48" x2="526" y1={y} y2={y} stroke="var(--border-hairline)" strokeDasharray="3 4" />
-                          <text x="40" y={y + 4} textAnchor="end" fontSize="10" fill="var(--ink-muted)" fontFamily="'Plus Jakarta Sans', sans-serif">
-                            {formatCompact(Math.round(qrisMaxY * t), 'IDR', lang).replace('Rp ', '')}
-                          </text>
-                        </g>
-                      )
-                    })}
-                    {(() => {
-                      const xAt = (m: number) => 48 + (m / 12) * 478
-                      const yAt = (v: number) => 178 - (v / qrisMaxY) * 160
-                      const savLine = qrisSeries.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(p.m).toFixed(1)} ${yAt(p.saved).toFixed(1)}`).join(' ')
-                      const burnLine = qrisSeries.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(p.m).toFixed(1)} ${yAt(p.burn).toFixed(1)}`).join(' ')
-                      const savArea = `${savLine} L ${xAt(12)} 178 L ${xAt(0)} 178 Z`
-                      return (
-                        <>
-                          <path d={savArea} fill="url(#qris-sav-a)" />
-                          <path d={burnLine} fill="none" stroke="var(--chart-magenta)" strokeWidth="2.3" strokeDasharray="5 4" strokeLinecap="round" />
-                          <path d={savLine} fill="none" stroke="var(--chart-azure)" strokeWidth="2.6" strokeLinecap="round" />
-                          <circle cx={xAt(12)} cy={yAt(qrisSeries[12].saved)} r="4.5" fill="var(--bg-surface)" stroke="var(--chart-azure)" strokeWidth="2.4" />
-                        </>
-                      )
-                    })()}
-                    {[0, 3, 6, 9, 12].map((m) => (
-                      <text key={m} x={48 + (m / 12) * 478} y="198" textAnchor="middle" fontSize="10.5" fill="var(--ink-muted)" fontFamily="'Plus Jakarta Sans', sans-serif">
-                        {m === 0 ? '0' : `${bi('B', 'M')}${m}`}
-                      </text>
-                    ))}
-                  </svg>
+                  <div className="w-full min-w-0">
+                    <svg viewBox="0 0 560 224" className="w-full h-[220px] block" role="img" aria-label={bi('Kurva 12 bulan QRIS', '12-month QRIS curve')}>
+                      <defs>
+                        <linearGradient id="qris-sav-a" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="var(--chart-azure)" stopOpacity="0.2" />
+                          <stop offset="100%" stopColor="var(--chart-azure)" stopOpacity="0.01" />
+                        </linearGradient>
+                      </defs>
+                      {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+                        const y = 20 + 172 * (1 - t)
+                        return (
+                          <g key={t}>
+                            <line x1="64" x2="540" y1={y} y2={y} stroke="var(--border-hairline)" strokeDasharray="3 4" />
+                            <text x="56" y={y + 4} textAnchor="end" fontSize="10.5" fill="var(--ink-muted)" fontFamily="'Plus Jakarta Sans', sans-serif">
+                              {formatCompact(Math.round(qrisMaxY * t), 'IDR', lang).replace('Rp ', '')}
+                            </text>
+                          </g>
+                        )
+                      })}
+                      {(() => {
+                        const xAt = (m: number) => 64 + (m / 12) * 476
+                        const yAt = (v: number) => 192 - (v / qrisMaxY) * 172
+                        const savLine = qrisSeries.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(p.m).toFixed(1)} ${yAt(p.saved).toFixed(1)}`).join(' ')
+                        const burnLine = qrisSeries.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(p.m).toFixed(1)} ${yAt(p.burn).toFixed(1)}`).join(' ')
+                        const savArea = `${savLine} L ${xAt(12)} 192 L ${xAt(0)} 192 Z`
+                        return (
+                          <>
+                            <path d={savArea} fill="url(#qris-sav-a)" />
+                            <path d={burnLine} fill="none" stroke="var(--chart-magenta)" strokeWidth="2.3" strokeDasharray="5 4" strokeLinecap="round" />
+                            <path d={savLine} fill="none" stroke="var(--chart-azure)" strokeWidth="2.6" strokeLinecap="round" />
+                            <circle cx={xAt(12)} cy={yAt(qrisSeries[12].saved)} r="4.5" fill="var(--bg-surface)" stroke="var(--chart-azure)" strokeWidth="2.4" />
+                            <circle cx={xAt(12)} cy={yAt(qrisSeries[12].burn)} r="3.5" fill="var(--chart-magenta)" />
+                          </>
+                        )
+                      })()}
+                      {[0, 3, 6, 9, 12].map((m) => (
+                        <text key={m} x={64 + (m / 12) * 476} y="212" textAnchor="middle" fontSize="10.5" fill="var(--ink-muted)" fontFamily="'Plus Jakarta Sans', sans-serif">
+                          {m === 0 ? '0' : `${bi('B', 'M')}${m}`}
+                        </text>
+                      ))}
+                    </svg>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--border-hairline)] text-[11px]">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[var(--ink-muted)]">{bi('Disimpan B12', 'Saved M12')}</span>
+                      <span className="font-mono-num font-bold text-[var(--pos-text)] money-val">
+                        {formatCompact(qrisSeries[12]?.saved || 0, 'IDR', lang)}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[var(--ink-muted)]">{bi('Terpakai B12', 'Spent M12')}</span>
+                      <span className="font-mono-num font-bold text-[var(--neg-text)] money-val">
+                        {formatCompact(qrisSeries[12]?.burn || 0, 'IDR', lang)}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-0.5 text-right">
+                      <span className="text-[var(--ink-muted)]">{bi('Selisih Bunga', 'Yield Gain')}</span>
+                      <span className="font-mono-num font-bold text-[var(--ink-primary)] money-val">
+                        +{formatCompact(Math.max(0, (qrisSeries[12]?.saved || 0) - (qrisSeries[12]?.burn || 0)), 'IDR', lang)}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </>
             )}
@@ -1400,6 +1479,14 @@ export function LearnPage({
       {/* TAB 4: Mastery Breakdown & Filterable Habits */}
       {tab === 'rules' && (
         <div data-tour="learn-content" key="rules" className="kasku-tab-enter flex flex-col gap-5">
+          <div className="rounded-[14px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] px-4 py-3 text-[12.5px] text-[var(--ink-secondary)] leading-relaxed">
+            <strong className="text-[var(--ink-primary)]">{bi('Cara hitung Skor Praktik (0-100): ', 'How your Practice Score (0-100) works: ')}</strong>
+            {bi(
+              'Latihan Kasus 40%, 10 Kebiasaan Harian 30%, konsistensi Check-in mingguan 15%, dan barang batal beli dari Tunggu 48 Jam 15%.',
+              'Case Drills 40%, 10 Daily Habits 30%, weekly Check-in streak 15%, and skipped 48h Pause items 15%.',
+            )}
+          </div>
+
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="card-finstack-mint p-5">
               <div className="text-[12px] text-[var(--ink-secondary)]">{bi('Uang Diselamatkan', 'Saved via 48h')}</div>
@@ -1462,7 +1549,7 @@ export function LearnPage({
               <div className="flex items-center gap-2">
                 <Sparkles size={17} className="text-[var(--accent-primary)]" aria-hidden="true" />
                 <h3 className="text-base font-bold text-[var(--ink-primary)] m-0">
-                  {bi('10 Kebiasaan Praktis', '10 Practical Habits')} ({rulesDoneCount}/10)
+                  {bi('10 Aturan Harian', '10 Daily Rules')} ({rulesDoneCount}/10)
                 </h3>
               </div>
               <div className="seg-group rounded-full p-[3px]" role="group" aria-label={bi('Filter kebiasaan', 'Filter habits')}>

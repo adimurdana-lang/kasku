@@ -203,7 +203,7 @@ export function FloatingAiWidget({
           compact ? 'w-11 h-11 p-0' : 'w-11 h-11 md:w-auto md:px-4 text-[13px] font-semibold'
         }`}
       >
-        <Sparkles size={16} className={geminiEnabled ? 'text-[#2EC37C]' : ''} aria-hidden="true" />
+        <Sparkles size={16} className={geminiEnabled ? 'text-[var(--nav-active-icon)]' : ''} aria-hidden="true" />
         {!compact && <span className="hidden md:inline">{bi('Tanya AI', 'Ask AI')}</span>}
         {geminiEnabled && (
           <span

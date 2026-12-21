@@ -10,7 +10,6 @@ import {
   ChevronRight,
   Plus,
   LogOut,
-  Menu,
   X,
   Eye,
   EyeOff,
@@ -32,6 +31,27 @@ import { usePreferences } from '../lib/preferences'
 import { MonthPicker } from './ui/MonthPicker'
 import { KasKuLogo } from './KasKuLogo'
 import { LiveClock } from './ui/LiveClock'
+
+function HamburgerIcon({ open, mode }: { open: boolean; mode: 'desktop' | 'mobile' }) {
+  const barCls =
+    'block h-[1.8px] rounded-full bg-current origin-center transition-[transform,opacity,width] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]'
+  if (mode === 'mobile') {
+    return (
+      <span aria-hidden="true" className="relative flex flex-col justify-center items-center w-[18px] h-[14px] gap-[3.5px]">
+        <span className={`${barCls} w-[18px] ${open ? 'translate-y-[5.3px] rotate-45' : ''}`} />
+        <span className={`${barCls} w-[18px] ${open ? 'opacity-0 scale-x-0' : ''}`} />
+        <span className={`${barCls} w-[18px] ${open ? '-translate-y-[5.3px] -rotate-45' : ''}`} />
+      </span>
+    )
+  }
+  return (
+    <span aria-hidden="true" className="relative flex flex-col justify-center items-start w-[18px] h-[14px] gap-[3.5px]">
+      <span className={`${barCls} ${open ? 'w-[11px] translate-x-0' : 'w-[18px]'}`} />
+      <span className={`${barCls} w-[18px] ${open ? 'translate-x-0' : 'translate-x-[0.5px]'}`} />
+      <span className={`${barCls} ${open ? 'w-[14px] translate-x-0' : 'w-[18px]'}`} />
+    </span>
+  )
+}
 
 export interface ShellAlertItem {
   id: string
@@ -680,7 +700,7 @@ export function AppShell({
                   aria-hidden="true"
                   className={`w-8 h-8 rounded-[10px] flex items-center justify-center text-[12px] font-bold shrink-0 ${
                     route === 'settings'
-                      ? 'bg-white/16 text-[#30D086]'
+                      ? 'bg-[var(--nav-active-chip-bg)] text-[var(--nav-active-icon)]'
                       : 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
                   }`}
                 >
@@ -692,7 +712,7 @@ export function AppShell({
                   </div>
                   <div
                     className={`text-[10.5px] truncate mt-0.5 leading-tight ${
-                      route === 'settings' ? 'opacity-75' : 'text-[var(--ink-muted)]'
+                      route === 'settings' ? 'text-[var(--nav-active-muted)]' : 'text-[var(--ink-muted)]'
                     }`}
                   >
                     {bi('Akun & Pengaturan', 'Account & Settings')}
@@ -710,7 +730,13 @@ export function AppShell({
       </aside>
 
       {/* Main Panel — Top Navbar + Ambient mesh canvas */}
-      <div className="flex-1 min-w-0 md:h-full flex flex-col md:overflow-hidden relative" style={{ background: 'var(--bg-canvas-gradient)' }}>
+      <div
+        className="flex-1 min-w-0 md:h-full flex flex-col md:overflow-hidden relative"
+        style={{ background: 'var(--bg-canvas)', contain: 'layout style' }}
+      >
+        <div aria-hidden="true" className="kasku-ambient-stage">
+          <div className="kasku-ambient-orbit opacity-85" />
+        </div>
         {/* Top Navbar matching clean crisp opaque surface (zero GPU blur lag) */}
         <header className="sticky top-0 z-20 shrink-0 bg-[var(--header-bg)] border-b border-[var(--border-hairline)] px-4 sm:px-7 py-3.5 flex items-center justify-between gap-3 relative">
           {/* Left: Hamburger + Single page h1 (sm+) or compact brand mark (< sm) */}
@@ -724,7 +750,7 @@ export function AppShell({
               aria-label={sidebarOpen ? bi('Sembunyikan sidebar', 'Hide sidebar') : bi('Tampilkan sidebar', 'Show sidebar')}
               title={sidebarOpen ? bi('Sembunyikan sidebar', 'Hide sidebar') : bi('Tampilkan sidebar', 'Show sidebar')}
             >
-              <Menu size={18} aria-hidden="true" />
+              <HamburgerIcon open={sidebarOpen} mode="desktop" />
             </button>
 
             {/* Mobile & tablet portrait drawer hamburger (< lg) */}
@@ -736,7 +762,7 @@ export function AppShell({
               aria-expanded={drawerOpen}
               aria-label={drawerOpen ? bi('Tutup menu navigasi', 'Close navigation menu') : bi('Buka menu navigasi', 'Open navigation menu')}
             >
-              {drawerOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+              <HamburgerIcon open={drawerOpen} mode="mobile" />
             </button>
 
             {/* Compact mobile brand mark (< sm); wordmark hidden on narrow phones (< 410px) so Des 26 never overlaps */}

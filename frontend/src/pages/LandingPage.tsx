@@ -315,11 +315,15 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
         <section
           className="relative overflow-hidden pt-12 sm:pt-16 lg:pt-24 pb-16 sm:pb-24 px-5 sm:px-8"
           style={{
-            background: isDark
-              ? 'radial-gradient(ellipse 52% 46% at 78% 22%, rgba(46, 195, 124, 0.16) 0%, transparent 60%), radial-gradient(ellipse 46% 42% at 14% 72%, rgba(71, 110, 242, 0.12) 0%, transparent 58%), #0A0D10'
-              : 'radial-gradient(ellipse 54% 48% at 78% 20%, rgba(46, 195, 124, 0.15) 0%, transparent 62%), radial-gradient(ellipse 46% 42% at 14% 74%, rgba(71, 110, 242, 0.09) 0%, transparent 60%), #FFFFFF',
+            background: isDark ? '#0A0D10' : '#FFFFFF',
           }}
         >
+          <div aria-hidden="true" className="kasku-ambient-stage">
+            <div
+              className="kasku-ambient-orbit"
+              style={{ animationPlayState: motionPaused ? 'paused' : 'running' }}
+            />
+          </div>
           <div className="relative z-10 max-w-[1220px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
             {/* Left Column: Generous breathing room, crisp kicker, kinetic display H1 */}
             <div className="lg:col-span-6 flex flex-col items-start gap-6">
@@ -458,7 +462,7 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                           <div>
                             <div className="text-[10.5px] text-[var(--ink-muted)]">{bi('Senin, 21 Des 2026', 'Mon, 21 Dec 2026')}</div>
                             <div className="text-[16px] font-bold text-[var(--ink-primary)] tracking-[-0.02em]">
-                              {bi('Selamat Datang, Adi', 'Welcome Back, Adi')}
+                              {bi('Selamat Datang di KasKu', 'Welcome to KasKu')}
                             </div>
                           </div>
                           <span className="text-[10.5px] font-semibold px-2.5 py-1 rounded-full bg-[#0E0F12] text-white shadow-[0_6px_12px_rgba(14,15,18,0.2)]">

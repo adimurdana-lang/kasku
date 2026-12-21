@@ -101,7 +101,7 @@ export function AiAssistantPage({
       {
         Icon: PieChart,
         title: bi('Audit Bulan Ini', 'Monthly Audit'),
-        prompt: bi('Evaluasi kondisi keuanganku bulan ini dan kasih 2 saran praktis.', 'Review my spending this month and give 2 practical tips.'),
+        prompt: bi('Cek pengeluaranku bulan ini dan kasih 2 langkah cepat yang paling ngaruh.', 'Review my spending this month and give 2 quick moves that actually matter.'),
       },
       {
         Icon: TrendingUp,

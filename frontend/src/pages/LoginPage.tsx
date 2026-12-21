@@ -187,7 +187,7 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
                   autoFocus
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder={bi('Adi atau nama@gmail.com', 'Adi or you@gmail.com')}
+                  placeholder={bi('username atau nama@gmail.com', 'username or you@gmail.com')}
                   className="input-field"
                 />
                 <p className="text-[11px] text-[var(--ink-muted)] mt-1.5 leading-snug">
