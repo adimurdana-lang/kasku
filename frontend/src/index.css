@@ -1699,6 +1699,76 @@ dialog.sheet-dialog[open] {
   }
 }
 
+@keyframes kaskuGearCw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kaskuGearCcw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes kaskuBootBar {
+  0%, 100% {
+    transform: scaleY(0.42);
+  }
+  45% {
+    transform: scaleY(1);
+  }
+  72% {
+    transform: scaleY(0.58);
+  }
+}
+
+@keyframes kaskuBootFill {
+  0%, 100% {
+    transform: scaleX(0.35);
+  }
+  50% {
+    transform: scaleX(1);
+  }
+  78% {
+    transform: scaleX(0.78);
+  }
+}
+
+@keyframes kaskuBootCurve {
+  0% {
+    stroke-dashoffset: 96;
+    opacity: 0.45;
+  }
+  48% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  82% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -96;
+    opacity: 0.45;
+  }
+}
+
+@keyframes kaskuBootSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .kasku-backdrop-enter {
     animation: kaskuBackdropIn 140ms ease-out both;
@@ -1712,6 +1782,31 @@ dialog.sheet-dialog[open] {
   .kasku-kinetic-enter {
     display: inline-block;
     animation: kaskuKineticSwap 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .kasku-gear-cw {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: kaskuGearCw 6.4s linear infinite;
+  }
+  .kasku-gear-ccw {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: kaskuGearCcw 5.12s linear infinite;
+  }
+  .kasku-boot-bar {
+    transform-origin: bottom;
+    animation: kaskuBootBar 1.9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  .kasku-boot-fill {
+    transform-origin: left;
+    animation: kaskuBootFill 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  .kasku-boot-curve {
+    stroke-dasharray: 96;
+    animation: kaskuBootCurve 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+  .kasku-boot-sweep {
+    animation: kaskuBootSweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 }
 
@@ -1773,7 +1868,13 @@ dialog.sheet-dialog[open] {
   .kasku-icon-swap,
   .kasku-shimmer-bar,
   .kasku-dot-wave span,
-  .kasku-step-progress {
+  .kasku-step-progress,
+  .kasku-gear-cw,
+  .kasku-gear-ccw,
+  .kasku-boot-bar,
+  .kasku-boot-fill,
+  .kasku-boot-curve,
+  .kasku-boot-sweep {
     animation: none !important;
     transition: none !important;
   }

@@ -29,6 +29,7 @@ import { FloatingAiWidget } from './components/FloatingAiWidget'
 import { WeeklyCheckinDialog } from './components/WeeklyCheckinDialog'
 import { OnboardingWizard } from './components/OnboardingWizard'
 import { GuidedTour } from './components/GuidedTour'
+import { KasKuLoadingScreen } from './components/KasKuLoadingScreen'
 import { PasswordStrengthMeter } from './components/ui/PasswordStrengthMeter'
 import { LandingPage } from './pages/LandingPage'
 import { LoginPage } from './pages/LoginPage'
@@ -478,12 +479,13 @@ export function App() {
     return list
   }, [summary, coolingItems, lang, bi])
 
-  if (!authChecked) {
-    return (
-      <div className="min-h-dvh flex items-center justify-center bg-[var(--bg-shell)] text-sm text-[var(--ink-secondary)]">
-        {bi('Memuat KasKu...', 'Loading KasKu...')}
-      </div>
-    )
+  const previewLoading =
+    import.meta.env.DEV &&
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('preview_loading') === '1'
+
+  if (!authChecked || previewLoading) {
+    return <KasKuLoadingScreen />
   }
 
   if (!user) {
