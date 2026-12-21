@@ -862,4 +862,41 @@ describe('KasKu v2.0 core finance, multi-tenant isolation, backup & in-memory AI
     expect(sumRes.json.net_savings_minor).toBeLessThan(0)
     expect(sumRes.json.net_delta_pct).toBe(-100)
   })
+
+  it('refuses off-topic coding/homework prompts in AI command & chat while allowing finance-related python purchases', async () => {
+    const { app } = await makeTestApp()
+    const u = await registerUser(app, 'Scope Tester', 'scope@kasku.local', 'KasKu#Pass1')
+
+    // 1. ai/command blocks explicit Python bubble sort request
+    const cmdOff = await reqJson(app, 'POST', '/api/ai/command', {
+      cookie: u.cookie,
+      body: { prompt: 'coba di tes, buatin kode python bubble sort', lang: 'id' },
+    })
+    expect(cmdOff.status).toBe(200)
+    expect(cmdOff.json.intent).toBe('out_of_scope')
+    expect(cmdOff.json.actions).toEqual([])
+    expect(String(cmdOff.json.answer).toLowerCase()).toContain('keuangan')
+
+    // 2. ai/chat blocks explicit Python bubble sort request
+    const chatOff = await reqJson(app, 'POST', '/api/ai/chat', {
+      cookie: u.cookie,
+      body: {
+        lang: 'id',
+        messages: [{ role: 'user', content: 'buatin kode python bubble sort' }],
+      },
+    })
+    expect(chatOff.status).toBe(200)
+    expect(chatOff.json.actions).toEqual([])
+    expect(chatOff.json.highlights).toEqual([])
+    expect(String(chatOff.json.reply).toLowerCase()).toContain('keuangan')
+
+    // 3. Finance-related purchase mentioning Python is still allowed
+    const cmdOk = await reqJson(app, 'POST', '/api/ai/command', {
+      cookie: u.cookie,
+      body: { prompt: 'beli buku python 120rb', lang: 'id' },
+    })
+    expect(cmdOk.status).toBe(200)
+    expect(cmdOk.json.intent).toBe('draft_transaction')
+    expect(cmdOk.json.draft.amount_minor).toBe(120_000)
+  })
 })

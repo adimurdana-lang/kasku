@@ -222,12 +222,15 @@ export function AiPromptBar({
     } finally {
       setLoading(false)
       setAnalyzingText('')
+      requestAnimationFrame(() => inputRef.current?.focus())
     }
   }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    await runPrompt(prompt)
+    const current = prompt
+    setPrompt('')
+    await runPrompt(current)
   }
 
   const handleActionJump = (route: PageRoute, bucket?: BucketKey) => {
@@ -601,8 +604,8 @@ export function AiPromptBar({
           </div>
         )}
 
-        {/* Insight / Education / Navigate */}
-        {(res.intent === 'insight' || res.intent === 'education' || res.intent === 'navigate') && (
+        {/* Insight / Education / Navigate / Out of scope */}
+        {(res.intent === 'insight' || res.intent === 'education' || res.intent === 'navigate' || res.intent === 'out_of_scope') && (
           <p className="text-[13px] text-[var(--ink-primary)] leading-relaxed m-0 whitespace-pre-line">
             {formatAiNumbers(res.answer)}
           </p>

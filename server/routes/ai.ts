@@ -757,6 +757,74 @@ async function loadUserSnapshot(db: DbClient, userId: string, baseCurrency: stri
   }
 }
 
+export function isOutOfScopePrompt(prompt: string): {
+  outOfScope: boolean
+  topic: 'coding' | 'homework' | 'general' | null
+} {
+  const low = prompt.toLowerCase().trim()
+  if (!low) return { outOfScope: false, topic: null }
+
+  const hasAmount = extractAmount(prompt) !== null
+  const financeKeywords = [
+    'uang', 'duit', 'saldo', 'dompet', 'wallet', 'bank', 'tunai', 'cash',
+    'budget', 'anggaran', 'pos', 'amplop', 'transaksi', 'catat',
+    'pengeluaran', 'pemasukan', 'gaji', 'bonus', 'nabung', 'tabungan',
+    'darurat', 'utang', 'hutang', 'piutang', 'cicilan', 'paylater',
+    'tagihan', 'rutin', 'langganan', 'bunga', 'pajak', 'kurs', 'idr',
+    'usd', 'rupiah', 'hemat', 'boros', 'qris', 'struk', 'nota', 'beli',
+    'bayar', 'harga', 'biaya', 'worth', 'nyesel', 'tunggu 48', 'cooling',
+    'kasku', 'laporan', 'inflasi', 'mental accounting', 'pain of paying',
+    'sunk cost', 'saving', 'expense', 'income', 'debt', 'receipt',
+    'finance', 'finansial', 'keuangan', 'investasi', 'reksadana', 'saham',
+    'crypto', 'deposito', 'kredit', 'transfer', 'mutasi', 'split bill',
+  ]
+  const hasFinanceIntent = hasAmount || financeKeywords.some((k) => low.includes(k))
+
+  const explicitCodeGen =
+    /\b(buatin|buatkan|tulis(kan)?|bikinin|bikin|write|generate|contoh|kasih)\s+(kode|code|program|script|skrip|query|sql|html|css|fungsi|function|algoritma)\b/i.test(low) ||
+    /\b(bubble\s*sort|quick\s*sort|merge\s*sort|binary\s*search|linked\s*list|algoritma|algorithm|source\s*code|coding|koding|debug|compile|regex)\b/i.test(low)
+
+  if (explicitCodeGen) {
+    return { outOfScope: true, topic: 'coding' }
+  }
+
+  const codingLangMention =
+    /\b(python|javascript|typescript|java|c\+\+|c#|golang|rust|php|html|css|sql|react|nextjs|node\.?js)\b/i.test(low)
+  if (codingLangMention && !hasFinanceIntent) {
+    return { outOfScope: true, topic: 'coding' }
+  }
+
+  const homeworkOrGeneral =
+    /\b(kerjain|kerjakan|bantu\s+tugas|tugas\s+kuliah|tugas\s+sekolah|pr\s+matematika|soal\s+fisika|soal\s+kimia|soal\s+biologi|soal\s+sejarah|makalah|esai|essay|puisi|cerpen|pantun|lirik\s+lagu|sinopsis|resep\s+masakan|cara\s+masak|terjemahkan|translate\s+kalimat|ramalan\s+zodiak)\b/i.test(low)
+  if (homeworkOrGeneral && !hasFinanceIntent) {
+    return { outOfScope: true, topic: 'homework' }
+  }
+
+  return { outOfScope: false, topic: null }
+}
+
+export function buildOutOfScopeReply(
+  topic: 'coding' | 'homework' | 'general' | null,
+  en: boolean,
+): string {
+  if (en) {
+    if (topic === 'coding') {
+      return 'Sorry, KasKu AI is strictly for personal finance and cannot help with coding, Python, or programming tasks. Try logging an expense, checking your 4-bucket budget, or asking if a purchase is safe.'
+    }
+    if (topic === 'homework') {
+      return 'Sorry, KasKu AI only handles personal finance and cannot help with homework, essays, or general tasks. Try asking about your spending, recurring bills, or savings plan.'
+    }
+    return 'Sorry, KasKu AI is focused strictly on personal finance inside KasKu. Try logging a transaction, scanning a receipt, or checking your monthly budget.'
+  }
+  if (topic === 'coding') {
+    return 'Maaf ya, AI KasKu khusus buat urusan keuangan pribadi di app ini, jadi tidak bisa membantu bikin kode, Python, atau tugas pemrograman. Coba pakai untuk catat transaksi, cek 4 pos anggaran, atau tanya apakah suatu pembelian aman.'
+  }
+  if (topic === 'homework') {
+    return 'Maaf ya, AI KasKu hanya melayani urusan keuangan pribadi, jadi belum bisa membantu mengerjakan tugas, makalah, atau pertanyaan umum di luar finansial. Coba tanya soal pengeluaran bulan ini, tagihan rutin, atau simulasi belanja.'
+  }
+  return 'Maaf ya, AI KasKu khusus buat keuangan pribadi. Coba ketik transaksi singkat seperti "kopi 28rb", scan struk, atau cek pos anggaranmu.'
+}
+
 export async function aiCommand(
   c: Context,
   db: DbClient,
@@ -772,6 +840,16 @@ export async function aiCommand(
   }
   if ([...prompt].length > 500) {
     throw AppError.badRequest(en ? 'Command must be 500 characters or fewer' : 'Perintah maksimal 500 karakter')
+  }
+
+  const scope = isOutOfScopePrompt(prompt)
+  if (scope.outOfScope) {
+    return c.json({
+      intent: 'out_of_scope',
+      engine: 'local',
+      answer: buildOutOfScopeReply(scope.topic, en),
+      actions: [],
+    })
   }
 
   const promptLow = prompt.toLowerCase()
@@ -802,6 +880,7 @@ export async function aiCommand(
       }
     })
     const sysPrompt = `You are KasKu's smart personal finance advisor. ${langDir}
+STRICT SCOPE GUARDRAIL: You are ONLY allowed to help with personal finance inside KasKu (recording transactions, 4-bucket budgets, wallets, recurring bills, debts/PayLater, receipt scanning, cashflow insights, and behavioral finance education). If the user asks for anything outside personal finance (coding, Python, algorithms, homework, essays, math problems, recipes, trivia, or general chat), REFUSE politely in 1-2 short sentences explaining KasKu AI is only for personal finance, and return intent="out_of_scope", actions=[], auto_navigate=null, verdict=null, suggest_cooling=false, draft=null.
 CRITICAL FORMATTING: ALWAYS format every money number with thousand separators (IDR: "Rp 1.160.000" using dots; USD/SGD/EUR: "$1,250.00" or "USD 1,250.00"). NEVER output raw unformatted digits like "1160000" or "Rp1160000".
 Today: ${snap.today} (month: ${snap.month}). Base currency: ${cur}. 48h threshold: ${formatMoneySimple(user.cooling_threshold_minor, cur)}.
 Wallets: ${JSON.stringify(walletsCtx)}
@@ -812,7 +891,7 @@ Month Summary: income=${formatMoneySimple(snap.monthIncome, cur)}, expense=${for
 Recent Transactions: ${JSON.stringify(snap.recentTxs)}
 Return STRICT JSON only (no markdown):
 {
-  "intent": "draft_transaction" | "pre_spend_check" | "insight" | "education" | "navigate",
+  "intent": "draft_transaction" | "pre_spend_check" | "insight" | "education" | "navigate" | "out_of_scope",
   "answer": "2-4 sharp sentences tailored to user's actual numbers",
   "verdict": "safe" | "caution" | "stop" | null,
   "suggest_cooling": boolean,
@@ -861,9 +940,21 @@ User input: ${prompt}`
         const g = JSON.parse(txt)
         const answerText = formatMoneyInAiText(String(g?.answer ?? '').trim())
         if (!answerText) continue
-        const gIntent = ['draft_transaction', 'pre_spend_check', 'insight', 'education', 'navigate'].includes(g?.intent)
+        const gIntent = ['draft_transaction', 'pre_spend_check', 'insight', 'education', 'navigate', 'out_of_scope'].includes(g?.intent)
           ? String(g.intent)
           : localIntent
+        if (gIntent === 'out_of_scope') {
+          return c.json({
+            intent: 'out_of_scope',
+            engine: 'gemini',
+            model,
+            answer: answerText,
+            verdict: null,
+            suggest_cooling: false,
+            auto_navigate: null,
+            actions: [],
+          })
+        }
         const actions = sanitizeActions(g?.actions, en)
         const autoNav = (VALID_ROUTES as readonly string[]).includes(g?.auto_navigate) ? String(g.auto_navigate) : null
 
@@ -1192,6 +1283,20 @@ export async function aiChat(
     throw AppError.badRequest(en ? 'Please write a message first' : 'Tulis pesan dulu sebelum mengirim')
   }
 
+  const chatScope = isOutOfScopePrompt(lastUser)
+  if (chatScope.outOfScope) {
+    return c.json({
+      engine: 'local',
+      reply: buildOutOfScopeReply(chatScope.topic, en),
+      highlights: [],
+      actions: [],
+      suggested_followups: en
+        ? ['Audit my spending this month', 'Check if a 250k purchase is safe']
+        : ['Cek pos paling boros bulan ini', 'Aman gak beli barang 250rb?'],
+      draft: null,
+    })
+  }
+
   const snap = await loadUserSnapshot(db, user.id, user.base_currency)
   const gemini = await resolveGeminiKey(db, env, user.id)
   if (gemini) {
@@ -1217,6 +1322,7 @@ export async function aiChat(
       }
     })
     const sysText = `You are KasKu's full AI financial assistant. ${langDir}
+STRICT SCOPE GUARDRAIL: You ONLY answer questions about personal finance, budgeting, transactions, debts/PayLater, savings, bills, and financial habits inside KasKu. If the user asks for coding, Python, algorithms, homework, essays, math problems, recipes, trivia, or any non-finance task, REFUSE politely in 1-2 short sentences stating KasKu AI is strictly for personal finance, and return out_of_scope=true, highlights=[], actions=[], draft=null.
 CRITICAL FORMATTING: ALWAYS format every money number with thousand separators (IDR: "Rp 1.160.000" using dots; USD/SGD/EUR: "$1,250.00" or "USD 1,250.00"). NEVER output raw unformatted digits like "1160000" or "Rp1160000".
 Today: ${snap.today} (month ${snap.month}). Base currency: ${cur}.
 Wallets: ${JSON.stringify(walletsCtx)}
@@ -1226,7 +1332,7 @@ Debts: total_remaining=${formatMoneySimple(snap.debtsTotal, cur)}, monthly_insta
 Totals: income=${formatMoneySimple(snap.monthIncome, cur)}, expense=${formatMoneySimple(snap.monthExpense, cur)}, top=${JSON.stringify(snap.topCats.map((t) => ({ name: t.name, total_formatted: formatMoneySimple(t.total_minor, cur) })))}, recurring=${JSON.stringify(snap.recItems)}, cooling_saved=${formatMoneySimple(snap.coolingSaved, cur)}.
 Recent Transactions: ${JSON.stringify(snap.recentTxs)}
 Return STRICT JSON only:
-{"reply":"string","highlights":[{"label":"string","value":"string","tone":"neutral"|"pos"|"warn"|"neg"}],"actions":[{"label":"string","route":"valid","bucket":"optional"}],"suggested_followups":["q1","q2"],"draft":null}`
+{"out_of_scope":false,"reply":"string","highlights":[{"label":"string","value":"string","tone":"neutral"|"pos"|"warn"|"neg"}],"actions":[{"label":"string","route":"valid","bucket":"optional"}],"suggested_followups":["q1","q2"],"draft":null}`
     for (const model of GEMINI_MODELS) {
       try {
         const resp = await fetch(
@@ -1252,8 +1358,11 @@ Return STRICT JSON only:
         const parsed = JSON.parse(txt)
         const reply = formatMoneyInAiText(String(parsed?.reply ?? '').trim())
         if (!reply) continue
-        const actions = sanitizeActions(parsed?.actions, en)
-        const highlights = Array.isArray(parsed?.highlights)
+        const isRefusal = Boolean(parsed?.out_of_scope)
+        const actions = isRefusal ? [] : sanitizeActions(parsed?.actions, en)
+        const highlights = isRefusal
+          ? []
+          : Array.isArray(parsed?.highlights)
           ? parsed.highlights
               .slice(0, 3)
               .filter((h: any) => h?.label && h?.value)
@@ -1271,7 +1380,7 @@ Return STRICT JSON only:
           model,
           reply,
           highlights,
-          actions: actions.length > 0 ? actions : [act('budgets', en), act('transactions', en)],
+          actions: isRefusal ? [] : actions.length > 0 ? actions : [act('budgets', en), act('transactions', en)],
           suggested_followups: followups,
           draft: null,
         })

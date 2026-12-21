@@ -363,7 +363,7 @@ export interface AiAction {
 }
 
 export interface AiCommandResponse {
-  intent: 'draft_transaction' | 'pre_spend_check' | 'insight' | 'education' | 'navigate'
+  intent: 'draft_transaction' | 'pre_spend_check' | 'insight' | 'education' | 'navigate' | 'out_of_scope'
   engine?: 'gemini' | 'local'
   model?: string
   answer: string

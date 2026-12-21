@@ -81,6 +81,7 @@ export function AiAssistantPage({
   const [draftWallets, setDraftWallets] = useState<Record<string, string>>({})
   const [scanMenuOpen, setScanMenuOpen] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
   const scanWrapRef = useRef<HTMLDivElement>(null)
@@ -167,6 +168,7 @@ export function AiAssistantPage({
       setErr(e?.message || bi('Gagal memproses pesan AI.', 'Failed to process AI message.'))
     } finally {
       setBusy(false)
+      requestAnimationFrame(() => inputRef.current?.focus())
     }
   }
 
@@ -253,6 +255,7 @@ export function AiAssistantPage({
       setErr(e?.message || bi('Gagal menyimpan transaksi.', 'Failed to save transaction.'))
     } finally {
       setBusy(false)
+      requestAnimationFrame(() => inputRef.current?.focus())
     }
   }
 
@@ -561,6 +564,7 @@ export function AiAssistantPage({
         className="surface-card p-2.5 pl-4 flex items-center gap-2 sticky bottom-2"
       >
         <input
+          ref={inputRef}
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
