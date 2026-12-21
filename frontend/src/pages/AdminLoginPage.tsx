@@ -127,15 +127,15 @@ export function AdminLoginPage({ onAdminAuth, onBackLanding }: Props) {
             </div>
             <ul className="list-none p-0 m-0 space-y-3 text-xs text-[#D5DAE3]">
               <li className="flex items-start gap-2.5">
-                <Lock size={15} className="text-[#6B9BF5] shrink-0 mt-0.5" aria-hidden="true" />
+                <Lock size={15} className="text-[#30D086] shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{bi('Saldo, transaksi, anggaran, dan utang user terkunci dari endpoint admin.', 'Balances, transactions, budgets, and debts are completely excluded.')}</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <Users size={15} className="text-[#6B9BF5] shrink-0 mt-0.5" aria-hidden="true" />
+                <Users size={15} className="text-[#30D086] shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{bi('Hanya identitas dasar, status aktif/suspend, dan jumlah sesi.', 'Basic identity, active/suspended status, and session count only.')}</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <KeyRound size={15} className="text-[#6B9BF5] shrink-0 mt-0.5" aria-hidden="true" />
+                <KeyRound size={15} className="text-[#30D086] shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{bi('Reset password menghasilkan sandi sementara wajib ganti saat login.', 'Password reset issues a temp password forcing change on next login.')}</span>
               </li>
             </ul>

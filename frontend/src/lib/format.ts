@@ -221,25 +221,25 @@ export const BUCKET_META: Record<BucketKey, { label: string; short: string; colo
   needs: {
     label: 'Wajib',
     short: 'Wajib',
-    color: '#3A67C0',
+    color: '#476EF2',
     hint: 'Makan, bensin, kuota, skincare, kost',
   },
   education: {
     label: 'Belajar & Skill',
     short: 'Belajar',
-    color: '#6D5DD3',
+    color: '#0D9488',
     hint: 'Buku, kuliah, kursus, alat kerja',
   },
   hedon: {
     label: 'Hedon',
     short: 'Hedon',
-    color: '#DF4346',
+    color: '#D94E5A',
     hint: 'Nongkrong, kopi, game, hobi',
   },
   savings: {
     label: 'Tabungan',
     short: 'Tabung',
-    color: '#229A56',
+    color: '#22A055',
     hint: 'Dana darurat & target simpanan',
   },
 }
@@ -248,25 +248,25 @@ const BUCKET_META_EN: Record<BucketKey, { label: string; short: string; color: s
   needs: {
     label: 'Essentials',
     short: 'Essentials',
-    color: '#3A67C0',
+    color: '#476EF2',
     hint: 'Food, fuel, data, skincare, rent',
   },
   education: {
     label: 'Growth',
     short: 'Growth',
-    color: '#6D5DD3',
+    color: '#0D9488',
     hint: 'Books, courses, tuition, work gear',
   },
   hedon: {
     label: 'Fun',
     short: 'Fun',
-    color: '#DF4346',
+    color: '#D94E5A',
     hint: 'Hangouts, coffee, games, hobbies',
   },
   savings: {
     label: 'Savings',
     short: 'Savings',
-    color: '#229A56',
+    color: '#22A055',
     hint: 'Emergency fund & savings goals',
   },
 }

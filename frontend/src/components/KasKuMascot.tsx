@@ -15,12 +15,12 @@ export function KasKuMascot({
 }: KasKuMascotProps) {
   const accent =
     mood === 'alert'
-      ? '#DF4346'
+      ? '#D94E5A'
       : mood === 'happy'
-      ? '#229A56'
+      ? '#2EC37C'
       : mood === 'thinking'
-      ? '#3A67C0'
-      : '#3A67C0'
+      ? '#15804D'
+      : '#22A055'
 
   const mouthPath =
     mood === 'happy'
@@ -45,10 +45,10 @@ export function KasKuMascot({
       {/* Subtle sheen */}
       <path d="M 14 15 Q 24 12 34 15" fill="none" stroke="rgba(255,255,255,0.34)" strokeWidth="2.2" strokeLinecap="round" />
       {/* Little top antenna / coin sprout */}
-      <line x1="24" y1="10" x2="24" y2="5.5" stroke="#101921" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="24" cy="4.5" r="2.6" fill="#FBBF24" stroke="#101921" strokeWidth="1.2" />
+      <line x1="24" y1="10" x2="24" y2="5.5" stroke="#0E0F12" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="24" cy="4.5" r="2.6" fill="#FBBF24" stroke="#0E0F12" strokeWidth="1.2" />
       {/* Dark face visor */}
-      <rect x="11" y="18" width="26" height="17" rx="8.5" fill="#101921" />
+      <rect x="11" y="18" width="26" height="17" rx="8.5" fill="#0E0F12" />
       {/* Expressive eyes with gentle blink */}
       <g className="kasku-mascot-blink" style={{ transformOrigin: '24px 24px' }}>
         {mood === 'happy' ? (
@@ -67,7 +67,7 @@ export function KasKuMascot({
       <path
         d={mouthPath}
         fill="none"
-        stroke={mood === 'alert' ? '#FDA4AF' : mood === 'happy' ? '#86EFAC' : '#93C5FD'}
+        stroke={mood === 'alert' ? '#FDA4AF' : mood === 'happy' ? '#86EFAC' : '#6EE7B7'}
         strokeWidth="2"
         strokeLinecap="round"
       />

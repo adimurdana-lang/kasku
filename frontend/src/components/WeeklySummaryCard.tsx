@@ -53,7 +53,7 @@ export function WeeklySummaryCard({
   const active = selectedIdx !== null ? last7[selectedIdx] : null
 
   return (
-    <div className="hero-midnight rounded-[12px] p-5 flex flex-col gap-4">
+    <div className="hero-midnight rounded-[20px] p-5 flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15.5px] font-bold text-white m-0">
           {bi('Ringkasan Mingguan', 'Weekly Summary')}
@@ -63,7 +63,7 @@ export function WeeklySummaryCard({
           onClick={onOpenCheckin}
           aria-label={bi('Buka Check-in 2 Menit', 'Open 2-Minute Check-in')}
           title={bi('Buka Check-in 2 Menit', 'Open 2-Minute Check-in')}
-          className="w-7 h-7 rounded-[6px] flex items-center justify-center bg-transparent border-0 text-[#8FA2C2] hover:bg-white/10 hover:text-white cursor-pointer"
+          className="w-7 h-7 rounded-[6px] flex items-center justify-center bg-transparent border-0 text-white/60 hover:bg-white/10 hover:text-white cursor-pointer"
         >
           <MoreHorizontal size={17} aria-hidden="true" />
         </button>
@@ -101,7 +101,7 @@ export function WeeklySummaryCard({
               </div>
               <span
                 className={`text-[10.5px] font-medium ${
-                  isSelected ? 'text-white' : 'text-[#A8B3C5]'
+                  isSelected ? 'text-white' : 'text-white/65'
                 }`}
               >
                 {d.label}
@@ -123,12 +123,12 @@ export function WeeklySummaryCard({
             {bi(`Streak ${checkinStreak} minggu`, `${checkinStreak}-week streak`)}
           </span>
         ) : (
-          <span className="text-[#9EB0C9]">{bi('7 hari terakhir', 'Last 7 days')}</span>
+          <span className="text-white/60">{bi('7 hari terakhir', 'Last 7 days')}</span>
         )}
         <button
           type="button"
           onClick={onOpenCheckin}
-          className="text-[#7CC4FF] hover:text-white font-semibold bg-transparent border-0 p-0 cursor-pointer whitespace-nowrap"
+          className="text-[#30D086] hover:text-white font-semibold bg-transparent border-0 p-0 cursor-pointer whitespace-nowrap"
         >
           Check-in →
         </button>

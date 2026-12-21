@@ -1,0 +1,178 @@
+import { useEffect, useRef } from 'react'
+import { Sparkles, X, ArrowUpRight, Cpu } from 'lucide-react'
+import type { Account, BucketKey, Category, PageRoute, SummaryResponse, Transaction } from '../types'
+import { usePreferences } from '../lib/preferences'
+import { AiPromptBar } from './AiPromptBar'
+import { KasKuMascot } from './KasKuMascot'
+import type { TxDraftInitial } from './TransactionSheet'
+
+interface Props {
+  accounts: Account[]
+  categories: Category[]
+  transactions?: Transaction[]
+  summary?: SummaryResponse | null
+  baseCurrency: string
+  geminiEnabled: boolean
+  open: boolean
+  onOpenChange: (next: boolean) => void
+  onRefreshAll: () => void
+  onEditDraft: (draft: TxDraftInitial) => void
+  onNavigate: (route: PageRoute, bucket?: BucketKey) => void
+  onOpenFullChat: (prefillPrompt?: string) => void
+  compact?: boolean
+  registerHotkey?: boolean
+}
+
+export function FloatingAiWidget({
+  accounts,
+  categories,
+  transactions = [],
+  summary,
+  baseCurrency,
+  geminiEnabled,
+  open,
+  onOpenChange,
+  onRefreshAll,
+  onEditDraft,
+  onNavigate,
+  onOpenFullChat,
+  compact = false,
+  registerHotkey = true,
+}: Props) {
+  const { bi } = usePreferences()
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!registerHotkey) return
+    const onGlobalKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+      if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault()
+        onOpenChange(!open)
+        return
+      }
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping) {
+        e.preventDefault()
+        onOpenChange(true)
+        return
+      }
+      if (e.key === 'Escape' && open) {
+        e.preventDefault()
+        onOpenChange(false)
+        triggerRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onGlobalKey)
+    return () => window.removeEventListener('keydown', onGlobalKey)
+  }, [open, onOpenChange, registerHotkey])
+
+  useEffect(() => {
+    if (!open || !registerHotkey) return
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node
+      const el = target instanceof Element ? target : null
+      if (el?.closest('[data-kasku-ai-widget], .kasku-top-popover, dialog')) return
+      onOpenChange(false)
+    }
+    document.addEventListener('mousedown', onMouseDown)
+    return () => document.removeEventListener('mousedown', onMouseDown)
+  }, [open, onOpenChange, registerHotkey])
+
+  return (
+    <div ref={wrapRef} data-kasku-ai-widget="" className="relative flex items-center">
+      {open && (
+        <section
+          role="dialog"
+          aria-label={bi('Asisten AI mengambang', 'Floating AI assistant')}
+          className="kasku-popover-up fixed right-3.5 sm:right-5 bottom-[132px] md:bottom-[70px] z-40 w-[min(430px,calc(100vw-1.75rem))] max-h-[min(78dvh,600px)] overflow-y-auto surface-card p-4 sm:p-5 shadow-[var(--shadow-float)] border-[var(--border-strong)]"
+          style={{ transformOrigin: 'bottom right' }}
+        >
+          <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border-hairline)]">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <KasKuMascot mood={geminiEnabled ? 'happy' : 'calm'} size={28} />
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-bold text-[var(--ink-primary)] leading-tight truncate">
+                  {bi('Asisten AI KasKu', 'KasKu AI Assistant')}
+                </div>
+                <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-muted)] mt-0.5">
+                  <Cpu size={11} className={geminiEnabled ? 'text-[var(--accent-primary)]' : ''} aria-hidden="true" />
+                  <span>{geminiEnabled ? 'Gemini 3.5 Flash Lite' : bi('Mode Lokal Offline', 'Local Offline Engine')}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenChange(false)
+                  onOpenFullChat()
+                }}
+                className="inline-flex items-center gap-1 text-[11.5px] font-semibold px-2.5 py-1.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] border border-[var(--accent-primary-border)] hover:brightness-95 cursor-pointer transition"
+              >
+                <span>{bi('Chat Penuh', 'Full Chat')}</span>
+                <ArrowUpRight size={12} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                aria-label={bi('Tutup Asisten AI', 'Close AI Assistant')}
+                className="w-8 h-8 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-secondary)] border-0 flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <AiPromptBar
+            accounts={accounts}
+            categories={categories}
+            transactions={transactions}
+            summary={summary}
+            baseCurrency={baseCurrency}
+            geminiEnabled={geminiEnabled}
+            onRefreshAll={onRefreshAll}
+            onEditDraft={(d) => {
+              onOpenChange(false)
+              onEditDraft(d)
+            }}
+            onNavigate={(r, b) => {
+              onOpenChange(false)
+              onNavigate(r, b)
+            }}
+            onOpenFullChat={(p) => {
+              onOpenChange(false)
+              onOpenFullChat(p)
+            }}
+            variant="inline"
+            onDone={() => onOpenChange(false)}
+          />
+        </section>
+      )}
+
+      <button
+        ref={triggerRef}
+        type="button"
+        data-tour="ai-dock"
+        aria-expanded={open}
+        aria-label={bi('Buka Asisten AI cepat (Ctrl+K atau /)', 'Open quick AI Assistant (Ctrl+K or /)')}
+        title={bi('Asisten AI (Ctrl+K / /)', 'AI Assistant (Ctrl+K / /)')}
+        onClick={() => onOpenChange(!open)}
+        className={`inline-flex items-center justify-center gap-2 rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border border-white/10 shadow-[var(--shadow-float)] cursor-pointer hover:scale-[1.03] active:scale-[0.96] transition-transform relative ${
+          compact ? 'w-11 h-11 p-0' : 'w-11 h-11 md:w-auto md:px-4 text-[13px] font-semibold'
+        }`}
+      >
+        <Sparkles size={16} className={geminiEnabled ? 'text-[#2EC37C]' : ''} aria-hidden="true" />
+        {!compact && <span className="hidden md:inline">{bi('Tanya AI', 'Ask AI')}</span>}
+        {geminiEnabled && (
+          <span
+            aria-hidden="true"
+            className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#30D086] ring-2 ring-[var(--btn-primary-bg)]"
+          />
+        )}
+      </button>
+    </div>
+  )
+}

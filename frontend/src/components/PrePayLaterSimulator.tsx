@@ -305,7 +305,7 @@ export function PrePayLaterSimulator({
               </h3>
             </div>
             <div>
-              <div className="text-[11px] text-[#9FB0C3]">{bi('Total dibayar', 'Total paid')}</div>
+              <div className="text-[11px] text-white/60">{bi('Total dibayar', 'Total paid')}</div>
               <div className="text-[24px] font-semibold font-mono-num text-white money-val">
                 {formatMoney(calc.totalPayLater, baseCurrency, lang)}
               </div>
@@ -343,7 +343,7 @@ export function PrePayLaterSimulator({
                   <span className="inline-flex items-center gap-1">
                     <Hourglass size={12} aria-hidden="true" /> {bi('Energi Hidup', 'Life Energy')}
                   </span>
-                  <strong className="text-[#93C5FD]">
+                  <strong className="text-[#86EFAC]">
                     ≈ {calc.hoursPayLater.toFixed(1)} {bi('jam kerja', 'work hrs')}
                   </strong>
                 </div>

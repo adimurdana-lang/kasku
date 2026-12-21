@@ -21,7 +21,6 @@ import {
   Moon,
   BookOpen,
   BookMarked,
-  Sparkles,
   CreditCard,
   ShieldCheck,
   ArrowUp,
@@ -61,7 +60,7 @@ interface AppShellProps {
   debtsCount?: number
   alerts?: ShellAlertItem[]
   onStartTour?: () => void
-  footerSlot?: ReactNode
+  floatingAiSlot?: ReactNode
   children: ReactNode
 }
 
@@ -102,7 +101,7 @@ export function AppShell({
   debtsCount = 0,
   alerts = [],
   onStartTour,
-  footerSlot,
+  floatingAiSlot,
   children,
 }: AppShellProps) {
   const { lang, theme, toggleLang, isDark, toggleTheme, bi } = usePreferences()
@@ -263,8 +262,9 @@ export function AppShell({
         railFillRef.current.style.transform = `scaleY(${ratio})`
       }
       if (railWrapRef.current) {
-        railWrapRef.current.style.opacity = scrollable ? (ratio > 0.01 || draggingRailRef.current ? '1' : '0.62') : '0'
-        railWrapRef.current.style.pointerEvents = scrollable ? 'auto' : 'none'
+        const showRail = scrollable && (ratio > 0.02 || draggingRailRef.current)
+        railWrapRef.current.style.opacity = showRail ? '1' : '0'
+        railWrapRef.current.style.pointerEvents = showRail ? 'auto' : 'none'
       }
       if (pctTextRef.current) {
         pctTextRef.current.textContent = `${pct}%`
@@ -384,12 +384,12 @@ export function AppShell({
         }`}
       >
         <div
-          className={`sidebar-inner w-[248px] h-full flex flex-col px-4 py-5 ${
+          className={`sidebar-inner w-[248px] h-full flex flex-col px-3.5 py-4 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-3'
           }`}
         >
           {/* Brand lockup (aligned vertically with top header) */}
-          <div className="flex items-center justify-between gap-2 px-1.5 min-h-[38px] mb-6 shrink-0">
+          <div className="flex items-center justify-between gap-2 px-1.5 min-h-[34px] mb-4 shrink-0">
             <button
               type="button"
               onClick={() => navigate('overview')}
@@ -403,7 +403,7 @@ export function AppShell({
           </div>
 
           {/* Core 2.0 Collapsible Navigation Tree with zero-rerender gliding active pill */}
-          <nav ref={navRef} aria-label={bi('Navigasi utama', 'Main navigation')} className="sidebar-pill-nav relative flex-1 overflow-y-auto space-y-2 pr-1">
+          <nav ref={navRef} aria-label={bi('Navigasi utama', 'Main navigation')} className="sidebar-pill-nav relative flex-1 overflow-y-auto space-y-1.5 pr-1">
             <span
               ref={pillRef}
               aria-hidden="true"
@@ -464,7 +464,7 @@ export function AppShell({
               </button>
               <div id="nav-group-finance" ref={finCollapseRef} className="tree-collapse relative z-10" data-open={finOpen}>
                 <div className="tree-collapse-inner">
-                  <ul className="tree-list mt-1.5 mb-1 space-y-1.5 list-none py-0 pr-0 pl-4">
+                  <ul className="tree-list mt-1 mb-0.5 space-y-1 list-none py-0 pr-0 pl-4">
                     <li className="tree-item">
                       <button
                         ref={bindNavRef('transactions')}
@@ -557,7 +557,7 @@ export function AppShell({
               </button>
               <div id="nav-group-plan" ref={planCollapseRef} className="tree-collapse relative z-10" data-open={planOpen}>
                 <div className="tree-collapse-inner">
-                  <ul className="tree-list mt-1.5 mb-1 space-y-1.5 list-none py-0 pr-0 pl-4">
+                  <ul className="tree-list mt-1 mb-0.5 space-y-1 list-none py-0 pr-0 pl-4">
                     <li className="tree-item">
                       <button
                         ref={bindNavRef('budgets')}
@@ -624,21 +624,9 @@ export function AppShell({
               </div>
             </div>
 
-            {/* Asisten AI & Lab Praktik */}
+            {/* Lab Praktik & Manual Book (Asisten AI lives in the bottom-right floating widget) */}
             <div className="pt-2 space-y-1.5">
               <div className="sidebar-section-label">{bi('Alat', 'Tools')}</div>
-              <button
-                ref={bindNavRef('ai')}
-                type="button"
-                className="nav-link relative z-10"
-                aria-current={route === 'ai' ? 'page' : undefined}
-                onClick={() => navigate('ai')}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Sparkles size={17} strokeWidth={1.85} aria-hidden="true" />
-                  <span>{bi('Asisten AI', 'AI Assistant')}</span>
-                </span>
-              </button>
               <button
                 ref={bindNavRef('learn')}
                 type="button"
@@ -666,7 +654,7 @@ export function AppShell({
             </div>
 
             {/* Dedicated top-level Portal Admin (admin-only) & Pengaturan / Settings */}
-            <div className="pt-3 mt-3 border-t border-[var(--border-hairline)] space-y-1">
+            <div className="pt-2 mt-2 border-t border-[var(--border-hairline)] space-y-1">
               {user.is_admin && (
                 <button
                   ref={bindNavRef('admin')}
@@ -697,7 +685,7 @@ export function AppShell({
           </nav>
 
           {/* Clean bottom user footer */}
-          <div className="pt-4 mt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 px-1 shrink-0">
+          <div className="pt-3 mt-2 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 px-1 shrink-0">
             <div className="min-w-0">
               <div className="text-[12px] font-bold truncate text-[var(--ink-primary)]">
                 {user.name}
@@ -835,19 +823,6 @@ export function AppShell({
                 {isDark ? <Sun size={17} strokeWidth={1.8} aria-hidden="true" /> : <Moon size={17} strokeWidth={1.8} aria-hidden="true" />}
               </span>
             </button>
-
-            {/* Guided Tour button */}
-            {onStartTour && (
-              <button
-                type="button"
-                className="hidden sm:inline-flex icon-square-btn"
-                onClick={onStartTour}
-                aria-label={bi('Mulai tur panduan', 'Start quick tour')}
-                title={bi('Tur panduan', 'Quick tour')}
-              >
-                <HelpCircle size={17} strokeWidth={1.8} aria-hidden="true" />
-              </button>
-            )}
 
             {/* Notification Bell Square Button with unread dot */}
             <div className="relative" ref={bellRef}>
@@ -1040,7 +1015,6 @@ export function AppShell({
                 { id: 'recurring' as PageRoute, label: bi('Tagihan Rutin', 'Recurring'), Icon: Repeat },
                 { id: 'debts' as PageRoute, label: bi('Utang & Piutang', 'Debts & Splits'), Icon: CreditCard },
                 { id: 'cooling' as PageRoute, label: bi('Tunggu 48 Jam', '48h Pause'), Icon: Clock },
-                { id: 'ai' as PageRoute, label: bi('Asisten AI', 'AI Assistant'), Icon: Sparkles },
                 { id: 'learn' as PageRoute, label: bi('Lab Praktik', 'Practice Lab'), Icon: BookOpen },
                 { id: 'manual' as PageRoute, label: bi('Manual Book', 'Manual Book'), Icon: BookMarked },
                 ...(user.is_admin
@@ -1072,20 +1046,22 @@ export function AppShell({
         )}
 
         {/* Scrollable Main Area */}
-        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 md:overflow-y-auto pb-28 md:pb-8 focus:outline-none relative">
+        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 md:overflow-y-auto pb-32 md:pb-28 focus:outline-none relative">
           <div
             key={route}
             className="kasku-page-enter max-w-[1360px] mx-auto px-4 sm:px-7 py-4 sm:py-6"
           >
             {/* Full-width page title on mobile (< sm) so header toolbar stays airy */}
-            <div className="sm:hidden mb-4">
-              <h1 className="text-[22px] font-bold leading-tight text-[var(--ink-primary)] m-0">
-                {pageTitle}
-              </h1>
-              <p className="text-[12px] text-[var(--ink-muted)] m-0 mt-0.5">
-                {nowText}
-              </p>
-            </div>
+            {route !== 'overview' && (
+              <div className="sm:hidden mb-4">
+                <h1 className="text-[22px] font-bold leading-tight text-[var(--ink-primary)] m-0">
+                  {pageTitle}
+                </h1>
+                <p className="text-[12px] text-[var(--ink-muted)] m-0 mt-0.5">
+                  {nowText}
+                </p>
+              </div>
+            )}
             {children}
           </div>
 
@@ -1093,7 +1069,7 @@ export function AppShell({
           <div
             ref={railWrapRef}
             title={bi('Geser untuk scroll halaman', 'Drag to scroll page')}
-            className="hidden md:flex fixed right-2.5 top-1/2 -translate-y-1/2 flex-col items-center gap-2 z-20 select-none hover:!opacity-100 transition-opacity duration-180"
+            className="hidden md:flex fixed right-1.5 top-1/2 -translate-y-1/2 flex-col items-center gap-2 z-20 select-none transition-opacity duration-180"
             style={{ opacity: 0, pointerEvents: 'none' }}
           >
             <span
@@ -1135,46 +1111,42 @@ export function AppShell({
               </div>
             </div>
           </div>
+        </main>
 
-          {/* Desktop Scroll-to-top button */}
+        {/* Unified Responsive Bottom-Right Floating Utility Cluster: Scroll-to-Top (↑) + Guided Tour (?) + Floating AI */}
+        <div className="fixed right-3.5 bottom-[78px] md:right-5 md:bottom-5 z-30 flex items-center gap-2">
           {showScrollTop && (
             <button
               type="button"
               onClick={scrollToTop}
               aria-label={bi('Kembali ke atas', 'Scroll to top')}
               title={bi('Ke atas', 'Back to top')}
-              className="kasku-popover-up hidden md:inline-flex fixed right-5 bottom-24 z-30 w-9 h-9 rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] items-center justify-center border border-[var(--border-hairline)] shadow-[var(--shadow-float)] cursor-pointer hover:scale-105 active:scale-95 transition-transform"
-            >
-              <ArrowUp size={15} aria-hidden="true" />
-            </button>
-          )}
-
-          {/* Mobile Scroll-to-top pill with bottom bounce cue */}
-          {showScrollTop && (
-            <button
-              type="button"
-              onClick={scrollToTop}
-              aria-label={bi('Naik ke atas', 'Scroll to top')}
-              className={`md:hidden fixed right-4 bottom-[82px] z-30 h-9 rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] inline-flex items-center justify-center gap-1.5 border border-[var(--border-hairline)] shadow-[var(--shadow-float)] cursor-pointer active:scale-95 transition-[transform,opacity] duration-150 ${
-                nearBottom ? 'px-3.5 kasku-bottom-bounce' : 'w-9'
+              className={`kasku-popover-up inline-flex h-10 md:h-10 rounded-full bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] items-center justify-center gap-1 border border-[var(--border-strong)] shadow-[var(--shadow-float)] cursor-pointer hover:scale-105 active:scale-95 transition-[transform,opacity] duration-150 ${
+                nearBottom ? 'px-3 md:px-0 md:w-10 kasku-bottom-bounce' : 'w-10'
               }`}
             >
               {nearBottom && (
-                <span className="text-[11.5px] font-semibold whitespace-nowrap">
-                  {bi('Naik ke atas', 'Back to top')}
+                <span className="md:hidden text-[11px] font-semibold whitespace-nowrap">
+                  {bi('Ke atas', 'Top')}
                 </span>
               )}
-              <ArrowUp size={15} aria-hidden="true" />
+              <ArrowUp size={16} aria-hidden="true" />
             </button>
           )}
-        </main>
-
-        {/* Non-overlapping desktop bottom dock for AI prompt bar */}
-        {footerSlot && (
-          <div className="hidden md:block shrink-0 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-7 py-2.5">
-            {footerSlot}
-          </div>
-        )}
+          {onStartTour && (
+            <button
+              type="button"
+              data-tour="tour-trigger"
+              onClick={onStartTour}
+              aria-label={bi('Mulai tur panduan', 'Start quick tour')}
+              title={bi('Tur panduan', 'Quick tour')}
+              className="inline-flex w-10 h-10 rounded-full bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] items-center justify-center border border-[var(--border-strong)] shadow-[var(--shadow-float)] cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+            >
+              <HelpCircle size={17} strokeWidth={1.9} aria-hidden="true" />
+            </button>
+          )}
+          {floatingAiSlot}
+        </div>
       </div>
 
       {/* Mobile Bottom Dock — clean 5-slot layout */}

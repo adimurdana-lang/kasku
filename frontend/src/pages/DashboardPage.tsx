@@ -1,11 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type KeyboardEvent } from 'react'
 import {
   Plus,
-  ArrowUp,
-  ArrowDown,
   ArrowLeftRight,
   ArrowUpRight,
-  ArrowDownLeft,
   ChevronDown,
   ChevronUp,
   ChevronRight,
@@ -24,14 +21,26 @@ import {
   PiggyBank,
   Check,
   CreditCard,
+  ShieldCheck,
+  Percent,
 } from 'lucide-react'
-import type { Account, BucketKey, CoolingItem, DebtSummary, PageRoute, RecurringRule, SummaryResponse, Transaction } from '../types'
+import type {
+  Account,
+  BucketKey,
+  CoolingItem,
+  DebtSummary,
+  PageRoute,
+  RecurringRule,
+  SummaryResponse,
+  Transaction,
+} from '../types'
 import {
   formatCompact,
   formatDateShort,
   formatMoney,
   getBucketMeta,
   localizeAccountName,
+  localizeAccountType,
   localizeCategoryName,
   todayIso,
 } from '../lib/format'
@@ -41,6 +50,8 @@ import { NetWorthGaugeCard } from '../components/NetWorthGaugeCard'
 import { WeeklySummaryCard } from '../components/WeeklySummaryCard'
 import { FutureSelfSimulator } from '../components/FutureSelfSimulator'
 import { KasKuMascot } from '../components/KasKuMascot'
+import { KasKuLogo } from '../components/KasKuLogo'
+import { VaultCard3D, WalletDeck3D } from '../components/ui/WalletStack3D'
 import type { TxDraftInitial } from '../components/TransactionSheet'
 
 interface Props {
@@ -48,6 +59,7 @@ interface Props {
   summary: SummaryResponse | null
   recentTx: Transaction[]
   month: string
+  userName?: string
   privacyMode: boolean
   onTogglePrivacy: () => void
   onMonthChange: (m: string) => void
@@ -68,6 +80,9 @@ interface Props {
   onRecordDebtDeficit?: (amountMinor: number) => void
 }
 
+type DashSection = 'overview' | 'buckets' | 'analytics' | 'focus'
+const DASH_SECTIONS: DashSection[] = ['overview', 'buckets', 'analytics', 'focus']
+
 const BUCKET_ICONS: Record<BucketKey, typeof Wallet> = {
   needs: Wallet,
   education: BookOpen,
@@ -75,18 +90,55 @@ const BUCKET_ICONS: Record<BucketKey, typeof Wallet> = {
   savings: PiggyBank,
 }
 
-function buildSparkline(values: number[], w = 140, h = 38): { line: string; area: string } {
-  if (values.length < 2) {
-    return { line: `M 0 ${h - 6} L ${w} ${h - 6}`, area: `M 0 ${h - 6} L ${w} ${h - 6} L ${w} ${h} L 0 ${h} Z` }
+function buildFinstackCurve(
+  values: number[],
+  w = 180,
+  h = 84,
+): { line: string; area: string; nodeX: number; nodeY: number } {
+  // Build cumulative running trend so Finstack S-curves always reflect real monthly slope cleanly
+  const cumulative: number[] = []
+  let running = 0
+  for (const v of values) {
+    running += Math.max(0, v)
+    cumulative.push(running)
   }
-  const maxV = Math.max(1, ...values)
-  const pts = values.map((v, i) => ({
-    x: (i / (values.length - 1)) * w,
-    y: h - 4 - (v / maxV) * (h - 10),
+  const hasReal = running > 0
+  const rawPts = hasReal
+    ? cumulative.filter((_, idx) => cumulative.length <= 12 || idx % Math.ceil(cumulative.length / 12) === 0 || idx === cumulative.length - 1)
+    : [10, 14, 18, 22, 32, 46, 54, 62]
+  const safePts = rawPts.length >= 2 ? rawPts : [0, rawPts[0] || 1]
+  const maxV = Math.max(1, ...safePts)
+  const coords = safePts.map((v, i) => ({
+    x: 6 + (i / (safePts.length - 1)) * (w - 12),
+    y: h - 12 - (v / maxV) * (h - 24),
   }))
-  const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
-  const area = `${line} L ${w} ${h} L 0 ${h} Z`
-  return { line, area }
+
+  let d = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`
+  for (let i = 0; i < coords.length - 1; i++) {
+    const p0 = coords[i]
+    const p1 = coords[i + 1]
+    const cx = ((p0.x + p1.x) / 2).toFixed(1)
+    d += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`
+  }
+  const nodeIdx = Math.max(0, Math.floor(coords.length * 0.65))
+  const area = `${d} L ${coords[coords.length - 1].x.toFixed(1)} ${h} L ${coords[0].x.toFixed(1)} ${h} Z`
+  return {
+    line: d,
+    area,
+    nodeX: coords[nodeIdx].x,
+    nodeY: coords[nodeIdx].y,
+  }
+}
+
+function formatGreetingDate(lang: 'id' | 'en'): string {
+  const d = new Date()
+  const locale = lang === 'en' ? 'en-US' : 'id-ID'
+  return d.toLocaleDateString(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
 }
 
 export function DashboardPage({
@@ -94,10 +146,10 @@ export function DashboardPage({
   summary,
   recentTx,
   month,
+  userName = '',
   privacyMode,
   onTogglePrivacy,
   onOpenNewTx,
-  onOpenQuickCapture,
   onOpenCheckin,
   onNavigate,
   onFilterBucket,
@@ -109,15 +161,12 @@ export function DashboardPage({
   monthlyIncomeMinor = 0,
   plannedExpenseMinor = 0,
   liquidCashMinor = 0,
-  onStartTour,
   onRecordDebtDeficit,
 }: Props) {
   const { lang, bi } = usePreferences()
   const bucketMeta = getBucketMeta(lang)
+  const [dashSection, setDashSection] = useState<DashSection>('overview')
   const [showCalc, setShowCalc] = useState(false)
-  const [lowerTab, setLowerTab] = useState<'activity' | 'radar'>('activity')
-  const [alertIdx, setAlertIdx] = useState(0)
-  const [focusOpen, setFocusOpen] = useState(true)
   const today = todayIso()
   const dailyStorageKey = `kasku_daily_done_${userId}_${today}`
   const [manualDailyDone, setManualDailyDone] = useState<string[]>(() => {
@@ -141,15 +190,24 @@ export function DashboardPage({
     })
   }
 
+  const firstName = useMemo(() => {
+    const clean = userName.trim()
+    if (!clean) return bi('Teman', 'there')
+    return clean.split(/\s+/)[0]
+  }, [userName, bi])
+
+  const greetingDate = useMemo(() => formatGreetingDate(lang), [lang])
+
   const cur = summary?.base_currency || 'IDR'
   const buckets = summary?.buckets || []
+  const activeAccounts = useMemo(() => accounts.filter((a) => !a.is_archived), [accounts])
   const hasAnyBudget = buckets.some((b) => b.limit_minor > 0)
   const isNewUser = recentTx.length === 0 && !hasAnyBudget
   const coolingSaved = summary?.radar.cooling.saved_minor || 0
   const savingsBucketLimit = buckets.find((b) => b.bucket === 'savings')?.limit_minor || 200_000
   const negativeAccounts = useMemo(
-    () => accounts.filter((a) => !a.is_archived && a.balance_minor < 0),
-    [accounts],
+    () => activeAccounts.filter((a) => a.balance_minor < 0),
+    [activeAccounts],
   )
   const minNegativeAbs = useMemo(() => {
     const net = summary?.net_worth_minor || 0
@@ -160,7 +218,24 @@ export function DashboardPage({
   }, [negativeAccounts, summary?.net_worth_minor])
   const showDeficitBanner = negativeAccounts.length > 0 || (summary?.net_worth_minor || 0) < 0
 
-  // Dynamic daily action checklist ("Fokus Hari Ini") so user knows what to do without opening sidebar
+  const inc = summary?.income_minor || 0
+  const exp = summary?.expense_minor || 0
+  const incDelta = summary?.income_delta_pct || 0
+  const expDelta = summary?.expense_delta_pct || 0
+  const netDelta = summary?.net_delta_pct || 0
+  const paylaterPct = debtSummary?.paylater_ratio_pct || 0
+
+  const allDaily = summary?.daily_series || []
+  const incCurve = useMemo(
+    () => buildFinstackCurve(allDaily.map((d) => d.income_minor)),
+    [allDaily],
+  )
+  const expCurve = useMemo(
+    () => buildFinstackCurve(allDaily.map((d) => d.expense_minor)),
+    [allDaily],
+  )
+
+  // Daily focus checklist ("Fokus Hari Ini")
   const dailyActions = useMemo(() => {
     const items: {
       id: string
@@ -207,11 +282,11 @@ export function DashboardPage({
       })
     }
 
-    if ((debtSummary?.paylater_ratio_pct || 0) > 10 || showDeficitBanner) {
+    if (paylaterPct > 10 || showDeficitBanner) {
       items.push({
         id: 'debt-guard',
-        title: (debtSummary?.paylater_ratio_pct || 0) > 10
-          ? bi(`PayLater ${(debtSummary?.paylater_ratio_pct || 0).toFixed(1)}% (di atas 10%)`, `PayLater ${(debtSummary?.paylater_ratio_pct || 0).toFixed(1)}% (over 10%)`)
+        title: paylaterPct > 10
+          ? bi(`PayLater ${paylaterPct.toFixed(1)}% (di atas 10%)`, `PayLater ${paylaterPct.toFixed(1)}% (over 10%)`)
           : bi('Cek saldo minus di dompetmu', 'Review negative wallet balance'),
         detail: bi('Cek strategi lunas atau cocokkan saldo.', 'Review payoff plan or reconcile balance.'),
         cta: bi('Cek Utang', 'Check Debts'),
@@ -250,22 +325,31 @@ export function DashboardPage({
     })
 
     return items.slice(0, 4)
-  }, [recurringRules, coolingItems, debtSummary, showDeficitBanner, recentTx, checkinStreak, manualDailyDone, today, bi, onNavigate, onOpenNewTx, onOpenCheckin])
+  }, [
+    recurringRules,
+    coolingItems,
+    paylaterPct,
+    showDeficitBanner,
+    recentTx,
+    checkinStreak,
+    manualDailyDone,
+    today,
+    bi,
+    onNavigate,
+    onOpenNewTx,
+    onOpenCheckin,
+  ])
+
   const dailyDoneCount = dailyActions.filter((it) => it.done).length
+  const dailyPendingCount = dailyActions.length - dailyDoneCount
 
-  const inc = summary?.income_minor || 0
-  const exp = summary?.expense_minor || 0
-  const net = summary?.net_savings_minor || 0
-  const ratioTotal = Math.max(1, inc + exp + Math.max(0, net))
-  const incPct = Math.round((inc / ratioTotal) * 100)
-  const expPct = Math.round((exp / ratioTotal) * 100)
-  const savPct = Math.max(0, 100 - incPct - expPct)
+  const radarAlertCount =
+    (summary?.radar.burn_rate_alerts.length || 0) +
+    (summary?.radar.small_frequent_leaks.length || 0) +
+    (summary?.radar.recurring_burden.cuttable_items.length || 0)
 
-  const incDelta = summary?.income_delta_pct || 0
-  const expDelta = summary?.expense_delta_pct || 0
-  const netDelta = summary?.net_delta_pct || 0
+  const focusBadgeCount = dailyPendingCount + radarAlertCount
 
-  // Contextual Alerts (used by Lightweigh right column AND Beacon mobile 1/N stack)
   const contextualAlerts = useMemo(() => {
     const items: { id: string; title: string; detail: string; route: PageRoute; cta: string; tone: 'warn' | 'neg' | 'info' }[] = []
     if ((summary?.radar.burn_rate_alerts.length || 0) > 0) {
@@ -302,293 +386,105 @@ export function DashboardPage({
     return items
   }, [summary, bucketMeta, bi])
 
-  const currentMobileAlert = contextualAlerts.length > 0 ? contextualAlerts[alertIdx % contextualAlerts.length] : null
-
-  // Mini area sparklines for Beacon mobile cards
-  const recentDaily = (summary?.daily_series || []).slice(-14)
-  const incSpark = useMemo(() => buildSparkline(recentDaily.map((d) => d.income_minor)), [recentDaily])
-  const expSpark = useMemo(() => buildSparkline(recentDaily.map((d) => d.expense_minor)), [recentDaily])
-
-  // Mobile Expenses Donut
-  const topCats = (summary?.top_categories || []).slice(0, 5)
-  const topCatsSum = Math.max(1, topCats.reduce((acc, c) => acc + c.total_minor, 0))
-  const donutSegments = useMemo(() => {
-    const r = 44
-    const circ = 2 * Math.PI * r
-    let offset = 0
-    return topCats.map((c) => {
-      const frac = c.total_minor / topCatsSum
-      const dash = Math.max(2, frac * circ - 3)
-      const seg = { ...c, r, circ, dash, offset }
-      offset += frac * circ
-      return seg
-    })
-  }, [topCats, topCatsSum])
-
-  const radarAlertCount =
-    (summary?.radar.burn_rate_alerts.length || 0) +
-    (summary?.radar.small_frequent_leaks.length || 0) +
-    (summary?.radar.recurring_burden.cuttable_items.length || 0)
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const idx = DASH_SECTIONS.indexOf(dashSection)
+    if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      setDashSection(DASH_SECTIONS[(idx + 1) % DASH_SECTIONS.length])
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      setDashSection(DASH_SECTIONS[(idx - 1 + DASH_SECTIONS.length) % DASH_SECTIONS.length])
+    }
+  }
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
-      {/* Deficit / Minus Balance Warning Banner (always top) */}
-      {showDeficitBanner && (
-        <section
-          role="alert"
-          className="order-0 kasku-popover-enter rounded-[16px] border border-[var(--neg-border)] bg-[var(--neg-bg)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        >
-          <div className="flex items-start gap-3 min-w-0">
-            <span className="w-9 h-9 rounded-full bg-[var(--neg-bar)] text-white flex items-center justify-center shrink-0 mt-0.5">
-              <AlertTriangle size={17} aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="text-[14.5px] font-bold text-[var(--neg-text)] m-0">
-                {bi('Saldo Minus Terdeteksi', 'Negative Balance Detected')}
-              </h2>
-              <p className="text-[12.5px] text-[var(--ink-secondary)] mt-0.5 leading-relaxed">
-                {negativeAccounts.length > 0
-                  ? bi(
-                      `Dompet ${negativeAccounts.map((a) => `${localizeAccountName(a.name, lang)} (${formatCompact(a.balance_minor, a.currency, lang)})`).join(', ')} lagi minus. Ini salah catat saldo awal atau memang pakai PayLater / utang?`,
-                      `Wallet ${negativeAccounts.map((a) => `${localizeAccountName(a.name, lang)} (${formatCompact(a.balance_minor, a.currency, lang)})`).join(', ')} is negative. Wrong starting balance, or did you use PayLater / debt?`,
-                    )
-                  : bi(
-                      `Total saldo bersihmu minus ${formatCompact(summary?.net_worth_minor || 0, cur, lang)}. Cek ulang saldo dompet atau pindahkan ke daftar Utang / PayLater.`,
-                      `Your net balance is ${formatCompact(summary?.net_worth_minor || 0, cur, lang)}. Reconcile wallets or track it under Debts / PayLater.`,
-                    )}
-              </p>
-            </div>
+      {/* Finstack Top Section Pill Switcher + Greeting Row */}
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-center w-full">
+          <div
+            data-tour="dash-sections"
+            role="tablist"
+            aria-label={bi('Bagian dashboard', 'Dashboard sections')}
+            onKeyDown={handleTabKeyDown}
+            className="finstack-tab-strip"
+          >
+            {(
+              [
+                { id: 'overview' as DashSection, label: bi('Ringkasan', 'Overview'), short: bi('Ringkas', 'Home') },
+                { id: 'buckets' as DashSection, label: bi('4 Pos & Dompet', 'Buckets & Wallets'), short: bi('4 Pos', 'Buckets') },
+                { id: 'analytics' as DashSection, label: bi('Analitik & Simulasi', 'Analytics & Sim'), short: bi('Analitik', 'Charts') },
+                {
+                  id: 'focus' as DashSection,
+                  label: bi('Fokus & Radar', 'Focus & Radar'),
+                  short: bi('Fokus', 'Focus'),
+                  badge: focusBadgeCount > 0 ? focusBadgeCount : undefined,
+                },
+              ]
+            ).map((t) => {
+              const selected = dashSection === t.id
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setDashSection(t.id)}
+                  className="finstack-tab-pill"
+                >
+                  <span className="sm:hidden">{t.short}</span>
+                  <span className="hidden sm:inline">{t.label}</span>
+                  {t.badge !== undefined && (
+                    <span
+                      className={`text-[10.5px] font-bold font-mono-num px-1.5 py-0.5 rounded-full leading-none ${
+                        selected
+                          ? 'bg-[#2EC37C] text-[#0E0F12]'
+                          : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                      }`}
+                    >
+                      {t.badge}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              className="btn btn-secondary rounded-full min-h-[36px] text-xs px-3.5"
-              onClick={() => onNavigate('accounts')}
-            >
-              {bi('Cocokkan Saldo', 'Reconcile Balance')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary rounded-full min-h-[36px] text-xs px-3.5"
-              onClick={() => {
-                if (onRecordDebtDeficit) {
-                  onRecordDebtDeficit(minNegativeAbs)
-                } else {
-                  onNavigate('debts')
-                }
-              }}
-            >
-              {bi('Catat ke Utang / PayLater', 'Log as Debt / PayLater')}
-            </button>
-          </div>
-        </section>
-      )}
+        </div>
 
-      {/* First-run onboarding banner */}
-      {isNewUser && (
-        <section className="order-0 surface-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[var(--border-strong)]">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-[16px] font-bold text-[var(--ink-primary)]">
-              {bi('Mulai dari 2 langkah cepat', 'Start in 2 quick steps')}
+        {/* Finstack Signature Greeting Row */}
+        <div className="flex flex-wrap items-end justify-between gap-3 pt-0.5">
+          <div className="min-w-0">
+            <div className="text-[12px] font-medium text-[var(--ink-muted)] tracking-[0.005em]">
+              {greetingDate}
+            </div>
+            <h2 className="text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink-primary)] m-0 mt-0.5 truncate">
+              {bi(`Selamat Datang, ${firstName}`, `Welcome Back, ${firstName}`)}
             </h2>
-            <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">
-              {bi(
-                'Batas 4 pos sudah siap pakai. Catat pemasukan atau pengeluaran pertamamu buat mulai lihat grafik.',
-                'Your 4 buckets are ready. Log your first transaction to bring the charts alive.',
-              )}
-            </p>
           </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
-            <button type="button" className="btn btn-secondary rounded-full" onClick={() => onNavigate('budgets')}>
-              {bi('Atur Anggaran', 'Set Budgets')}
-            </button>
-            <button type="button" className="btn btn-primary rounded-full" onClick={() => onOpenNewTx()}>
-              <Plus size={15} /> {bi('Catat Pertama', 'Add First Entry')}
-            </button>
-          </div>
-        </section>
-      )}
 
-      {/* Debt Coverage Warning Banner (high visibility when cash < due/total debt) */}
-      {summary?.debt_coverage && summary.debt_coverage.severity !== 'ok' && (
-        <section
-          role="alert"
-          className={`order-1 rounded-[16px] border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-            summary.debt_coverage.severity === 'critical'
-              ? 'bg-[var(--neg-bg)] border-[var(--neg-border)] text-[var(--neg-text)]'
-              : 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)]'
-          }`}
-        >
-          <div className="flex items-start gap-3 min-w-0">
-            <AlertTriangle size={20} className="shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="min-w-0">
-              <div className="text-[14.5px] font-bold">
-                {summary.debt_coverage.severity === 'critical'
-                  ? bi(
-                      `Saldo saat ini kurang ${formatMoney(summary.debt_coverage.shortfall_this_month_minor, cur, lang)} untuk bayar cicilan bulan ini`,
-                      `Current balance is short ${formatMoney(summary.debt_coverage.shortfall_this_month_minor, cur, lang)} for this month's installments`,
-                    )
-                  : bi(
-                      `Total sisa utang melebihi saldo sebesar ${formatMoney(summary.debt_coverage.shortfall_total_minor, cur, lang)}`,
-                      `Total remaining debt exceeds cash by ${formatMoney(summary.debt_coverage.shortfall_total_minor, cur, lang)}`,
-                    )}
-              </div>
-              <div className="text-xs opacity-90 mt-1 leading-relaxed">
-                {bi(
-                  `Saldo tersedia: ${formatMoney(summary.debt_coverage.liquid_cash_minor, cur, lang)} · Cicilan bulan ini: ${formatMoney(summary.debt_coverage.due_this_month_minor, cur, lang)}${
-                    summary.debt_coverage.nearest_due_name && summary.debt_coverage.nearest_due_date
-                      ? ` · Terdekat: ${summary.debt_coverage.nearest_due_name} (${formatDateShort(summary.debt_coverage.nearest_due_date, lang)})`
-                      : ''
-                  }${
-                    summary.debt_coverage.daily_needed_minor > 0
-                      ? ` · Perlu sisihkan ~${formatMoney(summary.debt_coverage.daily_needed_minor, cur, lang)}/hari`
-                      : ''
-                  }`,
-                  `Available cash: ${formatMoney(summary.debt_coverage.liquid_cash_minor, cur, lang)} · Due this month: ${formatMoney(summary.debt_coverage.due_this_month_minor, cur, lang)}${
-                    summary.debt_coverage.nearest_due_name && summary.debt_coverage.nearest_due_date
-                      ? ` · Next: ${summary.debt_coverage.nearest_due_name} (${formatDateShort(summary.debt_coverage.nearest_due_date, lang)})`
-                      : ''
-                  }`,
-                )}
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('debts')}
-            className="btn btn-primary rounded-full shrink-0 self-start sm:self-center text-xs px-4"
-          >
-            <CreditCard size={14} aria-hidden="true" />
-            <span>{bi('Atur Cicilan', 'Manage Debts')}</span>
-          </button>
-        </section>
-      )}
-
-      {/* ROW 1 PRIORITY: Total Saldo / KPI Cards FIRST (desktop + mobile via order-1) */}
-      <section data-tour="mob-balance" className="order-1 md:hidden pt-2 pb-1 flex flex-col items-center text-center gap-2">
-        <div className="text-[12.5px] font-medium text-[var(--ink-muted)]">
-          {bi('Saldo Total', 'Total Balance')}
-        </div>
-        <div className="flex items-center justify-center gap-2.5">
-          <span className="text-[34px] font-semibold font-mono-num tracking-[-0.03em] text-[var(--ink-primary)] leading-none money-val">
-            {formatMoney(summary?.net_worth_minor || 0, cur, lang)}
-          </span>
-          <button
-            type="button"
-            onClick={onTogglePrivacy}
-            aria-label={privacyMode ? bi('Tampilkan nominal', 'Show amounts') : bi('Sembunyikan nominal', 'Hide amounts')}
-            className="w-8 h-8 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] flex items-center justify-center cursor-pointer shrink-0"
-          >
-            {privacyMode ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
-          </button>
-        </div>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[12px]">
-          <span className="text-[var(--ink-muted)]">{bi('Jatah / hari:', 'Daily limit:')}</span>
-          <span className="font-mono-num font-semibold text-[var(--accent-primary)] money-val">
-            {formatMoney(summary?.safe_to_spend.daily_minor || 0, cur, lang)}
-          </span>
-        </div>
-      </section>
-
-      <div data-tour="kpi-balance" className="order-1 hidden md:flex flex-col gap-3">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* KPI 1: Total Saldo */}
-          <section className="surface-card p-5 flex flex-col justify-between gap-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[12.5px] font-medium text-[var(--ink-muted)]">
-                {bi('Total Saldo', 'Total Balance')}
-              </span>
-              <button
-                type="button"
-                onClick={onTogglePrivacy}
-                aria-label={privacyMode ? bi('Tampilkan nominal', 'Show amounts') : bi('Sembunyikan nominal', 'Hide amounts')}
-                className="w-7 h-7 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-secondary)] flex items-center justify-center border-0 cursor-pointer transition-colors"
-              >
-                {privacyMode ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-              </button>
-            </div>
-            <div className={`text-[24px] font-semibold font-mono-num tracking-[-0.025em] leading-tight truncate money-val ${(summary?.net_worth_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'}`}>
-              {formatMoney(summary?.net_worth_minor || 0, cur, lang)}
-            </div>
-            <div className="flex items-center gap-1.5 text-[12px]">
-              <span className={`font-semibold font-mono-num ${netDelta >= 0 ? 'text-[var(--pos-text)]' : 'text-[var(--neg-text)]'}`}>
-                {netDelta >= 0 ? '↗ ' : '↘ '}
-                {Math.abs(netDelta).toFixed(1)}%
-              </span>
-              <span className="text-[var(--ink-muted)]">{cur}</span>
-            </div>
-          </section>
-
-          {/* KPI 2: Pemasukan */}
-          <button
-            type="button"
-            onClick={() => onNavigate('transactions')}
-            className="surface-card surface-card-interactive p-5 text-left flex flex-col justify-between gap-2.5 cursor-pointer"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[12.5px] font-medium text-[var(--ink-muted)]">{bi('Pemasukan', 'Income')}</span>
-              <span className="w-7 h-7 rounded-full bg-[var(--pos-bg)] text-[var(--pos-bar)] flex items-center justify-center">
-                <ArrowUp size={14} aria-hidden="true" />
-              </span>
-            </div>
-            <div className="text-[24px] font-semibold font-mono-num tracking-[-0.025em] text-[var(--ink-primary)] leading-tight truncate money-val">
-              {formatMoney(inc, cur, lang)}
-            </div>
-            <div className="text-[12px] flex items-center gap-1.5">
-              <span className="font-semibold font-mono-num text-[var(--pos-text)]">
-                ↗ {Math.abs(incDelta).toFixed(1)}%
-              </span>
-              <span className="text-[var(--ink-muted)]">{bi('vs bln lalu', 'vs last mo')}</span>
-            </div>
-          </button>
-
-          {/* KPI 3: Pengeluaran */}
-          <button
-            type="button"
-            onClick={() => onNavigate('transactions')}
-            className="surface-card surface-card-interactive p-5 text-left flex flex-col justify-between gap-2.5 cursor-pointer"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[12.5px] font-medium text-[var(--ink-muted)]">{bi('Pengeluaran', 'Expenses')}</span>
-              <span className="w-7 h-7 rounded-full bg-[var(--neg-bg)] text-[var(--neg-bar)] flex items-center justify-center">
-                <ArrowDown size={14} aria-hidden="true" />
-              </span>
-            </div>
-            <div className="text-[24px] font-semibold font-mono-num tracking-[-0.025em] text-[var(--ink-primary)] leading-tight truncate money-val">
-              {formatMoney(exp, cur, lang)}
-            </div>
-            <div className="text-[12px] flex items-center gap-1.5">
-              <span className={`font-semibold font-mono-num ${expDelta > 0 ? 'text-[var(--neg-text)]' : 'text-[var(--pos-text)]'}`}>
-                {expDelta >= 0 ? '↗ ' : '↘ '}
-                {Math.abs(expDelta).toFixed(1)}%
-              </span>
-              <span className="text-[var(--ink-muted)]">{bi('vs bln lalu', 'vs last mo')}</span>
-            </div>
-          </button>
-
-          {/* KPI 4: Jatah / Hari */}
           <button
             type="button"
             aria-expanded={showCalc}
-            title={bi('Sisa anggaran dibagi sisa hari bulan ini', 'Remaining budget divided by remaining days this month')}
             onClick={() => setShowCalc((v) => !v)}
-            className="surface-card surface-card-interactive p-5 text-left flex flex-col justify-between gap-2.5 cursor-pointer"
+            className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] hover:border-[var(--border-strong)] cursor-pointer transition-colors shrink-0"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[12.5px] font-medium text-[var(--ink-muted)]">{bi('Jatah / Hari', 'Daily Limit')}</span>
-              <span className="inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-[var(--accent-primary)]">
-                {bi('Rincian', 'Calc')}
-                {showCalc ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-              </span>
-            </div>
-            <div className={`text-[24px] font-semibold font-mono-num tracking-[-0.025em] leading-tight truncate money-val ${(summary?.safe_to_spend.daily_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'}`}>
+            <span className="w-2 h-2 rounded-full bg-[#30D086] shrink-0" aria-hidden="true" />
+            <span className="text-[12px] font-medium text-[var(--ink-muted)]">
+              {bi('Jatah / Hari', 'Daily Limit')}
+            </span>
+            <span
+              className={`text-[13px] font-bold font-mono-num money-val ${
+                (summary?.safe_to_spend.daily_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
+              }`}
+            >
               {formatMoney(summary?.safe_to_spend.daily_minor || 0, cur, lang)}
-            </div>
-            <div className="h-[6px] w-full rounded-full overflow-hidden flex gap-0.5 bg-[var(--bar-track-bg)]">
-              <div className="h-full bg-[#3A67C0]" style={{ width: `${incPct}%` }} />
-              <div className="h-full bg-[#DF4346]" style={{ width: `${expPct}%` }} />
-              <div className="h-full bg-[#229A56]" style={{ width: `${savPct}%` }} />
-            </div>
+            </span>
+            {showCalc ? (
+              <ChevronUp size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
+            ) : (
+              <ChevronDown size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
+            )}
           </button>
         </div>
 
@@ -629,438 +525,360 @@ export function DashboardPage({
         </div>
       </div>
 
-      {/* Daily Focus Action Card ("Fokus Hari Ini") positioned BELOW Total Saldo on desktop & mobile */}
-      {!isNewUser && dailyActions.length > 0 && (
-        <section data-tour="daily-focus" className="order-2 surface-card p-4 sm:p-5 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <KasKuMascot
-                mood={showDeficitBanner ? 'alert' : dailyDoneCount === dailyActions.length ? 'happy' : 'calm'}
-                size={30}
-              />
-              <h2 className="text-[14.5px] font-bold text-[var(--ink-primary)] m-0 truncate">
-                {bi('Fokus Hari Ini', 'Today Focus')}
-              </h2>
-              <span
-                className={`text-[11px] font-semibold font-mono-num px-2.5 py-0.5 rounded-full shrink-0 ${
-                  dailyDoneCount === dailyActions.length
-                    ? 'bg-[var(--pos-bg)] text-[var(--pos-text)]'
-                    : 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
-                }`}
-              >
-                {dailyDoneCount}/{dailyActions.length} {bi('selesai', 'done')}
-              </span>
-            </div>
-            <div className="flex items-center gap-3 shrink-0">
-              {onStartTour && (
-                <button
-                  type="button"
-                  onClick={onStartTour}
-                  className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline bg-transparent border-0 p-1 cursor-pointer"
-                >
-                  <Sparkles size={12} aria-hidden="true" />
-                  <span>{bi('Tur Singkat', 'Quick Tour')}</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setFocusOpen((v) => !v)}
-                aria-expanded={focusOpen}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] bg-transparent border-0 p-1 cursor-pointer shrink-0"
-              >
-                <span>{focusOpen ? bi('Sembunyikan', 'Hide') : bi('Tampilkan', 'Show')}</span>
-                {focusOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-              </button>
+      {/* High-Priority System Warnings (visible across all dashboard sections) */}
+      {showDeficitBanner && (
+        <section
+          role="alert"
+          className="kasku-popover-enter rounded-[18px] border border-[var(--neg-border)] bg-[var(--neg-bg)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-full bg-[var(--neg-bar)] text-white flex items-center justify-center shrink-0 mt-0.5">
+              <AlertTriangle size={17} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-[14.5px] font-bold text-[var(--neg-text)] m-0">
+                {bi('Saldo Minus Terdeteksi', 'Negative Balance Detected')}
+              </h3>
+              <p className="text-[12.5px] text-[var(--ink-secondary)] mt-0.5 leading-relaxed m-0">
+                {negativeAccounts.length > 0
+                  ? bi(
+                      `Dompet ${negativeAccounts.map((a) => `${localizeAccountName(a.name, lang)} (${formatCompact(a.balance_minor, a.currency, lang)})`).join(', ')} lagi minus. Ini salah catat saldo awal atau memang pakai PayLater / utang?`,
+                      `Wallet ${negativeAccounts.map((a) => `${localizeAccountName(a.name, lang)} (${formatCompact(a.balance_minor, a.currency, lang)})`).join(', ')} is negative. Wrong starting balance, or did you use PayLater / debt?`,
+                    )
+                  : bi(
+                      `Total saldo bersihmu minus ${formatCompact(summary?.net_worth_minor || 0, cur, lang)}. Cek ulang saldo dompet atau pindahkan ke daftar Utang / PayLater.`,
+                      `Your net balance is ${formatCompact(summary?.net_worth_minor || 0, cur, lang)}. Reconcile wallets or track it under Debts / PayLater.`,
+                    )}
+              </p>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" className="btn btn-secondary rounded-full min-h-[36px] text-xs px-3.5" onClick={() => onNavigate('accounts')}>
+              {bi('Cocokkan Saldo', 'Reconcile Balance')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary rounded-full min-h-[36px] text-xs px-3.5"
+              onClick={() => (onRecordDebtDeficit ? onRecordDebtDeficit(minNegativeAbs) : onNavigate('debts'))}
+            >
+              {bi('Catat ke Utang', 'Log as Debt')}
+            </button>
+          </div>
+        </section>
+      )}
 
-          <div className="kasku-expand" data-open={focusOpen} aria-hidden={!focusOpen}>
-            <div className="kasku-expand-inner">
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 pt-1">
-                {dailyActions.map((item) => {
-                  const toneRing =
-                    item.tone === 'neg'
-                      ? 'bg-[var(--neg-bg)] text-[var(--neg-bar)]'
-                      : item.tone === 'warn'
-                      ? 'bg-[var(--warn-bg)] text-[var(--warn-bar)]'
-                      : item.tone === 'pos'
-                      ? 'bg-[var(--pos-bg)] text-[var(--pos-bar)]'
-                      : 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
-                  return (
-                    <div
-                      key={item.id}
-                      className={`rounded-[12px] border p-3 flex flex-col justify-between gap-2.5 transition-colors ${
-                        item.done
-                          ? 'bg-[var(--bg-subtle)]/50 border-[var(--border-hairline)]'
-                          : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
-                      }`}
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => toggleDailyCheck(item.id)}
-                          aria-pressed={item.done}
-                          aria-label={bi(`Tandai selesai: ${item.title}`, `Toggle done: ${item.title}`)}
-                          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 border cursor-pointer transition-colors ${
-                            item.done
-                              ? 'bg-[var(--pos-bar)] border-[var(--pos-bar)] text-white'
-                              : `${toneRing} border-transparent`
-                          }`}
-                        >
-                          {item.done ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : <item.Icon size={12} aria-hidden="true" />}
-                        </button>
-                        <div className="min-w-0 flex-1">
-                          <div className={`text-[12.5px] font-semibold leading-snug ${item.done ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}`}>
-                            {item.title}
-                          </div>
-                          <div className="text-[11px] text-[var(--ink-muted)] mt-0.5 truncate">
-                            {item.detail}
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={item.onClick}
-                        className="self-end inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--accent-primary)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
-                      >
-                        <span>{item.cta}</span>
-                        <ArrowUpRight size={12} aria-hidden="true" />
-                      </button>
-                    </div>
-                  )
-                })}
+      {summary?.debt_coverage && summary.debt_coverage.severity !== 'ok' && (
+        <section
+          role="alert"
+          className={`rounded-[18px] border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            summary.debt_coverage.severity === 'critical'
+              ? 'bg-[var(--neg-bg)] border-[var(--neg-border)] text-[var(--neg-text)]'
+              : 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)]'
+          }`}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <AlertTriangle size={20} className="shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="text-[14.5px] font-bold">
+                {summary.debt_coverage.severity === 'critical'
+                  ? bi(
+                      `Saldo kurang ${formatMoney(summary.debt_coverage.shortfall_this_month_minor, cur, lang)} untuk bayar cicilan bulan ini`,
+                      `Balance is short ${formatMoney(summary.debt_coverage.shortfall_this_month_minor, cur, lang)} for this month's installments`,
+                    )
+                  : bi(
+                      `Total sisa utang melebihi saldo sebesar ${formatMoney(summary.debt_coverage.shortfall_total_minor, cur, lang)}`,
+                      `Total remaining debt exceeds cash by ${formatMoney(summary.debt_coverage.shortfall_total_minor, cur, lang)}`,
+                    )}
+              </div>
+              <div className="text-xs opacity-90 mt-1 leading-relaxed">
+                {bi(
+                  `Saldo tersedia: ${formatMoney(summary.debt_coverage.liquid_cash_minor, cur, lang)} · Cicilan bulan ini: ${formatMoney(summary.debt_coverage.due_this_month_minor, cur, lang)}${
+                    summary.debt_coverage.nearest_due_name && summary.debt_coverage.nearest_due_date
+                      ? ` · Terdekat: ${summary.debt_coverage.nearest_due_name} (${formatDateShort(summary.debt_coverage.nearest_due_date, lang)})`
+                      : ''
+                  }`,
+                  `Available cash: ${formatMoney(summary.debt_coverage.liquid_cash_minor, cur, lang)} · Due this month: ${formatMoney(summary.debt_coverage.due_this_month_minor, cur, lang)}${
+                    summary.debt_coverage.nearest_due_name && summary.debt_coverage.nearest_due_date
+                      ? ` · Next: ${summary.debt_coverage.nearest_due_name} (${formatDateShort(summary.debt_coverage.nearest_due_date, lang)})`
+                      : ''
+                  }`,
+                )}
               </div>
             </div>
+          </div>
+          <button type="button" onClick={() => onNavigate('debts')} className="btn btn-primary rounded-full shrink-0 self-start sm:self-center text-xs px-4">
+            <CreditCard size={14} aria-hidden="true" />
+            <span>{bi('Atur Cicilan', 'Manage Debts')}</span>
+          </button>
+        </section>
+      )}
+
+      {isNewUser && (
+        <section className="surface-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[var(--border-strong)]">
+          <div className="flex flex-col gap-1">
+            <h3 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">
+              {bi('Mulai dari 2 langkah cepat', 'Start in 2 quick steps')}
+            </h3>
+            <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed m-0">
+              {bi(
+                'Batas 4 pos sudah siap pakai. Catat pemasukan atau pengeluaran pertamamu buat mulai lihat grafik.',
+                'Your 4 buckets are ready. Log your first transaction to bring the charts alive.',
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <button type="button" className="btn btn-secondary rounded-full" onClick={() => onNavigate('budgets')}>
+              {bi('Atur Anggaran', 'Set Budgets')}
+            </button>
+            <button type="button" className="btn btn-primary rounded-full" onClick={() => onOpenNewTx()}>
+              <Plus size={15} /> {bi('Catat Pertama', 'Add First Entry')}
+            </button>
           </div>
         </section>
       )}
 
       {/* =================================================================
-          MOBILE FINTECH VIEW (md:hidden) - remaining modules below Fokus Hari Ini
+          SECTION 1: RINGKASAN / OVERVIEW (Calm Finstack 27507246 layout)
          ================================================================= */}
-      <div className="order-3 md:hidden flex flex-col gap-4">
-
-        {/* 4 Equal Rounded-Square Quick Action Tiles (Beacon Invest) */}
-        <section data-tour="mob-quick-actions" className="grid grid-cols-4 gap-2.5" aria-label={bi('Aksi cepat', 'Quick actions')}>
-          <button
-            type="button"
-            onClick={() => onOpenNewTx({ type: 'expense' })}
-            className="surface-card surface-card-interactive min-h-[76px] rounded-[16px] p-2.5 flex flex-col items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <ArrowUpRight size={20} className="text-[var(--ink-primary)]" aria-hidden="true" />
-            <span className="text-[11.5px] font-semibold text-[var(--ink-secondary)]">{bi('Keluar', 'Out')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenNewTx({ type: 'income' })}
-            className="surface-card surface-card-interactive min-h-[76px] rounded-[16px] p-2.5 flex flex-col items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <ArrowDownLeft size={20} className="text-[var(--accent-primary)]" aria-hidden="true" />
-            <span className="text-[11.5px] font-semibold text-[var(--ink-secondary)]">{bi('Masuk', 'In')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenQuickCapture}
-            className="surface-card surface-card-interactive min-h-[76px] rounded-[16px] p-2.5 flex flex-col items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Sparkles size={20} className="text-[var(--accent-primary)]" aria-hidden="true" />
-            <span className="text-[11.5px] font-semibold text-[var(--ink-secondary)]">{bi('Tanya AI', 'Ask AI')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenNewTx()}
-            className="min-h-[76px] rounded-[16px] p-2.5 bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-0 flex flex-col items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] transition-transform shadow-[var(--shadow-active)]"
-          >
-            <Plus size={22} aria-hidden="true" />
-            <span className="text-[11.5px] font-semibold">{bi('Catat', 'Add')}</span>
-          </button>
-        </section>
-
-        {/* 2-Col Featured KPI Sparkline Cards (Beacon Blue #3A67C0 & Red #DF4346) */}
-        <section data-tour="mob-sparklines" className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate('transactions')}
-            className="surface-card surface-card-interactive rounded-[18px] p-4 text-left flex flex-col gap-2 cursor-pointer overflow-hidden"
-          >
-            <div className="text-[12px] font-medium text-[var(--ink-muted)]">{bi('Pemasukan', 'Income')}</div>
-            <div className="text-[18px] font-semibold font-mono-num text-[var(--ink-primary)] truncate money-val">
-              {formatCompact(inc, cur, lang)}
-            </div>
-            <svg viewBox="0 0 140 38" className="w-full h-[36px] mt-0.5" aria-hidden="true" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="mob-inc-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3A67C0" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="#3A67C0" stopOpacity="0.01" />
-                </linearGradient>
-              </defs>
-              <path d={incSpark.area} fill="url(#mob-inc-fill)" />
-              <path d={incSpark.line} fill="none" stroke="#3A67C0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('transactions')}
-            className="surface-card surface-card-interactive rounded-[18px] p-4 text-left flex flex-col gap-2 cursor-pointer overflow-hidden"
-          >
-            <div className="text-[12px] font-medium text-[var(--ink-muted)]">{bi('Pengeluaran', 'Expenses')}</div>
-            <div className="text-[18px] font-semibold font-mono-num text-[var(--ink-primary)] truncate money-val">
-              {formatCompact(exp, cur, lang)}
-            </div>
-            <svg viewBox="0 0 140 38" className="w-full h-[36px] mt-0.5" aria-hidden="true" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="mob-exp-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#DF4346" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="#DF4346" stopOpacity="0.01" />
-                </linearGradient>
-              </defs>
-              <path d={expSpark.area} fill="url(#mob-exp-fill)" />
-              <path d={expSpark.line} fill="none" stroke="#DF4346" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        </section>
-
-        {/* Cyclable Alert Card (1/N) */}
-        {currentMobileAlert && (
-          <section className="surface-card rounded-[18px] p-4 flex items-center justify-between gap-3">
-            <div className="min-w-0 flex-1 flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold font-mono-num px-2 py-0.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
-                  {(alertIdx % contextualAlerts.length) + 1}/{contextualAlerts.length}
-                </span>
-                <span className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">
-                  {currentMobileAlert.title}
-                </span>
-              </div>
-              <p className="text-[12px] text-[var(--ink-muted)] truncate">{currentMobileAlert.detail}</p>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => onNavigate(currentMobileAlert.route)}
-                className="btn btn-primary rounded-full min-h-[36px] px-3 text-xs"
-              >
-                {currentMobileAlert.cta}
-              </button>
-              {contextualAlerts.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setAlertIdx((i) => i + 1)}
-                  aria-label={bi('Pengingat berikutnya', 'Next alert')}
-                  className="w-9 h-9 rounded-full bg-[var(--bg-subtle)] text-[var(--ink-secondary)] flex items-center justify-center border-0 cursor-pointer"
-                >
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* Mobile Expenses Donut + Category Pills */}
-        {topCats.length > 0 && (
-          <section className="surface-card rounded-[20px] p-5 flex items-center gap-4">
-            <div className="relative w-[108px] h-[108px] shrink-0">
-              <svg viewBox="0 0 108 108" className="w-full h-full -rotate-90">
-                <circle cx="54" cy="54" r="44" fill="none" stroke="var(--bar-track-bg)" strokeWidth="11" />
-                {donutSegments.map((seg) => (
-                  <circle
-                    key={seg.category_id}
-                    cx="54"
-                    cy="54"
-                    r={seg.r}
-                    fill="none"
-                    stroke={seg.color}
-                    strokeWidth="11"
-                    strokeLinecap="round"
-                    strokeDasharray={`${seg.dash} ${seg.circ}`}
-                    strokeDashoffset={-seg.offset}
-                  />
-                ))}
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                <span className="text-[12.5px] font-bold font-mono-num text-[var(--ink-primary)] money-val">
-                  {formatCompact(exp, cur, lang)}
-                </span>
-              </div>
-            </div>
-            <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-              {topCats.map((cat) => (
-                <span
-                  key={cat.category_id}
-                  className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--bg-subtle)] text-[11.5px] font-medium text-[var(--ink-primary)] max-w-full"
-                >
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} aria-hidden="true" />
-                  <span className="truncate">{localizeCategoryName(cat.name, lang)}</span>
-                </span>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Mobile Recent Activity */}
-        <section data-tour="mob-recent" className="surface-card rounded-[20px] p-5 flex flex-col gap-3.5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[15.5px] font-bold text-[var(--ink-primary)]">
-              {bi('Transaksi Terbaru', 'Recent Activity')}
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('transactions')}
-              className="text-xs font-semibold text-[var(--accent-primary)] bg-transparent border-0 p-0 cursor-pointer"
+      {dashSection === 'overview' && (
+        <div key="overview" className="kasku-tab-enter flex flex-col gap-5">
+          {/* Row 1: 6 + 3 + 3 asymmetric Finstack Hero Balance + Mint Income + Rose Spending */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+            {/* Total Balance Hero Card (6 cols) */}
+            <section
+              data-tour="kpi-balance"
+              className="lg:col-span-6 surface-card p-5 sm:p-6 flex flex-col justify-between gap-5"
             >
-              {bi('Semua →', 'All →')}
-            </button>
-          </div>
-          {recentTx.length === 0 ? (
-            <p className="text-xs text-[var(--ink-muted)] py-2">
-              {bi('Belum ada transaksi bulan ini.', 'No transactions yet this month.')}
-            </p>
-          ) : (
-            <ul className="list-none p-0 flex flex-col gap-3">
-              {recentTx.slice(0, 5).map((t) => {
-                const isInc = t.type === 'income'
-                return (
-                  <li key={t.id} className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                          isInc
-                            ? 'bg-[var(--pos-bg)] text-[var(--pos-bar)]'
-                            : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
-                        }`}
-                      >
-                        <Receipt size={16} aria-hidden="true" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">
-                          {t.note || (t.category_name ? localizeCategoryName(t.category_name, lang) : '') || (t.type === 'transfer' ? 'Transfer' : bi('Penyesuaian', 'Adjustment'))}
-                        </div>
-                        <div className="text-[11.5px] text-[var(--ink-muted)] truncate">
-                          {formatDateShort(t.occurred_at, lang)} • {localizeAccountName(t.account_name, lang)}
-                        </div>
-                      </div>
-                    </div>
-                    <span
-                      className={`text-[13px] font-semibold font-mono-num shrink-0 money-val ${
-                        isInc ? 'text-[var(--pos-text)]' : 'text-[var(--ink-primary)]'
-                      }`}
-                    >
-                      {isInc ? '+' : t.type === 'expense' ? '-' : ''}
-                      {formatCompact(Math.abs(t.amount_minor), t.currency, lang)}
+              <div className="flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-medium text-[var(--ink-muted)]">
+                    {bi('Total Saldo', 'Total Balance')}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg-subtle)] text-[11.5px] font-semibold text-[var(--ink-secondary)]">
+                      {cur}
                     </span>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[var(--bg-subtle)] text-[11.5px] font-medium text-[var(--ink-muted)]">
+                      {month}
+                    </span>
+                  </div>
+                </div>
 
-      {/* =================================================================
-          DESKTOP & TABLET VIEW (hidden md:flex) - Lightweigh (27253299)
-         ================================================================= */}
-      <div className="order-3 hidden md:flex flex-col gap-5">
-        {/* Lightweigh Centered 3-Pill Quick Action Bar */}
-        <div className="flex flex-wrap items-center justify-center gap-2.5 py-0.5">
-          <button
-            type="button"
-            onClick={() => onOpenNewTx({ type: 'expense' })}
-            className="btn btn-primary rounded-full px-5 shadow-[var(--shadow-active)]"
-          >
-            <Plus size={15} aria-hidden="true" />
-            <span>{bi('Catat Transaksi', 'Add Transaction')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenNewTx({ type: 'transfer' })}
-            className="btn btn-secondary rounded-full px-5"
-          >
-            <ArrowLeftRight size={14} aria-hidden="true" />
-            <span>Transfer</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenCheckin}
-            className="btn btn-secondary rounded-full px-5"
-          >
-            <CheckCircle2 size={14} className={checkinStreak > 0 ? 'text-[var(--pos-bar)]' : 'text-[var(--accent-primary)]'} aria-hidden="true" />
-            <span>
-              {checkinStreak > 0
-                ? bi(`Check-in (${checkinStreak}m)`, `Check-in (${checkinStreak}w)`)
-                : bi('Check-in 2 Mnt', '2-Min Check-in')}
-            </span>
-          </button>
-        </div>
-
-        {/* ROW 2: Lightweigh Asymmetric 7 / 5 Columns */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* LEFT (~60%): Cashflow Chart + Activity/Radar + Savings Simulator */}
-          <div className="lg:col-span-7 flex flex-col gap-5 min-w-0">
-            <div data-tour="cashflow-chart" className="flex">
-              <CashflowChart series={summary?.daily_series || []} month={month} currency={cur} />
-            </div>
-
-            {/* Combined Recent Activity / Spending Radar card */}
-            <section className="surface-card p-6 flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="seg-group relative rounded-full grid grid-cols-2 p-[3px]" role="tablist" aria-label={bi('Aktivitas dan radar', 'Activity and radar')}>
+                <div className="flex items-center gap-3">
                   <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/2)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(17,18,22,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                    style={{ transform: `translateX(${lowerTab === 'activity' ? 0 : 100}%)` }}
-                  />
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={lowerTab === 'activity'}
-                    aria-pressed={lowerTab === 'activity'}
-                    onClick={() => setLowerTab('activity')}
-                    className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none whitespace-nowrap ${
-                      lowerTab === 'activity' ? '!text-[var(--seg-active-text)]' : ''
+                    data-tour="mob-balance"
+                    className={`text-[30px] sm:text-[36px] font-bold font-mono-num tracking-[-0.03em] leading-none money-val truncate ${
+                      (summary?.net_worth_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
                     }`}
                   >
-                    {bi('Aktivitas Terbaru', 'Recent Activity')}
-                  </button>
+                    {formatMoney(summary?.net_worth_minor || 0, cur, lang)}
+                  </span>
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={lowerTab === 'radar'}
-                    aria-pressed={lowerTab === 'radar'}
-                    onClick={() => setLowerTab('radar')}
-                    className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none whitespace-nowrap ${
-                      lowerTab === 'radar' ? '!text-[var(--seg-active-text)]' : ''
-                    }`}
+                    onClick={onTogglePrivacy}
+                    aria-label={privacyMode ? bi('Tampilkan nominal', 'Show amounts') : bi('Sembunyikan nominal', 'Hide amounts')}
+                    className="w-8 h-8 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-secondary)] flex items-center justify-center border-0 cursor-pointer transition-colors shrink-0"
                   >
-                    {bi('Radar Pengeluaran', 'Spending Radar')}
-                    {radarAlertCount > 0 ? ` (${radarAlertCount})` : ''}
+                    {privacyMode ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onNavigate(lowerTab === 'activity' ? 'transactions' : 'recurring')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] bg-transparent border-0 p-0 cursor-pointer"
-                >
-                  <span>{lowerTab === 'activity' ? bi('Lihat semua', 'View all') : bi('Cek rutin', 'Review bills')}</span>
-                  <ArrowUpRight size={14} aria-hidden="true" />
-                </button>
+                <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
+                    <span
+                      className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px] font-bold ${
+                        netDelta >= 0 ? 'bg-[#30D086] text-[#0E0F12]' : 'bg-[#D94E5A] text-white'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {netDelta >= 0 ? '↗' : '↘'}
+                    </span>
+                    <span className={`font-mono-num ${netDelta >= 0 ? 'text-[var(--pos-text)]' : 'text-[var(--neg-text)]'}`}>
+                      {netDelta >= 0 ? '+' : '-'}{Math.abs(netDelta).toFixed(1)}%
+                    </span>
+                  </span>
+                  <span className="text-[var(--ink-muted)]">
+                    {netDelta >= 0
+                      ? bi('arus kas bersih membaik dibanding bulan lalu', 'net cashflow improved vs last month')
+                      : bi('turun dibanding bulan lalu, cek pos terbesar', 'down vs last month, check top bucket')}
+                  </span>
+                </div>
               </div>
 
-              <div key={lowerTab} className="kasku-tab-enter">
-              {lowerTab === 'activity' ? (
-                recentTx.length === 0 ? (
-                  <p className="text-xs text-[var(--ink-muted)] py-4">
+              {/* Finstack 3-Pill Inline Action Strip */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenNewTx({ type: 'expense' })}
+                  className="btn btn-primary rounded-full px-5 min-h-[40px]"
+                >
+                  <Plus size={15} aria-hidden="true" />
+                  <span>{bi('Catat', 'Add Entry')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenNewTx({ type: 'transfer' })}
+                  className="btn btn-secondary rounded-full px-4 min-h-[40px]"
+                >
+                  <ArrowLeftRight size={14} aria-hidden="true" />
+                  <span>Transfer</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenCheckin}
+                  className="btn btn-secondary rounded-full px-4 min-h-[40px]"
+                >
+                  <CheckCircle2
+                    size={14}
+                    className={checkinStreak > 0 ? 'text-[#2EC37C]' : 'text-[var(--ink-secondary)]'}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {checkinStreak > 0
+                      ? bi(`Check-in (${checkinStreak}m)`, `Check-in (${checkinStreak}w)`)
+                      : bi('Check-in 2 Mnt', '2-Min Check-in')}
+                  </span>
+                </button>
+              </div>
+            </section>
+
+            {/* Mint & Rose Gradient KPI Sparkline Cards (side-by-side on mobile too!) */}
+            <div className="lg:col-span-6 grid grid-cols-2 gap-3.5 sm:gap-5">
+              {/* Soft Mint Income Card */}
+              <button
+                type="button"
+                onClick={() => onNavigate('transactions')}
+                className="card-finstack-mint surface-card-interactive p-4 sm:p-6 text-left flex flex-col justify-between gap-3 cursor-pointer overflow-hidden relative min-h-[168px]"
+              >
+                <div className="flex items-start justify-between gap-2 relative z-10">
+                  <span className="text-[12.5px] sm:text-[13px] font-medium text-[var(--ink-secondary)]">
+                    {bi('Pemasukan', 'Monthly Income')}
+                  </span>
+                </div>
+
+                {/* S-Curve Mint Sparkline positioned like Finstack */}
+                <svg
+                  viewBox="0 0 180 84"
+                  className="w-full h-[58px] sm:h-[68px] -mx-1 pointer-events-none"
+                  aria-hidden="true"
+                  preserveAspectRatio="none"
+                >
+                  <defs>
+                    <linearGradient id="fs-inc-grad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#22A055" stopOpacity="0.16" />
+                      <stop offset="100%" stopColor="#22A055" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <path d={incCurve.area} fill="url(#fs-inc-grad)" />
+                  <path d={incCurve.line} fill="none" stroke="#22A055" strokeWidth="2.1" strokeLinecap="round" />
+                  <circle cx={incCurve.nodeX} cy={incCurve.nodeY} r="4" fill="var(--bg-surface)" stroke="#22A055" strokeWidth="2.2" />
+                </svg>
+
+                <div className="relative z-10 flex flex-col gap-1">
+                  <div className="text-[18px] sm:text-[24px] font-bold font-mono-num tracking-[-0.025em] text-[var(--ink-primary)] leading-tight truncate money-val">
+                    {formatCompact(inc, cur, lang)}
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-[12px]">
+                    <span className="w-4 h-4 rounded-full bg-[#30D086] text-[#0E0F12] inline-flex items-center justify-center text-[9.5px] font-bold shrink-0" aria-hidden="true">
+                      ↗
+                    </span>
+                    <span className="font-semibold font-mono-num text-[var(--pos-text)]">
+                      {Math.abs(incDelta).toFixed(0)}%
+                    </span>
+                    <span className="hidden sm:inline text-[var(--ink-muted)] truncate">{bi('vs bln lalu', 'this month')}</span>
+                  </div>
+                </div>
+              </button>
+
+              {/* Soft Rose Spending Card */}
+              <button
+                type="button"
+                onClick={() => onNavigate('transactions')}
+                className="card-finstack-rose surface-card-interactive p-4 sm:p-6 text-left flex flex-col justify-between gap-3 cursor-pointer overflow-hidden relative min-h-[168px]"
+              >
+                <div className="flex items-start justify-between gap-2 relative z-10">
+                  <span className="text-[12.5px] sm:text-[13px] font-medium text-[var(--ink-secondary)]">
+                    {bi('Pengeluaran', 'Monthly Spending')}
+                  </span>
+                </div>
+
+                {/* S-Curve Rose Sparkline positioned like Finstack */}
+                <svg
+                  viewBox="0 0 180 84"
+                  className="w-full h-[58px] sm:h-[68px] -mx-1 pointer-events-none"
+                  aria-hidden="true"
+                  preserveAspectRatio="none"
+                >
+                  <defs>
+                    <linearGradient id="fs-exp-grad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#D94E5A" stopOpacity="0.16" />
+                      <stop offset="100%" stopColor="#D94E5A" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <path d={expCurve.area} fill="url(#fs-exp-grad)" />
+                  <path d={expCurve.line} fill="none" stroke="#D94E5A" strokeWidth="2.1" strokeLinecap="round" />
+                  <circle cx={expCurve.nodeX} cy={expCurve.nodeY} r="4" fill="var(--bg-surface)" stroke="#D94E5A" strokeWidth="2.2" />
+                </svg>
+
+                <div className="relative z-10 flex flex-col gap-1">
+                  <div className="text-[18px] sm:text-[24px] font-bold font-mono-num tracking-[-0.025em] text-[var(--ink-primary)] leading-tight truncate money-val">
+                    {formatCompact(exp, cur, lang)}
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-[12px]">
+                    <span
+                      className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[9.5px] font-bold shrink-0 ${
+                        expDelta > 0 ? 'bg-[#D94E5A] text-white' : 'bg-[#30D086] text-[#0E0F12]'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {expDelta > 0 ? '↗' : '↘'}
+                    </span>
+                    <span className={`font-semibold font-mono-num ${expDelta > 0 ? 'text-[var(--neg-text)]' : 'text-[var(--pos-text)]'}`}>
+                      {Math.abs(expDelta).toFixed(0)}%
+                    </span>
+                    <span className="hidden sm:inline text-[var(--ink-muted)] truncate">{bi('vs bln lalu', 'this month')}</span>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Row 2: Calm 7 / 5 split (Cashflow Chart left, 3D Vault Card + 4 Pos + Recent Tx right) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Left (7 cols): Financial Analytics */}
+            <div className="lg:col-span-7 flex flex-col gap-5 min-w-0">
+              <div data-tour="cashflow-chart" className="flex">
+                <CashflowChart series={summary?.daily_series || []} month={month} currency={cur} />
+              </div>
+
+              {/* Compact Recent Activity card (max 4 clean rows) */}
+              <section className="surface-card p-5 sm:p-6 flex flex-col gap-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-[15.5px] font-bold text-[var(--ink-primary)] m-0">
+                    {bi('Transaksi Terbaru', 'Recent Activity')}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('transactions')}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] bg-transparent border-0 p-0 cursor-pointer"
+                  >
+                    <span>{bi('Lihat semua', 'View all')}</span>
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                  </button>
+                </div>
+
+                {recentTx.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-muted)] py-2 m-0">
                     {bi('Belum ada transaksi bulan ini.', 'No transactions yet this month.')}
                   </p>
                 ) : (
-                  <div className="flex flex-col gap-1.5">
-                    {recentTx.slice(0, 6).map((t, idx) => {
+                  <div className="flex flex-col gap-1">
+                    {recentTx.slice(0, 4).map((t, idx) => {
                       const isInc = t.type === 'income'
                       return (
                         <div
                           key={t.id}
-                          className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[12px] transition-colors ${
+                          className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-[12px] transition-colors ${
                             idx % 2 === 1 ? 'bg-[var(--bg-subtle)]/55' : 'bg-transparent'
                           } hover:bg-[var(--bg-subtle)]`}
                         >
@@ -1079,7 +897,7 @@ export function DashboardPage({
                                 {t.note || (t.category_name ? localizeCategoryName(t.category_name, lang) : '') || (t.type === 'transfer' ? 'Transfer' : bi('Penyesuaian', 'Adjustment'))}
                               </div>
                               <div className="text-[11.5px] text-[var(--ink-muted)] truncate">
-                                {formatDateShort(t.occurred_at, lang)} • {localizeAccountName(t.account_name, lang)}
+                                {formatDateShort(t.occurred_at, lang)} · {localizeAccountName(t.account_name, lang)}
                               </div>
                             </div>
                           </div>
@@ -1095,239 +913,469 @@ export function DashboardPage({
                       )
                     })}
                   </div>
-                )
-              ) : (
-                <div className="flex flex-col gap-2.5 text-sm">
+                )}
+              </section>
+            </div>
+
+            {/* Right (5 cols): Minimalist 3D KasKu Vault Card + Compact 4 Pos */}
+            <div className="lg:col-span-5 flex flex-col gap-5 min-w-0">
+              {/* Multi-layer Stacked 3D KasKu Vault Card */}
+              <VaultCard3D
+                liquidCashMinor={liquidCashMinor || Math.max(0, summary?.net_worth_minor || 0)}
+                activeAccountsCount={activeAccounts.length}
+                paylaterPct={paylaterPct}
+                dailyPendingCount={dailyPendingCount}
+                currency={cur}
+                onClick={() => setDashSection('buckets')}
+              />
+
+              {/* Compact 4 Pos Bulan Ini */}
+              <section data-tour="buckets-card" className="surface-card p-5 sm:p-6 flex flex-col gap-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="w-8 h-8 rounded-[10px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center">
+                      <Target size={16} aria-hidden="true" />
+                    </span>
+                    <h3 className="text-[15.5px] font-bold text-[var(--ink-primary)] m-0">
+                      {bi('4 Pos Bulan Ini', 'Monthly Buckets')}
+                    </h3>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => onNavigate('recurring')}
-                    className="w-full text-left p-3.5 rounded-[12px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] flex items-start gap-2.5 cursor-pointer transition-colors"
+                    onClick={() => onNavigate('budgets')}
+                    className="btn btn-secondary rounded-full min-h-[32px] px-3 text-[12px]"
                   >
-                    <Repeat size={16} className="text-[var(--accent-primary)] mt-0.5 shrink-0" aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-[var(--ink-primary)] text-[13px]">
-                        {bi('Tagihan rutin:', 'Recurring bills:')}{' '}
-                        <span className="money-val font-mono-num">
-                          {formatCompact(summary?.radar.recurring_burden.total_monthly_minor || 0, cur, lang)}
-                        </span>
-                      </div>
-                      <div className="text-xs text-[var(--ink-muted)] mt-0.5">
-                        {summary?.radar.recurring_burden.percent_of_plan || 0}% {bi('dari rencana bulan ini', 'of monthly plan')}
-                        {(summary?.radar.recurring_burden.cuttable_items.length || 0) > 0 &&
-                          (lang === 'en'
-                            ? ` • ${summary?.radar.recurring_burden.cuttable_items.length} cuttable`
-                            : ` • ${summary?.radar.recurring_burden.cuttable_items.length} bisa di-cut`)}
-                      </div>
-                    </div>
-                    <ArrowUpRight size={14} className="text-[var(--ink-muted)] shrink-0 mt-0.5" aria-hidden="true" />
+                    {bi('Atur', 'Edit')}
                   </button>
+                </div>
 
-                  {(summary?.radar.burn_rate_alerts || []).map((al) => {
-                    const bLabel = bucketMeta[al.bucket as BucketKey]?.short || al.label
+                <div className="flex flex-col gap-2.5">
+                  {buckets.map((b) => {
+                    const meta = bucketMeta[b.bucket]
+                    const Icon = BUCKET_ICONS[b.bucket]
+                    const pct = Math.min(100, Math.max(0, Math.round(b.percent)))
+                    const isOver = b.status === 'over'
                     return (
                       <button
-                        key={al.bucket}
+                        key={b.bucket}
                         type="button"
-                        onClick={() => onNavigate('budgets')}
-                        className="w-full text-left p-3.5 rounded-[12px] bg-[var(--warn-bg)] text-[var(--warn-text)] flex items-start gap-2.5 border-0 cursor-pointer hover:brightness-95 transition"
+                        onClick={() => onFilterBucket(b.bucket)}
+                        className="w-full flex items-center gap-2.5 p-2.5 rounded-[14px] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] border border-[var(--border-hairline)] cursor-pointer text-left transition-colors"
                       >
-                        <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-                        <span className="text-xs font-medium flex-1">
-                          {lang === 'en'
-                            ? `${bLabel} bucket pace is ahead of schedule (${Math.round(al.percent_spent)}% used vs ${Math.round(al.month_elapsed_pct)}% of month).`
-                            : al.message}
+                        <span className="w-7 h-7 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] flex items-center justify-center shrink-0">
+                          <Icon size={13} aria-hidden="true" />
                         </span>
-                        <ArrowUpRight size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+                        <span className="text-[13px] font-semibold text-[var(--ink-primary)] truncate flex-1">
+                          {meta.label}
+                        </span>
+                        <div className="hidden sm:block w-[72px] h-[6px] rounded-full bg-[var(--bar-track-bg)] overflow-hidden shrink-0">
+                          <div
+                            className="h-full rounded-full transition-[width,background-color] duration-250"
+                            style={{
+                              width: `${pct}%`,
+                              backgroundColor: isOver ? '#D94E5A' : '#2EC37C',
+                            }}
+                          />
+                        </div>
+                        <span className="text-[11.5px] font-mono-num text-[var(--ink-secondary)] whitespace-nowrap shrink-0 money-val">
+                          {formatCompact(b.spent_minor, cur, lang)}
+                        </span>
+                        <ChevronRight size={14} className="text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
                       </button>
                     )
                   })}
-
-                  {(summary?.radar.small_frequent_leaks || []).map((lk) => (
-                    <button
-                      key={lk.category_name}
-                      type="button"
-                      onClick={() => onNavigate('transactions')}
-                      className="w-full text-left p-3.5 rounded-[12px] bg-[var(--neg-bg)] text-[var(--neg-text)] flex items-start gap-2.5 border-0 cursor-pointer hover:brightness-95 transition"
-                    >
-                      <TrendingDown size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-                      <span className="text-xs font-medium flex-1">
-                        {lang === 'en' ? (
-                          <>
-                            Small drips: <strong>{localizeCategoryName(lk.category_name, lang)}</strong> ({lk.count} small spends, total{' '}
-                            <span className="money-val font-mono-num">{formatCompact(lk.total_minor, cur, lang)}</span>).
-                          </>
-                        ) : (
-                          <>
-                            Jajan berulang: <strong>{lk.category_name}</strong> ({lk.count}x transaksi kecil, total{' '}
-                            <span className="money-val font-mono-num">{formatCompact(lk.total_minor, cur, lang)}</span>).
-                          </>
-                        )}
-                      </span>
-                      <ArrowUpRight size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
-                    </button>
-                  ))}
-
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('cooling')}
-                    className="w-full text-left p-3.5 rounded-[12px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] flex items-start gap-2.5 cursor-pointer transition-colors"
-                  >
-                    <Clock size={16} className="text-[var(--accent-primary)] mt-0.5 shrink-0" aria-hidden="true" />
-                    <div className="text-xs text-[var(--ink-secondary)] flex-1">
-                      <strong>{summary?.radar.cooling.waiting_count || 0}</strong>{' '}
-                      {bi('barang lagi ditahan 48 jam •', 'items on 48h pause •')}{' '}
-                      <strong className="text-[var(--pos-text)] money-val font-mono-num">
-                        {formatCompact(coolingSaved, cur, lang)}
-                      </strong>{' '}
-                      {bi('berhasil dihemat.', 'saved by skipping.')}
-                    </div>
-                    <ArrowUpRight size={14} className="text-[var(--ink-muted)] shrink-0 mt-0.5" aria-hidden="true" />
-                  </button>
                 </div>
-              )}
-              </div>
-            </section>
 
-            <FutureSelfSimulator
-              currency={cur}
-              coolingSavedMinor={coolingSaved}
-              defaultMonthlyMinor={savingsBucketLimit}
-              recurringRules={recurringRules}
-              monthlyIncomeMinor={monthlyIncomeMinor}
-              plannedExpenseMinor={plannedExpenseMinor}
-              liquidCashMinor={liquidCashMinor}
-            />
-          </div>
-
-          {/* RIGHT (~40%): 4 Pos Obsidian + Lightweigh Stacked Alerts + Gauge + Weekly */}
-          <div className="lg:col-span-5 flex flex-col gap-5 min-w-0">
-            {/* Dark #101921 4 Pos Bulan Ini */}
-            <section data-tour="buckets-card" className="card-obsidian rounded-[18px] p-5 flex flex-col gap-3.5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-[10px] hero-glass flex items-center justify-center text-white">
-                    <Target size={16} aria-hidden="true" />
-                  </span>
-                  <h2 className="text-[15.5px] font-bold text-white">
-                    {bi('4 Pos Bulan Ini', 'Monthly Buckets')}
-                  </h2>
-                </div>
                 <button
                   type="button"
-                  onClick={() => onNavigate('budgets')}
-                  className="h-8 px-3.5 rounded-full bg-white text-[#101921] hover:bg-white/90 text-[12px] font-semibold border-0 cursor-pointer transition-colors"
+                  onClick={() => setDashSection('focus')}
+                  className="self-end inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
                 >
-                  + {bi('Atur', 'Edit')}
+                  <span>{bi('Buka Fokus & Radar →', 'Open Focus & Radar →')}</span>
+                </button>
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================
+          SECTION 2: 4 POS & DOMPET (3D Wallets + Full Buckets + Gauge)
+         ================================================================= */}
+      {dashSection === 'buckets' && (
+        <div key="buckets" className="kasku-tab-enter flex flex-col gap-5">
+          {/* 4 Full Bucket Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {buckets.map((b) => {
+              const meta = bucketMeta[b.bucket]
+              const Icon = BUCKET_ICONS[b.bucket]
+              const pct = Math.min(100, Math.max(0, Math.round(b.percent)))
+              const isOver = b.status === 'over'
+              return (
+                <button
+                  key={b.bucket}
+                  type="button"
+                  onClick={() => onFilterBucket(b.bucket)}
+                  className="surface-card surface-card-interactive p-5 text-left flex flex-col gap-3 cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="w-9 h-9 rounded-[12px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center">
+                      <Icon size={17} aria-hidden="true" />
+                    </span>
+                    <span
+                      className={`text-[11px] font-bold font-mono-num px-2.5 py-0.5 rounded-full ${
+                        isOver
+                          ? 'bg-[var(--neg-bg)] text-[var(--neg-text)]'
+                          : 'bg-[var(--pos-bg)] text-[var(--pos-text)]'
+                      }`}
+                    >
+                      {pct}%
+                    </span>
+                  </div>
+                  <div>
+                    <div className="text-[14px] font-bold text-[var(--ink-primary)]">{meta.label}</div>
+                    <div className="text-[20px] font-bold font-mono-num text-[var(--ink-primary)] mt-1 money-val">
+                      {formatCompact(b.spent_minor, cur, lang)}
+                    </div>
+                    <div className="text-[11.5px] text-[var(--ink-muted)] mt-0.5 font-mono-num money-val">
+                      {bi('Batas', 'Limit')}: {b.limit_minor > 0 ? formatCompact(b.limit_minor, cur, lang) : '-'}
+                    </div>
+                  </div>
+                  <div className="h-[7px] rounded-full bg-[var(--bar-track-bg)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-[width] duration-250"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: isOver ? '#D94E5A' : '#2EC37C',
+                      }}
+                    />
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Interactive 3D Wallet Card Fan / Deck */}
+            <WalletDeck3D
+              accounts={activeAccounts}
+              onManage={() => onNavigate('accounts')}
+            />
+
+            {/* Right: Horseshoe Net Worth Gauge */}
+            <div className="lg:col-span-5">
+              <NetWorthGaugeCard
+                accounts={accounts}
+                availableMinor={summary?.safe_to_spend.remaining_minor || 0}
+                spentMinor={exp}
+                recurringMinor={summary?.safe_to_spend.unpaid_recurring_minor || 0}
+                netWorthMinor={summary?.net_worth_minor || 0}
+                currency={cur}
+                onNavigate={onNavigate}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================
+          SECTION 3: ANALITIK & SIMULASI
+         ================================================================= */}
+      {dashSection === 'analytics' && (
+        <div key="analytics" className="kasku-tab-enter flex flex-col gap-5">
+          <div className="flex">
+            <CashflowChart series={summary?.daily_series || []} month={month} currency={cur} />
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-8 min-w-0">
+              <FutureSelfSimulator
+                currency={cur}
+                coolingSavedMinor={coolingSaved}
+                defaultMonthlyMinor={savingsBucketLimit}
+                recurringRules={recurringRules}
+                monthlyIncomeMinor={monthlyIncomeMinor}
+                plannedExpenseMinor={plannedExpenseMinor}
+                liquidCashMinor={liquidCashMinor}
+              />
+            </div>
+            <div className="lg:col-span-4 min-w-0">
+              <WeeklySummaryCard
+                series={summary?.daily_series || []}
+                currency={cur}
+                checkinStreak={checkinStreak}
+                onOpenCheckin={onOpenCheckin}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================
+          SECTION 4: FOKUS & RADAR
+         ================================================================= */}
+      {dashSection === 'focus' && (
+        <div key="focus" className="kasku-tab-enter flex flex-col gap-5">
+          {/* Fokus Hari Ini Checklist */}
+          <section data-tour="daily-focus" className="surface-card p-5 sm:p-6 flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <KasKuMascot
+                  mood={showDeficitBanner ? 'alert' : dailyDoneCount === dailyActions.length ? 'happy' : 'calm'}
+                  size={32}
+                />
+                <h3 className="text-[16px] font-bold text-[var(--ink-primary)] m-0 truncate">
+                  {bi('Fokus Hari Ini', 'Today Focus')}
+                </h3>
+                <span
+                  className={`text-[11px] font-semibold font-mono-num px-2.5 py-0.5 rounded-full shrink-0 ${
+                    dailyDoneCount === dailyActions.length
+                      ? 'bg-[var(--pos-bg)] text-[var(--pos-text)]'
+                      : 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                  }`}
+                >
+                  {dailyDoneCount}/{dailyActions.length} {bi('selesai', 'done')}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              {dailyActions.map((item) => {
+                const toneRing =
+                  item.tone === 'neg'
+                    ? 'bg-[var(--neg-bg)] text-[var(--neg-bar)]'
+                    : item.tone === 'warn'
+                    ? 'bg-[var(--warn-bg)] text-[var(--warn-bar)]'
+                    : item.tone === 'pos'
+                    ? 'bg-[var(--pos-bg)] text-[var(--pos-bar)]'
+                    : 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                return (
+                  <div
+                    key={item.id}
+                    className={`rounded-[16px] border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
+                      item.done
+                        ? 'bg-[var(--bg-subtle)]/55 border-[var(--border-hairline)]'
+                        : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleDailyCheck(item.id)}
+                        aria-pressed={item.done}
+                        aria-label={bi(`Tandai selesai: ${item.title}`, `Toggle done: ${item.title}`)}
+                        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 border cursor-pointer transition-colors ${
+                          item.done
+                            ? 'bg-[var(--pos-bar)] border-[var(--pos-bar)] text-white'
+                            : `${toneRing} border-transparent`
+                        }`}
+                      >
+                        {item.done ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : <item.Icon size={12} aria-hidden="true" />}
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <div className={`text-[13px] font-semibold leading-snug ${item.done ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'}`}>
+                          {item.title}
+                        </div>
+                        <div className="text-[11.5px] text-[var(--ink-muted)] mt-0.5 truncate">
+                          {item.detail}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={item.onClick}
+                      className="self-end inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--accent-primary)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                    >
+                      <span>{item.cta}</span>
+                      <ArrowUpRight size={12} aria-hidden="true" />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Radar Pengeluaran */}
+            <section className="lg:col-span-6 surface-card p-5 sm:p-6 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[15.5px] font-bold text-[var(--ink-primary)] m-0">
+                  {bi('Radar Pengeluaran', 'Spending Radar')}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('reports')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  <span>{bi('Laporan penuh', 'Full reports')}</span>
+                  <ArrowUpRight size={14} aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="flex flex-col gap-2.5">
-                {buckets.map((b) => {
-                  const meta = bucketMeta[b.bucket]
-                  const Icon = BUCKET_ICONS[b.bucket]
-                  const pct = Math.min(100, Math.max(0, Math.round(b.percent)))
-                  const isOver = b.status === 'over'
-                  return (
-                    <button
-                      key={b.bucket}
-                      type="button"
-                      onClick={() => onFilterBucket(b.bucket)}
-                      className="w-full flex items-center gap-2.5 p-2.5 rounded-[12px] bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.06] cursor-pointer text-left transition-colors"
-                    >
-                      <span className="w-7 h-7 rounded-full bg-white/10 text-white flex items-center justify-center shrink-0">
-                        <Icon size={14} aria-hidden="true" />
-                      </span>
-                      <span className="text-[13px] font-medium text-white truncate flex-1">
-                        {meta.label}
-                      </span>
-                      <div className="hidden sm:block w-[68px] h-[5px] rounded-full bg-white/15 overflow-hidden shrink-0">
-                        <div
-                          className="h-full rounded-full transition-[width,background-color] duration-250"
-                          style={{
-                            width: `${pct}%`,
-                            backgroundColor: isOver ? '#DF4346' : '#6B9BF5',
-                          }}
-                        />
-                      </div>
-                      <span className="text-[11.5px] font-mono-num text-[#D5DAE3] whitespace-nowrap shrink-0 money-val">
-                        {formatCompact(b.spent_minor, cur, lang)} / {b.limit_minor > 0 ? formatCompact(b.limit_minor, cur, lang) : '-'}
-                      </span>
-                      <ChevronRight size={14} className="text-[#8E9EB5] shrink-0" aria-hidden="true" />
-                    </button>
-                  )
-                })}
-              </div>
-            </section>
-
-            {/* Lightweigh Stacked Contextual Alerts */}
-            <div className="flex flex-col gap-2.5">
-              {contextualAlerts.length === 0 ? (
-                <div className="surface-card p-4 flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-full bg-[var(--pos-bg)] text-[var(--pos-bar)] flex items-center justify-center shrink-0">
-                    <CheckCircle2 size={17} aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
-                      {bi('Semua pos aman terkendali', 'All buckets on track')}
-                    </div>
-                    <div className="text-[12px] text-[var(--ink-muted)]">
-                      {bi('Belum ada peringatan penting bulan ini.', 'No urgent alerts right now.')}
-                    </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('recurring')}
+                className="w-full text-left p-3.5 rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] flex items-start gap-2.5 cursor-pointer transition-colors"
+              >
+                <Repeat size={16} className="text-[var(--accent-primary)] mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold text-[var(--ink-primary)] text-[13px]">
+                    {bi('Tagihan rutin:', 'Recurring bills:')}{' '}
+                    <span className="money-val font-mono-num">
+                      {formatCompact(summary?.radar.recurring_burden.total_monthly_minor || 0, cur, lang)}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[var(--ink-muted)] mt-0.5">
+                    {summary?.radar.recurring_burden.percent_of_plan || 0}% {bi('dari rencana bulan ini', 'of monthly plan')}
+                    {(summary?.radar.recurring_burden.cuttable_items.length || 0) > 0 &&
+                      (lang === 'en'
+                        ? ` · ${summary?.radar.recurring_burden.cuttable_items.length} cuttable`
+                        : ` · ${summary?.radar.recurring_burden.cuttable_items.length} bisa di-cut`)}
                   </div>
                 </div>
-              ) : (
-                contextualAlerts.map((al) => {
-                  const Icon = al.tone === 'neg' ? Repeat : al.tone === 'warn' ? AlertTriangle : Clock
-                  const toneCls =
-                    al.tone === 'neg'
-                      ? 'bg-[var(--neg-bg)] text-[var(--neg-bar)]'
-                      : al.tone === 'warn'
-                      ? 'bg-[var(--warn-bg)] text-[var(--warn-bar)]'
-                      : 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
-                  return (
-                    <button
-                      key={al.id}
-                      type="button"
-                      onClick={() => onNavigate(al.route)}
-                      className="surface-card surface-card-interactive p-4 text-left flex items-center gap-3 cursor-pointer"
-                    >
-                      <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${toneCls}`}>
-                        <Icon size={17} aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">
-                          {al.title}
-                        </div>
-                        <div className="text-[12px] text-[var(--ink-muted)] truncate">
-                          {al.detail}
-                        </div>
+                <ArrowUpRight size={14} className="text-[var(--ink-muted)] shrink-0 mt-0.5" aria-hidden="true" />
+              </button>
+
+              {(summary?.radar.burn_rate_alerts || []).map((al) => {
+                const bLabel = bucketMeta[al.bucket as BucketKey]?.short || al.label
+                return (
+                  <button
+                    key={al.bucket}
+                    type="button"
+                    onClick={() => onNavigate('budgets')}
+                    className="w-full text-left p-3.5 rounded-[14px] bg-[var(--warn-bg)] text-[var(--warn-text)] flex items-start gap-2.5 border-0 cursor-pointer hover:brightness-95 transition"
+                  >
+                    <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span className="text-xs font-medium flex-1">
+                      {lang === 'en'
+                        ? `${bLabel} bucket pace is ahead of schedule (${Math.round(al.percent_spent)}% used vs ${Math.round(al.month_elapsed_pct)}% of month).`
+                        : al.message}
+                    </span>
+                    <ArrowUpRight size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+                  </button>
+                )
+              })}
+
+              {(summary?.radar.small_frequent_leaks || []).map((lk) => (
+                <button
+                  key={lk.category_name}
+                  type="button"
+                  onClick={() => onNavigate('transactions')}
+                  className="w-full text-left p-3.5 rounded-[14px] bg-[var(--neg-bg)] text-[var(--neg-text)] flex items-start gap-2.5 border-0 cursor-pointer hover:brightness-95 transition"
+                >
+                  <TrendingDown size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span className="text-xs font-medium flex-1">
+                    {lang === 'en' ? (
+                      <>
+                        Small drips: <strong>{localizeCategoryName(lk.category_name, lang)}</strong> ({lk.count} small spends, total{' '}
+                        <span className="money-val font-mono-num">{formatCompact(lk.total_minor, cur, lang)}</span>).
+                      </>
+                    ) : (
+                      <>
+                        Jajan berulang: <strong>{lk.category_name}</strong> ({lk.count}x transaksi kecil, total{' '}
+                        <span className="money-val font-mono-num">{formatCompact(lk.total_minor, cur, lang)}</span>).
+                      </>
+                    )}
+                  </span>
+                  <ArrowUpRight size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+                </button>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => onNavigate('cooling')}
+                className="w-full text-left p-3.5 rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] flex items-start gap-2.5 cursor-pointer transition-colors"
+              >
+                <Clock size={16} className="text-[var(--accent-primary)] mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="text-xs text-[var(--ink-secondary)] flex-1">
+                  <strong>{summary?.radar.cooling.waiting_count || 0}</strong>{' '}
+                  {bi('barang lagi ditahan 48 jam ·', 'items on 48h pause ·')}{' '}
+                  <strong className="text-[var(--pos-text)] money-val font-mono-num">
+                    {formatCompact(coolingSaved, cur, lang)}
+                  </strong>{' '}
+                  {bi('berhasil dihemat.', 'saved by skipping.')}
+                </div>
+                <ArrowUpRight size={14} className="text-[var(--ink-muted)] shrink-0 mt-0.5" aria-hidden="true" />
+              </button>
+            </section>
+
+            {/* Right: Contextual Alerts & Recent Activity */}
+            <div className="lg:col-span-6 flex flex-col gap-4">
+              {contextualAlerts.map((al) => {
+                const Icon = al.tone === 'neg' ? Repeat : al.tone === 'warn' ? AlertTriangle : Clock
+                const toneCls =
+                  al.tone === 'neg'
+                    ? 'bg-[var(--neg-bg)] text-[var(--neg-bar)]'
+                    : al.tone === 'warn'
+                    ? 'bg-[var(--warn-bg)] text-[var(--warn-bar)]'
+                    : 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                return (
+                  <button
+                    key={al.id}
+                    type="button"
+                    onClick={() => onNavigate(al.route)}
+                    className="surface-card surface-card-interactive p-4 text-left flex items-center gap-3 cursor-pointer"
+                  >
+                    <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${toneCls}`}>
+                      <Icon size={17} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">
+                        {al.title}
                       </div>
-                      <ArrowUpRight size={15} className="text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
-                    </button>
-                  )
-                })
-              )}
+                      <div className="text-[12px] text-[var(--ink-muted)] truncate">
+                        {al.detail}
+                      </div>
+                    </div>
+                    <ArrowUpRight size={15} className="text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
+                  </button>
+                )
+              })}
+
+              <section className="surface-card p-5 sm:p-6 flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[15px] font-bold text-[var(--ink-primary)] m-0">
+                    {bi('Aktivitas Terbaru', 'Recent Activity')}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('transactions')}
+                    className="text-xs font-semibold text-[var(--accent-primary)] bg-transparent border-0 p-0 cursor-pointer"
+                  >
+                    {bi('Semua →', 'All →')}
+                  </button>
+                </div>
+                {recentTx.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-muted)] m-0">
+                    {bi('Belum ada transaksi bulan ini.', 'No transactions yet this month.')}
+                  </p>
+                ) : (
+                  <ul className="list-none p-0 m-0 flex flex-col gap-2">
+                    {recentTx.slice(0, 6).map((t) => {
+                      const isInc = t.type === 'income'
+                      return (
+                        <li key={t.id} className="flex items-center justify-between gap-3 py-1.5 border-b border-[var(--border-hairline)] last:border-0">
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">
+                              {t.note || (t.category_name ? localizeCategoryName(t.category_name, lang) : '') || (t.type === 'transfer' ? 'Transfer' : bi('Penyesuaian', 'Adjustment'))}
+                            </div>
+                            <div className="text-[11px] text-[var(--ink-muted)] truncate">
+                              {formatDateShort(t.occurred_at, lang)} · {localizeAccountName(t.account_name, lang)}
+                            </div>
+                          </div>
+                          <span className={`text-[13px] font-semibold font-mono-num shrink-0 money-val ${isInc ? 'text-[var(--pos-text)]' : 'text-[var(--ink-primary)]'}`}>
+                            {isInc ? '+' : t.type === 'expense' ? '-' : ''}
+                            {formatCompact(Math.abs(t.amount_minor), t.currency, lang)}
+                          </span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </section>
             </div>
-
-            <NetWorthGaugeCard
-              accounts={accounts}
-              availableMinor={summary?.safe_to_spend.remaining_minor || 0}
-              spentMinor={exp}
-              recurringMinor={summary?.safe_to_spend.unpaid_recurring_minor || 0}
-              netWorthMinor={summary?.net_worth_minor || 0}
-              currency={cur}
-              onNavigate={onNavigate}
-            />
-
-            <WeeklySummaryCard
-              series={summary?.daily_series || []}
-              currency={cur}
-              checkinStreak={checkinStreak}
-              onOpenCheckin={onOpenCheckin}
-            />
           </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

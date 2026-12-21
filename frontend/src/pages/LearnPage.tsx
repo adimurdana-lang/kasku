@@ -10,6 +10,10 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Check,
+  RotateCcw,
+  ChevronRight,
+  Flame,
+  Gamepad2,
 } from 'lucide-react'
 import type { Account, BucketKey, Category, CoolingItem, PageRoute, SummaryResponse, User } from '../types'
 import { api } from '../lib/api'
@@ -17,17 +21,20 @@ import {
   currentMonth,
   formatCompact,
   formatMoney,
+  getBucketMeta,
   localizeAccountName,
   todayIso,
   toMinor,
 } from '../lib/format'
 import { usePreferences } from '../lib/preferences'
 import { useToast } from '../lib/toast'
-import { PRACTICAL_RULES } from '../lib/learnCurriculum'
+import { PRACTICAL_RULES, SCENARIO_DRILLS, type DrillBar } from '../lib/learnCurriculum'
 import { CustomSelect } from '../components/ui/CustomSelect'
 import { RangeSlider } from '../components/ui/RangeSlider'
 import { MoneyInput } from '../components/ui/MoneyInput'
 import { ToggleSwitch } from '../components/ui/ToggleSwitch'
+import { TiltCard3D } from '../components/ui/TiltCard3D'
+import lab3dImg from '../assets/3d/lab-3d.jpg'
 
 interface Props {
   user: User
@@ -43,7 +50,120 @@ interface Props {
   onOpenCheckin: () => void
 }
 
-type LabTab = 'split' | 'sim' | 'rules'
+type LabTab = 'drills' | 'split' | 'sim' | 'rules'
+type SimTool = 'buy' | 'qris' | 'addon' | 'time'
+
+function readStoredMap(key: string): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(key)
+    const parsed = raw ? JSON.parse(raw) : {}
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function DrillConsequenceChart({
+  bars,
+  lang,
+}: {
+  bars: DrillBar[]
+  lang: 'id' | 'en'
+}) {
+  const maxVal = Math.max(100000, ...bars.map((b) => Math.max(0, b.valueIdr)))
+  const toneFill = (tone: DrillBar['tone']) =>
+    tone === 'good'
+      ? 'var(--chart-azure)'
+      : tone === 'bad'
+      ? 'var(--chart-magenta)'
+      : 'var(--accent-cobalt)'
+
+  return (
+    <div className="rounded-[16px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-3">
+      <div className="text-[11px] font-semibold text-[var(--ink-muted)]">
+        {lang === 'en' ? 'Impact Comparison (IDR)' : 'Perbandingan Dampak (IDR)'}
+      </div>
+      <div className="flex flex-col gap-2.5">
+        {bars.map((b, idx) => {
+          const pct = b.valueIdr <= 0 ? 4 : Math.max(8, Math.round((b.valueIdr / maxVal) * 100))
+          return (
+            <div key={`${b.labelId}-${idx}`} className="flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[var(--ink-primary)]">
+                  {lang === 'en' ? b.labelEn : b.labelId}
+                </span>
+                <span className="font-mono-num font-bold text-[var(--ink-primary)] money-val">
+                  {formatCompact(b.valueIdr, 'IDR', lang)}
+                </span>
+              </div>
+              <div className="h-[10px] w-full rounded-full bg-[var(--bar-track-bg)] overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-[width] duration-300 ease-out"
+                  style={{
+                    width: `${pct}%`,
+                    backgroundColor: toneFill(b.tone),
+                  }}
+                />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function SplitDonutSvg({
+  slices,
+  totalLabel,
+  totalText,
+}: {
+  slices: { key: string; label: string; value: number; color: string }[]
+  totalLabel: string
+  totalText: string
+}) {
+  const r = 56
+  const c = 2 * Math.PI * r
+  const sum = Math.max(1, slices.reduce((acc, s) => acc + Math.max(0, s.value), 0))
+  let offsetAcc = 0
+
+  return (
+    <div className="relative w-[154px] h-[154px] mx-auto shrink-0">
+      <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90" role="img" aria-label={totalLabel}>
+        <circle cx="70" cy="70" r={r} fill="none" stroke="var(--bar-track-bg)" strokeWidth="14" />
+        {slices
+          .filter((s) => s.value > 0)
+          .map((s) => {
+            const frac = s.value / sum
+            const len = Math.max(0, frac * c - 2)
+            const dashOffset = -offsetAcc
+            offsetAcc += frac * c
+            return (
+              <circle
+                key={s.key}
+                cx="70"
+                cy="70"
+                r={r}
+                fill="none"
+                stroke={s.color}
+                strokeWidth="14"
+                strokeLinecap="round"
+                strokeDasharray={`${len} ${c}`}
+                strokeDashoffset={dashOffset}
+                className="transition-[stroke-dasharray,stroke-dashoffset] duration-300 ease-out"
+              />
+            )
+          })}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3 pointer-events-none">
+        <span className="text-[10.5px] font-medium text-[var(--ink-muted)]">{totalLabel}</span>
+        <span className="text-[15px] font-bold font-mono-num text-[var(--ink-primary)] leading-tight mt-0.5 money-val truncate max-w-full">
+          {totalText}
+        </span>
+      </div>
+    </div>
+  )
+}
 
 export function LearnPage({
   user,
@@ -60,36 +180,75 @@ export function LearnPage({
 }: Props) {
   const { lang, bi } = usePreferences()
   const toast = useToast()
+  const bucketMeta = getBucketMeta(lang)
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.is_archived), [accounts])
   const incomeCats = useMemo(() => categories.filter((c) => !c.is_archived && c.kind === 'income'), [categories])
 
-  const [tab, setTab] = useState<LabTab>('split')
+  const [tab, setTab] = useState<LabTab>('drills')
 
-  // Tab 1: Live Payday / Surplus Auto-Splitter
-  const [splitMode, setSplitMode] = useState<'monthly' | 'bonus'>('bonus')
+  // Tab 1: Scenario Drills
+  const [drillIdx, setDrillIdx] = useState(0)
+  const [drillAnswers, setDrillAnswers] = useState<Record<string, string>>(() =>
+    readStoredMap('kasku_drills_v2'),
+  )
+  const activeDrill = SCENARIO_DRILLS[drillIdx] || SCENARIO_DRILLS[0]
+  const pickedOptionId = drillAnswers[activeDrill.id] || ''
+  const pickedOption = activeDrill.options.find((o) => o.id === pickedOptionId) || null
+
+  const chooseDrillOption = (drillId: string, optionId: string) => {
+    setDrillAnswers((prev) => {
+      const next = { ...prev, [drillId]: optionId }
+      try {
+        localStorage.setItem('kasku_drills_v2', JSON.stringify(next))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
+
+  const resetCurrentDrill = () => {
+    setDrillAnswers((prev) => {
+      const next = { ...prev }
+      delete next[activeDrill.id]
+      try {
+        localStorage.setItem('kasku_drills_v2', JSON.stringify(next))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
+
+  // Tab 2: Live Payday & Surplus Auto-Splitter
+  const [splitMode, setSplitMode] = useState<'monthly' | 'bonus' | 'custom'>('monthly')
   const [splitAmt, setSplitAmt] = useState(baseCurrency === 'IDR' ? '1000000' : '500')
   const [splitWalletId, setSplitWalletId] = useState(activeAccounts[0]?.id || '')
   const [splitNote, setSplitNote] = useState('')
+  const [customNeedsPct, setCustomNeedsPct] = useState(50)
+  const [customEduPct, setCustomEduPct] = useState(15)
+  const [customHedonPct, setCustomHedonPct] = useState(15)
   const [applyBudgets, setApplyBudgets] = useState(true)
   const [applySavingsJars, setApplySavingsJars] = useState(true)
   const [splitBusy, setSplitBusy] = useState(false)
   const [splitErr, setSplitErr] = useState('')
 
-  // Tab 2: Quick Decision Simulators
+  // Tab 3: Interactive Decision Sandbox
+  const [simTool, setSimTool] = useState<SimTool>('buy')
   const [itemName, setItemName] = useState('')
   const [itemPrice, setItemPrice] = useState(baseCurrency === 'IDR' ? '250000' : '45')
   const [oldWorks, setOldWorks] = useState(true)
   const [blocksWork, setBlocksWork] = useState(false)
   const [parkBusy, setParkBusy] = useState(false)
-
   const [qrisPrice, setQrisPrice] = useState(15000)
   const [qrisFreq, setQrisFreq] = useState(4)
-  const [sunkOrig, setSunkOrig] = useState('120000')
+  const [sunkOrig, setSunkOrig] = useState('150000')
   const [sunkAddon, setSunkAddon] = useState('60000')
   const [satHours, setSatHours] = useState('3')
   const [satPrice, setSatPrice] = useState('150000')
 
-  // Tab 3: Checkable Personal Rules
+  // Tab 4: Habits & Mastery Checklist
+  const [habitFilter, setHabitFilter] = useState<'all' | 'todo' | 'done'>('all')
   const [checkedRules, setCheckedRules] = useState<Record<string, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem('kasku_ifthen_10') || '{}')
@@ -110,9 +269,42 @@ export function LearnPage({
     })
   }
 
-  // Payday split computation
+  // Live Score & Mastery calculations
+  const drillsCompleted = SCENARIO_DRILLS.filter((d) => Boolean(drillAnswers[d.id])).length
+  const drillsOptimal = SCENARIO_DRILLS.filter((d) => {
+    const ans = drillAnswers[d.id]
+    return d.options.some((o) => o.id === ans && o.isOptimal)
+  }).length
+  const rulesDoneCount = PRACTICAL_RULES.filter((r) => checkedRules[r.id]).length
+  const decidedCooling = coolingItems.filter((c) => c.status === 'skipped' || c.status === 'bought')
+  const skippedCount = coolingItems.filter((c) => c.status === 'skipped').length
+  const abandonRate = decidedCooling.length > 0 ? Math.round((skippedCount / decidedCooling.length) * 100) : null
+  const coolingSaved = summary?.radar.cooling.saved_minor || 0
+
+  const masteryScore = Math.min(
+    100,
+    Math.round(
+      (drillsCompleted / SCENARIO_DRILLS.length) * 40 +
+        (rulesDoneCount / PRACTICAL_RULES.length) * 30 +
+        Math.min(1, checkinStreak / 4) * 15 +
+        (skippedCount > 0 ? Math.min(1, skippedCount / 3) * 15 : 0),
+    ),
+  )
+
+  const masteryLabel =
+    masteryScore >= 85
+      ? bi('Kendali Penuh', 'Full Control')
+      : masteryScore >= 60
+      ? bi('Taktis', 'Sharp')
+      : masteryScore >= 30
+      ? bi('Terlatih', 'Building')
+      : bi('Baru Mulai', 'Getting Started')
+
+  // Payday split math
   const splitMinor = Math.max(0, toMinor(splitAmt || '0', baseCurrency))
   const emergRatio = (user.emergency_ratio_pct || 60) / 100
+  const customSavingsPct = Math.max(0, 100 - customNeedsPct - customEduPct - customHedonPct)
+
   const alloc = useMemo(() => {
     if (splitMode === 'monthly') {
       const needs = Math.round(splitMinor * 0.55)
@@ -121,15 +313,24 @@ export function LearnPage({
       const savings = Math.max(0, splitMinor - needs - education - hedon)
       const emergency = Math.round(savings * emergRatio)
       const locked = Math.max(0, savings - emergency)
-      return { needs, education, hedon, savings, emergency, locked }
+      return { needs, education, hedon, savings, emergency, locked, pcts: { needs: 55, edu: 15, hedon: 15, sav: 15 } }
+    }
+    if (splitMode === 'custom') {
+      const needs = Math.round(splitMinor * (customNeedsPct / 100))
+      const education = Math.round(splitMinor * (customEduPct / 100))
+      const hedon = Math.round(splitMinor * (customHedonPct / 100))
+      const savings = Math.max(0, splitMinor - needs - education - hedon)
+      const emergency = Math.round(savings * emergRatio)
+      const locked = Math.max(0, savings - emergency)
+      return { needs, education, hedon, savings, emergency, locked, pcts: { needs: customNeedsPct, edu: customEduPct, hedon: customHedonPct, sav: customSavingsPct } }
     }
     const savings = Math.round(splitMinor * 0.5)
     const education = Math.round(splitMinor * 0.3)
     const hedon = Math.max(0, splitMinor - savings - education)
     const emergency = Math.round(savings * emergRatio)
     const locked = Math.max(0, savings - emergency)
-    return { needs: 0, education, hedon, savings, emergency, locked }
-  }, [splitMinor, splitMode, emergRatio])
+    return { needs: 0, education, hedon, savings, emergency, locked, pcts: { needs: 0, edu: 30, hedon: 20, sav: 50 } }
+  }, [splitMinor, splitMode, emergRatio, customNeedsPct, customEduPct, customHedonPct, customSavingsPct])
 
   const handleApplySplit = async (e: FormEvent) => {
     e.preventDefault()
@@ -154,12 +355,16 @@ export function LearnPage({
           amount_minor: splitMinor,
           currency: baseCurrency,
           occurred_at: todayIso(),
-          note: splitNote.trim() || (splitMode === 'monthly' ? bi('Pemasukan bulanan (Bagi 4 Pos)', 'Monthly income (Split)') : bi('Bonus / proyek (Split 50/30/20)', 'Bonus / project (50/30/20)')),
+          note:
+            splitNote.trim() ||
+            (splitMode === 'bonus'
+              ? bi('Bonus / proyek (Split 50/30/20)', 'Bonus / project (50/30/20)')
+              : bi(`Pemasukan (${alloc.pcts.needs}/${alloc.pcts.edu}/${alloc.pcts.hedon}/${alloc.pcts.sav})`, `Income split (${alloc.pcts.needs}/${alloc.pcts.edu}/${alloc.pcts.hedon}/${alloc.pcts.sav})`)),
           source: 'manual',
         }),
       })
 
-      if (applyBudgets && splitMode === 'monthly') {
+      if (applyBudgets && splitMode !== 'bonus') {
         const month = currentMonth()
         const pairs: [BucketKey, number][] = [
           ['needs', alloc.needs],
@@ -201,12 +406,8 @@ export function LearnPage({
     }
   }
 
-  // Buy vs Park verdict
-  const buyBucket: 'education' | 'hedon' = blocksWork && !oldWorks ? 'education' : blocksWork ? 'education' : 'hedon'
-  const handleParkFromLab = async () => {
-    const nm = itemName.trim() || bi('Rencana belanja', 'Planned purchase')
-    const amt = Math.max(0, toMinor(itemPrice || '0', baseCurrency))
-    if (amt <= 0) {
+  const parkQuickItem = async (name: string, amountMinor: number, reason: string) => {
+    if (amountMinor <= 0) {
       toast.info(bi('Isi harga barang dulu.', 'Enter item price first.'))
       return
     }
@@ -215,16 +416,13 @@ export function LearnPage({
       await api('/api/cooling', {
         method: 'POST',
         body: JSON.stringify({
-          name: nm,
-          amount_minor: amt,
+          name,
+          amount_minor: amountMinor,
           currency: baseCurrency,
-          reason: buyBucket === 'hedon'
-            ? bi('Dari Tes Keputusan: masuk pos Hedon, tahan 48 jam dulu.', 'From Decision Sim: tagged as Fun, pausing 48h.')
-            : bi('Dari Tes Keputusan: cek dulu sebelum beli.', 'From Decision Sim: cooling 48h before buying.'),
+          reason,
         }),
       })
-      setItemName('')
-      toast.success(bi(`"${nm}" diparkir 48 jam!`, `"${nm}" parked for 48 hours!`))
+      toast.success(bi(`"${name}" diparkir 48 jam!`, `"${name}" parked for 48 hours!`))
       onRefresh()
     } catch (err: any) {
       toast.error(err?.message || bi('Gagal memarkir barang.', 'Failed to park item.'))
@@ -233,396 +431,992 @@ export function LearnPage({
     }
   }
 
-  // KPIs
-  const decidedCooling = coolingItems.filter((c) => c.status === 'skipped' || c.status === 'bought')
-  const skippedCount = coolingItems.filter((c) => c.status === 'skipped').length
-  const abandonRate = decidedCooling.length > 0 ? Math.round((skippedCount / decidedCooling.length) * 100) : null
-  const coolingSaved = summary?.radar.cooling.saved_minor || 0
-  const rulesDoneCount = PRACTICAL_RULES.filter((r) => checkedRules[r.id]).length
+  // Real bucket remaining for Decision Sandbox
+  const buyBucket: 'education' | 'hedon' = blocksWork && !oldWorks ? 'education' : blocksWork ? 'education' : 'hedon'
+  const targetBucketState = summary?.buckets.find((b) => b.bucket === buyBucket)
+  const targetRemaining = targetBucketState ? targetBucketState.limit_minor - targetBucketState.spent_minor : null
+  const testPriceMinor = Math.max(0, toMinor(itemPrice || '0', baseCurrency))
 
-  // Calculators
+  // QRIS 12-month cumulative series
   const qrisMonthly = qrisPrice * qrisFreq * 4
-  const qrisPct500 = Math.round((qrisMonthly / 500_000) * 100)
-  const qrisPct800 = Math.round((qrisMonthly / 800_000) * 100)
-  const sunkOrigNum = Math.max(0, Number(sunkOrig) || 0)
-  const sunkAddonNum = Math.max(0, Number(sunkAddon) || 0)
+  const qrisSeries = useMemo(() => {
+    const pts = []
+    let burn = 0
+    let saved = 0
+    for (let m = 0; m <= 12; m++) {
+      pts.push({ m, burn: Math.round(burn), saved: Math.round(saved) })
+      burn += qrisMonthly
+      saved = (saved + qrisMonthly) * (1 + 0.04 / 12)
+    }
+    return pts
+  }, [qrisMonthly])
+  const qrisMaxY = Math.max(100000, qrisSeries[12]?.saved || qrisMonthly * 12)
+
+  // Sunk cost & Time cost math
+  const sunkOrigNum = Math.max(0, toMinor(sunkOrig || '0', baseCurrency))
+  const sunkAddonNum = Math.max(0, toMinor(sunkAddon || '0', baseCurrency))
   const sunkRatio = sunkOrigNum > 0 ? Math.round((sunkAddonNum / sunkOrigNum) * 100) : 0
   const timeCost = Math.max(0, Number(satHours) || 0) * 25_000
+  const satPriceNum = Math.max(0, toMinor(satPrice || '0', baseCurrency))
+
+  const filteredRules = PRACTICAL_RULES.filter((r) => {
+    const done = Boolean(checkedRules[r.id])
+    if (habitFilter === 'done') return done
+    if (habitFilter === 'todo') return !done
+    return true
+  })
+
+  const moduleCards: { num: string; tabId: LabTab; title: string; sub: string; bg: string; text: string }[] = [
+    {
+      num: '01',
+      tabId: 'drills',
+      title: bi('Latihan Kasus', 'Case Drills'),
+      sub: `${drillsCompleted}/${SCENARIO_DRILLS.length} ${bi('selesai', 'done')}`,
+      bg: 'var(--tile-mint-bg)',
+      text: 'var(--tile-mint-ink)',
+    },
+    {
+      num: '02',
+      tabId: 'split',
+      title: bi('Bagi Uang', 'Payday Split'),
+      sub: bi('55/15 atau Custom', 'Preset or Custom'),
+      bg: 'var(--tile-sky-bg)',
+      text: 'var(--tile-sky-ink)',
+    },
+    {
+      num: '03',
+      tabId: 'sim',
+      title: bi('Uji Belanja', 'Spend Test'),
+      sub: bi('4 kalkulator', '4 live tools'),
+      bg: 'var(--tile-peach-bg)',
+      text: 'var(--tile-peach-ink)',
+    },
+  ]
 
   return (
-    <div className="flex flex-col gap-6">
-      <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed">
-        {bi(
-          'Langsung praktik tanpa baca teori panjang. Bagi pemasukan ke 4 pos sekali klik, uji rencana belanja, atau pantau skor kebiasaanmu.',
-          'Hands-on tools instead of theory walls. Split income in 1 click, sanity-check purchases, and track your habits.',
-        )}
-      </p>
+    <div className="flex flex-col gap-5 sm:gap-6">
+      {/* HALO LAB Filko + Shakuro Studio Hero */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-7 surface-card p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold px-2.5 py-1 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
+                <Gamepad2 size={13} aria-hidden="true" />
+                {bi('Lab Praktik Interaktif', 'Interactive Practice Lab')}
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold font-mono-num px-2.5 py-1 rounded-full bg-[var(--bg-subtle)] text-[var(--ink-primary)]">
+                <Flame size={13} className="text-[#D94E5A]" aria-hidden="true" />
+                {masteryScore}/100 · {masteryLabel}
+              </span>
+            </div>
 
-      {/* 3-Tab Segmented Navigation */}
-      <div data-tour="learn-tabs" className="flex flex-wrap gap-2" role="tablist" aria-label={bi('Menu lab praktik', 'Practice lab sections')}>
-        {(
-          [
-            { id: 'split', label: bi('Bagi Pemasukan', 'Payday Splitter'), Icon: Wallet },
-            { id: 'sim', label: bi('Simulator Keputusan', 'Decision Lab'), Icon: FlaskConical },
-            { id: 'rules', label: bi('Checklist & Skor', 'Checklist & Score'), Icon: Target },
-          ] as const
-        ).map(({ id, label, Icon }) => {
-          const active = tab === id
-          return (
+            <div>
+              <h2 className="text-[22px] sm:text-[26px] font-bold tracking-[-0.03em] text-[var(--ink-primary)] leading-tight m-0">
+                {bi('Latih insting uangmu dalam 2 menit', 'Train smarter money moves in 2 minutes')}
+              </h2>
+              <p className="text-[13px] text-[var(--ink-secondary)] mt-1.5 m-0 leading-relaxed max-w-[560px]">
+                {bi(
+                  'Bukan buku teori. Pilih skenario nyata, lihat grafik akibatnya dalam Rupiah, lalu terapkan langsung ke pos anggaramu.',
+                  'Skip dry textbooks. Pick real scenarios, inspect exact Rupiah outcomes on live charts, and apply them directly.',
+                )}
+              </p>
+            </div>
+
+            {/* Live Progress Bar */}
+            <div className="flex flex-col gap-1.5 pt-1">
+              <div className="flex items-center justify-between text-[11.5px]">
+                <span className="font-semibold text-[var(--ink-secondary)]">
+                  {bi('Skor Praktik KasKu', 'KasKu Practice Score')}
+                </span>
+                <span className="font-mono-num font-bold text-[var(--accent-primary)]">
+                  {masteryScore}%
+                </span>
+              </div>
+              <div className="h-[8px] rounded-full bg-[var(--bar-track-bg)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#2EC37C] transition-[width] duration-300 ease-out"
+                  style={{ width: `${masteryScore}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 3 Numbered Tactile Module Cards (Filko 01-03 inspired) */}
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+            {moduleCards.map((mc) => {
+              const active = tab === mc.tabId
+              return (
+                <button
+                  key={mc.num}
+                  type="button"
+                  onClick={() => setTab(mc.tabId)}
+                  className={`rounded-[16px] p-3 sm:p-3.5 text-left border cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 flex flex-col justify-between gap-2.5 ${
+                    active ? 'border-[var(--ink-primary)] ring-1 ring-[var(--ink-primary)]/15' : 'border-[var(--border-hairline)]'
+                  }`}
+                  style={{ background: mc.bg }}
+                >
+                  <span className="text-[11px] font-bold font-mono-num" style={{ color: mc.text }}>
+                    {mc.num}
+                  </span>
+                  <div>
+                    <div className="text-[12.5px] sm:text-[13.5px] font-bold text-[var(--ink-primary)] leading-snug">
+                      {mc.title}
+                    </div>
+                    <div className="text-[10.5px] sm:text-[11px] font-medium mt-0.5" style={{ color: mc.text }}>
+                      {mc.sub}
+                    </div>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Right: Studio 3D Showcase Card */}
+        <div className="lg:col-span-5 flex">
+          <TiltCard3D maxTilt={6} wrapClassName="w-full flex" className="w-full rounded-[24px]">
+            <div
+              className="w-full h-full stage-emerald-dark rounded-[24px] p-4 sm:p-5 flex flex-col justify-between gap-3 [transform-style:preserve-3d]"
+              style={{ background: '#0B110F' }}
+            >
+              <div className="kasku-3d-z1 flex items-center justify-between gap-2 relative z-10">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-white/65">
+                  {bi('Kit Praktik 3D', '3D Practice Kit')}
+                </span>
+                <span className="text-[11px] font-mono-num font-bold px-2.5 py-0.5 rounded-full bg-[#2EC37C]/20 text-[#86EFAC] border border-[#2EC37C]/35">
+                  {drillsOptimal}/{SCENARIO_DRILLS.length} {bi('Optimal', 'Optimal')}
+                </span>
+              </div>
+
+              <div className="kasku-3d-z2 relative rounded-[18px] overflow-hidden aspect-[16/10] lg:h-[212px] lg:aspect-auto bg-[#0B110F]">
+                <img
+                  src={lab3dImg}
+                  alt={bi('Toolkit praktik keuangan 3D', '3D finance practice toolkit')}
+                  className="w-full h-full object-cover object-center select-none pointer-events-none"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background: 'radial-gradient(ellipse 75% 75% at 50% 50%, transparent 52%, rgba(11,17,15,0.62) 100%)',
+                  }}
+                />
+              </div>
+
+              <div className="kasku-3d-z3 grid grid-cols-3 gap-2 relative z-10">
+                <div className="rounded-[12px] bg-[#141D1A] border border-white/10 px-2.5 py-2 text-center">
+                  <div className="text-[13px] font-bold font-mono-num text-white">{drillsCompleted}/{SCENARIO_DRILLS.length}</div>
+                  <div className="text-[10px] text-white/60">{bi('Kasus', 'Cases')}</div>
+                </div>
+                <div className="rounded-[12px] bg-[#141D1A] border border-white/10 px-2.5 py-2 text-center">
+                  <div className="text-[13px] font-bold font-mono-num text-[#86EFAC]">{checkinStreak} {bi('mgg', 'wk')}</div>
+                  <div className="text-[10px] text-white/60">Streak</div>
+                </div>
+                <div className="rounded-[12px] bg-[#141D1A] border border-white/10 px-2.5 py-2 text-center">
+                  <div className="text-[12.5px] font-bold font-mono-num text-white truncate money-val">
+                    {formatCompact(coolingSaved, baseCurrency, lang)}
+                  </div>
+                  <div className="text-[10px] text-white/60">{bi('Hemat 48j', 'Saved 48h')}</div>
+                </div>
+              </div>
+            </div>
+          </TiltCard3D>
+        </div>
+      </section>
+
+      {/* Centered Finstack Tab Strip */}
+      <div className="flex items-center justify-center w-full">
+        <div
+          data-tour="learn-tabs"
+          role="tablist"
+          aria-label={bi('Menu lab praktik', 'Practice lab sections')}
+          className="finstack-tab-strip"
+        >
+          {(
+            [
+              { id: 'drills' as LabTab, label: bi('Latihan Kasus', 'Case Drills'), short: bi('Kasus', 'Cases'), Icon: Gamepad2 },
+              { id: 'split' as LabTab, label: bi('Bagi Pemasukan', 'Payday Split'), short: bi('Bagi', 'Split'), Icon: Wallet },
+              { id: 'sim' as LabTab, label: bi('Uji Belanja', 'Spend Test'), short: bi('Uji', 'Test'), Icon: FlaskConical },
+              { id: 'rules' as LabTab, label: bi('Kebiasaan & Skor', 'Habits & Score'), short: bi('Skor', 'Habits'), Icon: Target },
+            ]
+          ).map(({ id, label, short, Icon }) => (
             <button
               key={id}
               type="button"
               role="tab"
-              aria-selected={active}
+              aria-selected={tab === id}
               onClick={() => setTab(id)}
-              className={`btn rounded-full text-[13px] ${active ? 'btn-primary' : 'btn-secondary'}`}
+              className="finstack-tab-pill"
             >
-              <Icon size={15} aria-hidden="true" />
-              <span>{label}</span>
+              <Icon size={14} aria-hidden="true" />
+              <span className="sm:hidden">{short}</span>
+              <span className="hidden sm:inline">{label}</span>
             </button>
-          )
-        })}
+          ))}
+        </div>
       </div>
 
-      {/* TAB 1: Live Payday & Surplus Auto-Splitter */}
+      {/* TAB 1: Interactive Scenario Drills */}
+      {tab === 'drills' && (
+        <div data-tour="learn-content" key="drills" className="kasku-tab-enter grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Active Case Stage */}
+          <section className="lg:col-span-8 surface-card p-5 sm:p-6 flex flex-col gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
+                  {lang === 'en' ? activeDrill.tagEn : activeDrill.tagId}
+                </span>
+                <span className="text-[11px] font-mono-num text-[var(--ink-muted)]">
+                  {bi('Kasus', 'Case')} {drillIdx + 1}/{SCENARIO_DRILLS.length} · {lang === 'en' ? activeDrill.durationEn : activeDrill.durationId}
+                </span>
+              </div>
+              {pickedOption && (
+                <button
+                  type="button"
+                  onClick={resetCurrentDrill}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  <RotateCcw size={13} aria-hidden="true" />
+                  {bi('Ulangi', 'Retry')}
+                </button>
+              )}
+            </div>
+
+            <div>
+              <h3 className="text-[19px] sm:text-[21px] font-bold text-[var(--ink-primary)] tracking-[-0.02em] m-0">
+                {lang === 'en' ? activeDrill.titleEn : activeDrill.titleId}
+              </h3>
+              <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed mt-2 m-0">
+                {lang === 'en' ? activeDrill.situationEn : activeDrill.situationId}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              {activeDrill.options.map((opt, idx) => {
+                const letter = String.fromCharCode(65 + idx)
+                const selected = pickedOptionId === opt.id
+                const showResult = Boolean(pickedOption)
+                const cls = selected
+                  ? opt.isOptimal
+                    ? 'bg-[var(--pos-bg)] border-[var(--pos-bar)] text-[var(--ink-primary)]'
+                    : 'bg-[var(--neg-bg)] border-[var(--neg-bar)] text-[var(--ink-primary)]'
+                  : showResult && opt.isOptimal
+                  ? 'bg-[var(--pos-bg)]/55 border-[var(--pos-border)] text-[var(--ink-primary)]'
+                  : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[var(--ink-primary)]'
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => chooseDrillOption(activeDrill.id, opt.id)}
+                    className={`w-full text-left p-4 rounded-[14px] border cursor-pointer transition-colors flex items-start gap-3 ${cls}`}
+                  >
+                    <span
+                      className={`w-7 h-7 rounded-full text-[12px] font-bold flex items-center justify-center shrink-0 mt-0.5 ${
+                        selected
+                          ? opt.isOptimal
+                            ? 'bg-[#22A055] text-white'
+                            : 'bg-[#D94E5A] text-white'
+                          : 'bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {selected && opt.isOptimal ? <Check size={14} /> : letter}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[13.5px] font-semibold leading-snug block">
+                        {lang === 'en' ? opt.labelEn : opt.labelId}
+                      </span>
+                      {showResult && opt.isOptimal && !selected && (
+                        <span className="text-[11px] font-bold text-[var(--pos-text)] mt-1 inline-block">
+                          {bi('Langkah paling aman', 'Best move')}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {pickedOption && (
+              <div className="kasku-popover-enter flex flex-col gap-4 pt-3 border-t border-[var(--border-hairline)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {pickedOption.isOptimal ? (
+                      <CheckCircle2 size={18} className="text-[var(--pos-bar)] shrink-0" aria-hidden="true" />
+                    ) : (
+                      <AlertTriangle size={18} className="text-[var(--neg-bar)] shrink-0" aria-hidden="true" />
+                    )}
+                    <h4 className="text-[15px] font-bold text-[var(--ink-primary)] m-0">
+                      {lang === 'en' ? pickedOption.verdictTitleEn : pickedOption.verdictTitleId}
+                    </h4>
+                  </div>
+                  <span
+                    className={`text-[11.5px] font-bold font-mono-num px-2.5 py-0.5 rounded-full ${
+                      pickedOption.isOptimal
+                        ? 'bg-[var(--pos-bg)] text-[var(--pos-text)]'
+                        : 'bg-[var(--neg-bg)] text-[var(--neg-text)]'
+                    }`}
+                  >
+                    {lang === 'en' ? pickedOption.deltaLabelEn : pickedOption.deltaLabelId}
+                  </span>
+                </div>
+
+                <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed m-0">
+                  {lang === 'en' ? pickedOption.feedbackEn : pickedOption.feedbackId}
+                </p>
+
+                <DrillConsequenceChart bars={pickedOption.bars} lang={lang} />
+
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                  <div className="flex flex-wrap gap-2">
+                    {pickedOption.actionKind === 'park' && (
+                      <button
+                        type="button"
+                        disabled={parkBusy}
+                        onClick={() =>
+                          parkQuickItem(
+                            pickedOption.actionItemName || activeDrill.titleId,
+                            baseCurrency === 'IDR' ? (pickedOption.actionAmountIdr || activeDrill.amountIdr) : Math.max(500, Math.round((pickedOption.actionAmountIdr || 250000) / 150)),
+                            bi('Diparkir dari Latihan Kasus Lab Praktik', 'Parked from Practice Lab drill'),
+                          )
+                        }
+                        className="btn btn-secondary rounded-full min-h-[36px] text-xs"
+                      >
+                        <Clock size={14} aria-hidden="true" />
+                        {bi('Coba Parkir 48 Jam', 'Try 48h Pause')}
+                      </button>
+                    )}
+                    {pickedOption.actionKind === 'split' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSplitMode('bonus')
+                          setSplitAmt(baseCurrency === 'IDR' ? String(pickedOption.actionAmountIdr || 1000000) : '100')
+                          setTab('split')
+                        }}
+                        className="btn btn-secondary rounded-full min-h-[36px] text-xs"
+                      >
+                        <Wallet size={14} aria-hidden="true" />
+                        {bi('Buka di Bagi Pemasukan', 'Open in Payday Split')}
+                      </button>
+                    )}
+                    {pickedOption.actionKind === 'budgets' && (
+                      <button type="button" onClick={() => onNavigate('budgets')} className="btn btn-secondary rounded-full min-h-[36px] text-xs">
+                        {bi('Atur Anggaran', 'Open Budgets')}
+                        <ArrowUpRight size={13} aria-hidden="true" />
+                      </button>
+                    )}
+                    {pickedOption.actionKind === 'debts' && (
+                      <button type="button" onClick={() => onNavigate('debts')} className="btn btn-secondary rounded-full min-h-[36px] text-xs">
+                        {bi('Simulasi PayLater', 'PayLater Simulator')}
+                        <ArrowUpRight size={13} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setDrillIdx((i) => (i + 1) % SCENARIO_DRILLS.length)}
+                    className="btn btn-primary rounded-full min-h-[36px] text-xs px-4"
+                  >
+                    <span>{bi('Kasus Berikutnya', 'Next Case')}</span>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Right Queue Rail */}
+          <aside className="lg:col-span-4 surface-card p-5 flex flex-col gap-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[14.5px] font-bold text-[var(--ink-primary)] m-0">
+                {bi('Daftar Kasus', 'Case Queue')}
+              </h3>
+              <span className="text-xs font-mono-num font-bold text-[var(--accent-primary)]">
+                {drillsCompleted}/{SCENARIO_DRILLS.length}
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              {SCENARIO_DRILLS.map((d, idx) => {
+                const ans = drillAnswers[d.id]
+                const isDone = Boolean(ans)
+                const isBest = d.options.some((o) => o.id === ans && o.isOptimal)
+                const isAct = idx === drillIdx
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setDrillIdx(idx)}
+                    className={`w-full text-left p-3 rounded-[14px] border cursor-pointer transition-colors flex items-center gap-3 ${
+                      isAct
+                        ? 'bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] border-transparent shadow-[var(--shadow-active)]'
+                        : 'bg-[var(--bg-canvas)] text-[var(--ink-primary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <span
+                      className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                        isDone
+                          ? isBest
+                            ? 'bg-[#2EC37C] text-[#0E0F12]'
+                            : 'bg-[#E8960C] text-white'
+                          : isAct
+                          ? 'bg-white/15 text-white'
+                          : 'bg-[var(--bg-surface)] text-[var(--ink-muted)] border border-[var(--border-hairline)]'
+                      }`}
+                    >
+                      {isDone ? <Check size={12} /> : idx + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[12.5px] font-semibold truncate">
+                        {lang === 'en' ? d.titleEn : d.titleId}
+                      </div>
+                      <div className={`text-[10.5px] ${isAct ? 'opacity-75' : 'text-[var(--ink-muted)]'}`}>
+                        {lang === 'en' ? d.tagEn : d.tagId}
+                        {isDone ? (isBest ? bi(' · Tepat', ' · Optimal') : bi(' · Dicoba', ' · Tried')) : ''}
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* TAB 2: Live Payday & Surplus Auto-Splitter with Donut + Custom % */}
       {tab === 'split' && (
-        <section data-tour="learn-content" className="kasku-tab-enter surface-card p-6 flex flex-col gap-5">
+        <section data-tour="learn-content" key="split" className="kasku-tab-enter surface-card p-5 sm:p-6 flex flex-col gap-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-[var(--ink-primary)]">
+              <h2 className="text-lg font-bold text-[var(--ink-primary)] m-0">
                 {bi('Bagi Pemasukan Otomatis', 'Auto-Split Payday & Bonus')}
               </h2>
-              <p className="text-xs text-[var(--ink-muted)] mt-1 leading-relaxed">
+              <p className="text-xs text-[var(--ink-muted)] mt-1 m-0 leading-relaxed">
                 {bi(
-                  'Masukkan gaji bulanan atau bonus proyek, lihat pembagiannya, lalu catat & alokasikan langsung ke KasKu.',
-                  'Enter a paycheck or bonus, preview the split, and record + allocate it directly.',
+                  'Masukkan gaji bulanan atau bonus, atur rasio sendiri bila perlu, lalu catat & terapkan ke 4 pos sekaligus.',
+                  'Enter a paycheck or bonus, customize percentages if needed, and log + allocate in one submit.',
                 )}
               </p>
             </div>
-            <div className="seg-group rounded-full" role="group" aria-label={bi('Mode pembagian', 'Split mode')}>
+            <div className="seg-group rounded-full p-[3px]" role="group" aria-label={bi('Mode pembagian', 'Split mode')}>
               <button type="button" className="seg-btn rounded-full" aria-pressed={splitMode === 'monthly'} onClick={() => setSplitMode('monthly')}>
-                {bi('Gaji Bulanan', 'Monthly')}
+                {bi('Bulanan', 'Monthly')}
               </button>
               <button type="button" className="seg-btn rounded-full" aria-pressed={splitMode === 'bonus'} onClick={() => setSplitMode('bonus')}>
-                {bi('Bonus 50/30/20', 'Bonus 50/30/20')}
+                {bi('Bonus 50/30/20', 'Bonus')}
+              </button>
+              <button type="button" className="seg-btn rounded-full" aria-pressed={splitMode === 'custom'} onClick={() => setSplitMode('custom')}>
+                Custom %
               </button>
             </div>
           </div>
 
-          <form onSubmit={handleApplySplit} noValidate className="flex flex-col gap-5">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label htmlFor="split-amt" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-2">
-                  {bi('Nominal Masuk', 'Income Amount')} ({baseCurrency})
-                </label>
-                <MoneyInput
-                  id="split-amt"
-                  currency={baseCurrency}
-                  value={splitAmt}
-                  onChange={setSplitAmt}
-                  className="input-field font-mono-num text-base font-bold"
-                />
+          <form onSubmit={handleApplySplit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-7 flex flex-col gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="split-amt" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                    {bi('Nominal Masuk', 'Income Amount')} ({baseCurrency})
+                  </label>
+                  <MoneyInput
+                    id="split-amt"
+                    currency={baseCurrency}
+                    value={splitAmt}
+                    onChange={setSplitAmt}
+                    className="input-field font-mono-num text-base font-bold"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="split-wallet" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                    {bi('Masuk ke Dompet', 'Deposit to Wallet')}
+                  </label>
+                  <CustomSelect
+                    id="split-wallet"
+                    value={splitWalletId || activeAccounts[0]?.id || ''}
+                    onChange={setSplitWalletId}
+                    ariaLabel={bi('Dompet tujuan', 'Target wallet')}
+                    options={activeAccounts.map((a) => ({
+                      value: a.id,
+                      label: localizeAccountName(a.name, lang),
+                      meta: a.currency,
+                    }))}
+                  />
+                </div>
               </div>
+
               <div>
-                <label htmlFor="split-wallet" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-2">
-                  {bi('Masuk ke Dompet', 'Deposit to Wallet')}
-                </label>
-                <CustomSelect
-                  id="split-wallet"
-                  value={splitWalletId || activeAccounts[0]?.id || ''}
-                  onChange={setSplitWalletId}
-                  ariaLabel={bi('Dompet tujuan', 'Target wallet')}
-                  options={activeAccounts.map((a) => ({
-                    value: a.id,
-                    label: localizeAccountName(a.name, lang),
-                    meta: a.currency,
-                  }))}
-                />
-              </div>
-              <div>
-                <label htmlFor="split-note" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-2">
+                <label htmlFor="split-note" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
                   {bi('Catatan (opsional)', 'Note (optional)')}
                 </label>
                 <input
                   id="split-note"
                   value={splitNote}
                   onChange={(e) => setSplitNote(e.target.value)}
-                  placeholder={splitMode === 'monthly' ? bi('Uang bulanan', 'Monthly paycheck') : bi('Honor proyek', 'Freelance bonus')}
+                  placeholder={splitMode === 'bonus' ? bi('Honor proyek / THR', 'Freelance bonus') : bi('Uang bulanan', 'Monthly paycheck')}
                   className="input-field"
                 />
               </div>
-            </div>
 
-            {/* Live Allocation Preview */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {splitMode === 'monthly' && (
-                <div className="p-4 rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
-                  <div className="text-[11.5px] font-semibold text-[var(--ink-secondary)]">{bi('55% Wajib', '55% Essentials')}</div>
-                  <div className="text-lg font-bold font-mono-num text-[var(--ink-primary)] mt-1 money-val">
-                    {formatMoney(alloc.needs, baseCurrency, lang)}
+              {splitMode === 'custom' && (
+                <div className="rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-3.5">
+                  <RangeSlider
+                    id="cust-needs"
+                    label={bucketMeta.needs.label}
+                    valueText={`${customNeedsPct}%`}
+                    min={0}
+                    max={80}
+                    step={5}
+                    value={customNeedsPct}
+                    onChange={(v) => {
+                      const maxAllowed = 100 - customEduPct - customHedonPct
+                      setCustomNeedsPct(Math.min(v, maxAllowed))
+                    }}
+                  />
+                  <RangeSlider
+                    id="cust-edu"
+                    label={bucketMeta.education.label}
+                    valueText={`${customEduPct}%`}
+                    min={0}
+                    max={50}
+                    step={5}
+                    value={customEduPct}
+                    onChange={(v) => {
+                      const maxAllowed = 100 - customNeedsPct - customHedonPct
+                      setCustomEduPct(Math.min(v, maxAllowed))
+                    }}
+                  />
+                  <RangeSlider
+                    id="cust-hedon"
+                    label={bucketMeta.hedon.label}
+                    valueText={`${customHedonPct}%`}
+                    min={0}
+                    max={50}
+                    step={5}
+                    value={customHedonPct}
+                    onChange={(v) => {
+                      const maxAllowed = 100 - customNeedsPct - customEduPct
+                      setCustomHedonPct(Math.min(v, maxAllowed))
+                    }}
+                  />
+                  <div className="flex items-center justify-between text-xs pt-2 border-t border-[var(--border-hairline)]">
+                    <span className="font-semibold text-[var(--ink-secondary)]">{bi('Otomatis masuk Tabungan', 'Auto Savings slice')}</span>
+                    <span className="font-mono-num font-bold text-[var(--pos-text)]">{customSavingsPct}%</span>
                   </div>
                 </div>
               )}
-              <div className="p-4 rounded-[14px] bg-[var(--pos-bg)] border border-[var(--pos-border)]">
-                <div className="text-[11.5px] font-semibold text-[var(--pos-text)]">{bi('Darurat Cair', 'Liquid Emergency')}</div>
-                <div className="text-lg font-bold font-mono-num text-[var(--ink-primary)] mt-1 money-val">
-                  {formatMoney(alloc.emergency, baseCurrency, lang)}
-                </div>
-              </div>
-              <div className="p-4 rounded-[14px] bg-[var(--accent-primary-soft)] border border-[var(--accent-primary-border)]">
-                <div className="text-[11.5px] font-semibold text-[var(--accent-primary)]">{bi('Target Kunci', 'Locked Goal')}</div>
-                <div className="text-lg font-bold font-mono-num text-[var(--ink-primary)] mt-1 money-val">
-                  {formatMoney(alloc.locked, baseCurrency, lang)}
-                </div>
-              </div>
-              <div className="p-4 rounded-[14px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
-                <div className="text-[11.5px] font-semibold text-[var(--ink-secondary)]">
-                  {splitMode === 'monthly' ? bi('15% Belajar & Alat', '15% Growth') : bi('30% Belajar & Alat', '30% Growth')}
-                </div>
-                <div className="text-lg font-bold font-mono-num text-[var(--ink-primary)] mt-1 money-val">
-                  {formatMoney(alloc.education, baseCurrency, lang)}
-                </div>
-              </div>
-              <div className="p-4 rounded-[14px] bg-[var(--warn-bg)] border border-[var(--warn-border)]">
-                <div className="text-[11.5px] font-semibold text-[var(--warn-text)]">
-                  {splitMode === 'monthly' ? bi('15% Hedon', '15% Fun') : bi('20% Hedon Aman', '20% Guilt-Free Fun')}
-                </div>
-                <div className="text-lg font-bold font-mono-num text-[var(--ink-primary)] mt-1 money-val">
-                  {formatMoney(alloc.hedon, baseCurrency, lang)}
-                </div>
-              </div>
-            </div>
 
-            <div className="p-4 rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-col gap-3.5">
-              {splitMode === 'monthly' && (
+              <div className="p-4 rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-col gap-3">
+                {splitMode !== 'bonus' && (
+                  <ToggleSwitch
+                    checked={applyBudgets}
+                    onChange={setApplyBudgets}
+                    size="sm"
+                    label={bi('Perbarui batas 4 pos bulan ini otomatis', 'Update this month’s 4 bucket limits automatically')}
+                  />
+                )}
                 <ToggleSwitch
-                  checked={applyBudgets}
-                  onChange={setApplyBudgets}
+                  checked={applySavingsJars}
+                  onChange={setApplySavingsJars}
                   size="sm"
-                  label={bi('Perbarui batas 4 pos bulan ini otomatis', 'Update this month’s 4 bucket limits automatically')}
+                  label={bi('Tambahkan porsi Tabungan ke Darurat Cair & Target Kunci', 'Add Savings share into Emergency & Locked Goal jars')}
                 />
-              )}
-              <ToggleSwitch
-                checked={applySavingsJars}
-                onChange={setApplySavingsJars}
-                size="sm"
-                label={bi('Tambahkan porsi Tabungan ke Darurat Cair & Target Kunci', 'Add Savings share into Emergency & Locked Goal jars')}
-              />
+              </div>
+
+              {splitErr && <div role="alert" className="text-xs font-medium text-[var(--neg-text)] bg-[var(--neg-bg)] px-3.5 py-2.5 rounded-[10px]">{splitErr}</div>}
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button type="button" className="btn btn-ghost text-xs" onClick={() => onNavigate('budgets')}>
+                  <span>{bi('Lihat halaman Anggaran', 'Open Budgets')}</span>
+                  <ArrowUpRight size={14} aria-hidden="true" />
+                </button>
+                <button type="submit" className="btn btn-primary rounded-full px-6" disabled={splitBusy}>
+                  <Check size={16} aria-hidden="true" />
+                  <span>{splitBusy ? bi('Memproses...', 'Applying...') : bi('Catat & Terapkan', 'Log & Apply')}</span>
+                </button>
+              </div>
             </div>
 
-            {splitErr && <div role="alert" className="text-xs font-medium text-[var(--neg-text)] bg-[var(--neg-bg)] px-3.5 py-2.5 rounded-[10px]">{splitErr}</div>}
+            {/* Right: Live Finstack Donut + Breakdown */}
+            <div className="lg:col-span-5 rounded-[18px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-5 flex flex-col gap-4">
+              <SplitDonutSvg
+                slices={[
+                  { key: 'needs', label: bucketMeta.needs.label, value: alloc.needs, color: bucketMeta.needs.color },
+                  { key: 'education', label: bucketMeta.education.label, value: alloc.education, color: bucketMeta.education.color },
+                  { key: 'hedon', label: bucketMeta.hedon.label, value: alloc.hedon, color: bucketMeta.hedon.color },
+                  { key: 'savings', label: bucketMeta.savings.label, value: alloc.savings, color: bucketMeta.savings.color },
+                ]}
+                totalLabel={bi('Total Dibagi', 'Total Split')}
+                totalText={formatCompact(splitMinor, baseCurrency, lang)}
+              />
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button type="button" className="btn btn-ghost text-xs" onClick={() => onNavigate('budgets')}>
-                <span>{bi('Lihat halaman Anggaran', 'Open Budgets')}</span>
-                <ArrowUpRight size={14} aria-hidden="true" />
-              </button>
-              <button type="submit" className="btn btn-primary rounded-full px-6" disabled={splitBusy}>
-                <Check size={16} aria-hidden="true" />
-                <span>{splitBusy ? bi('Memproses...', 'Applying...') : bi('Catat Pemasukan & Terapkan', 'Log Income & Apply')}</span>
-              </button>
+              {/* Stacked Proportional Bar */}
+              <div className="h-[10px] rounded-full overflow-hidden flex bg-[var(--bar-track-bg)]">
+                {alloc.pcts.needs > 0 && <div style={{ width: `${alloc.pcts.needs}%`, backgroundColor: bucketMeta.needs.color }} />}
+                {alloc.pcts.edu > 0 && <div style={{ width: `${alloc.pcts.edu}%`, backgroundColor: bucketMeta.education.color }} />}
+                {alloc.pcts.hedon > 0 && <div style={{ width: `${alloc.pcts.hedon}%`, backgroundColor: bucketMeta.hedon.color }} />}
+                {alloc.pcts.sav > 0 && <div style={{ width: `${alloc.pcts.sav}%`, backgroundColor: bucketMeta.savings.color }} />}
+              </div>
+
+              <div className="space-y-2 text-xs">
+                {splitMode !== 'bonus' && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 font-semibold text-[var(--ink-secondary)]">
+                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: bucketMeta.needs.color }} />
+                      {alloc.pcts.needs}% {bucketMeta.needs.label}
+                    </span>
+                    <span className="font-mono-num font-bold text-[var(--ink-primary)] money-val">
+                      {formatMoney(alloc.needs, baseCurrency, lang)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 font-semibold text-[var(--ink-secondary)]">
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: bucketMeta.education.color }} />
+                    {alloc.pcts.edu}% {bucketMeta.education.label}
+                  </span>
+                  <span className="font-mono-num font-bold text-[var(--ink-primary)] money-val">
+                    {formatMoney(alloc.education, baseCurrency, lang)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 font-semibold text-[var(--ink-secondary)]">
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: bucketMeta.hedon.color }} />
+                    {alloc.pcts.hedon}% {bucketMeta.hedon.label}
+                  </span>
+                  <span className="font-mono-num font-bold text-[var(--ink-primary)] money-val">
+                    {formatMoney(alloc.hedon, baseCurrency, lang)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)]">
+                  <span className="inline-flex items-center gap-2 font-semibold text-[var(--pos-text)]">
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: bucketMeta.savings.color }} />
+                    {alloc.pcts.sav}% {bucketMeta.savings.label}
+                  </span>
+                  <span className="font-mono-num font-bold text-[var(--pos-text)] money-val">
+                    {formatMoney(alloc.savings, baseCurrency, lang)}
+                  </span>
+                </div>
+                <div className="pl-4 text-[11px] font-mono-num text-[var(--ink-muted)] flex justify-between">
+                  <span>{bi('Darurat Cair', 'Emergency')}</span>
+                  <span>{formatCompact(alloc.emergency, baseCurrency, lang)}</span>
+                </div>
+                <div className="pl-4 text-[11px] font-mono-num text-[var(--ink-muted)] flex justify-between">
+                  <span>{bi('Target Kunci', 'Locked Goal')}</span>
+                  <span>{formatCompact(alloc.locked, baseCurrency, lang)}</span>
+                </div>
+              </div>
             </div>
           </form>
         </section>
       )}
 
-      {/* TAB 2: Interactive Decision Lab */}
+      {/* TAB 3: Interactive 4-Tool Decision Sandbox */}
       {tab === 'sim' && (
-        <div data-tour="learn-content" className="kasku-tab-enter grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* Interactive Buy vs Park Tester */}
-          <section className="surface-card p-6 flex flex-col gap-4">
-            <div>
-              <h3 className="text-base font-bold text-[var(--ink-primary)]">
-                {bi('1. Tes Beli vs Parkir 48 Jam', '1. Buy vs 48h Pause Tester')}
-              </h3>
-              <p className="text-xs text-[var(--ink-muted)] mt-1">
-                {bi('Uji cepat barang teknis atau keinginan sebelum checkout.', 'Sanity-check any tempting upgrade before checkout.')}
-              </p>
-            </div>
+        <div data-tour="learn-content" key="sim" className="kasku-tab-enter flex flex-col gap-4">
+          <div className="flex flex-wrap gap-2" role="group" aria-label={bi('Pilih alat uji', 'Choose simulator tool')}>
+            {(
+              [
+                { id: 'buy' as SimTool, label: bi('Beli vs 48 Jam', 'Buy vs 48h') },
+                { id: 'qris' as SimTool, label: bi('Efek QRIS 12 Bln', 'QRIS 12-Mo Curve') },
+                { id: 'addon' as SimTool, label: bi('Batas Aksesori 35%', '35% Add-On Cap') },
+                { id: 'time' as SimTool, label: bi('Biaya Waktu Scroll', 'Research Time') },
+              ]
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={simTool === t.id}
+                onClick={() => setSimTool(t.id)}
+                className={`btn rounded-full min-h-[34px] text-xs px-4 ${
+                  simTool === t.id ? 'btn-primary' : 'btn-secondary'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="lab-item" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Barang incaran', 'Item name')}</label>
-                <input id="lab-item" value={itemName} onChange={(e) => setItemName(e.target.value)} placeholder={bi('Router Wi-Fi 6 / TWS', 'Wi-Fi 6 Router / Earbuds')} className="input-field" />
-              </div>
-              <div>
-                <label htmlFor="lab-price" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Harga', 'Price')} ({baseCurrency})</label>
-                <MoneyInput id="lab-price" currency={baseCurrency} value={itemPrice} onChange={setItemPrice} />
-              </div>
-            </div>
-
-            <div className="rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-3">
-              <ToggleSwitch
-                checked={oldWorks}
-                onChange={setOldWorks}
-                size="sm"
-                label={bi('Barang lama masih jalan normal?', 'Does your current one still work?')}
-              />
-              <ToggleSwitch
-                checked={blocksWork}
-                onChange={setBlocksWork}
-                size="sm"
-                label={bi('Beneran nghambat tugas atau kerja minggu ini?', 'Is it blocking real work this week?')}
-              />
-            </div>
-
-            <div className={`rounded-[12px] p-4 flex flex-col gap-2 text-xs leading-relaxed ${buyBucket === 'hedon' ? 'bg-[var(--warn-bg)] text-[var(--warn-text)]' : 'bg-[var(--pos-bg)] text-[var(--pos-text)]'}`}>
-              <div className="font-bold text-[13px]">
-                {buyBucket === 'hedon'
-                  ? bi('Hasil: Masuk pos Hedon (Tahan dulu 48 jam)', 'Result: Counts as Fun (Pause 48h first)')
-                  : bi('Hasil: Sah masuk Belajar & Kerja', 'Result: Valid Growth / Work buy')}
-              </div>
-              <p className="text-[var(--ink-primary)]/85">
-                {buyBucket === 'hedon'
-                  ? bi('Kalau alat lama masih berfungsi, anggap ini keinginan spek. Parkir dulu biar nggak nyesel.', 'Since your current setup still works, park it for 48 hours to avoid buyer’s remorse.')
-                  : bi('Ada hambatan nyata yang perlu dibereskan. Tetap cek sisa saldo pos Belajarmu dulu.', 'There is a real blocker here. Double-check remaining Growth balance first.')}
-              </p>
-              <div className="pt-1">
-                <button type="button" onClick={handleParkFromLab} disabled={parkBusy} className="btn btn-primary rounded-full min-h-[36px] text-xs">
-                  <Clock size={14} aria-hidden="true" />
-                  <span>{bi('Parkir 48 Jam Sekarang', 'Park for 48h Now')}</span>
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* QRIS Accumulator */}
-          <section className="surface-card p-6 flex flex-col gap-4">
-            <div>
-              <h3 className="text-base font-bold text-[var(--ink-primary)]">
-                {bi('2. Cek Efek Jajan QRIS', '2. Small Tap-to-Pay Accumulator')}
-              </h3>
-              <p className="text-xs text-[var(--ink-muted)] mt-1">
-                {bi('Geser nominal & seberapa sering jajan biar kelihatan total sebulan aslinya.', 'See what small frequent taps actually cost each month.')}
-              </p>
-            </div>
-            <div className="flex flex-col gap-4">
-              <RangeSlider
-                id="qris-price"
-                label={bi('Sekali jajan', 'Per transaction')}
-                valueText={formatMoney(qrisPrice, 'IDR', lang)}
-                min={10000}
-                max={35000}
-                step={5000}
-                value={qrisPrice}
-                onChange={setQrisPrice}
-              />
-              <RangeSlider
-                id="qris-freq"
-                label={bi('Berapa kali seminggu', 'Times per week')}
-                valueText={`${qrisFreq}x / ${bi('mgg', 'wk')}`}
-                min={1}
-                max={14}
-                step={1}
-                value={qrisFreq}
-                onChange={setQrisFreq}
-              />
-            </div>
-            <div className="rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-2">
-              <div className="text-xs text-[var(--ink-muted)]">{bi('Total sebulan (4 minggu)', 'Monthly total (4 weeks)')}</div>
-              <div className="text-2xl font-bold font-mono-num text-[var(--neg-text)] money-val">
-                {formatMoney(qrisMonthly, 'IDR', lang)}
-              </div>
-              <div className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                {bi(
-                  `Setara ${qrisPct500}% dari pemasukan Rp 500rb, atau ${qrisPct800}% dari Rp 800rb. Solusi simpel: pisahin jatah jajan mingguan di e-wallet terpisah.`,
-                  `Equals ${qrisPct500}% of Rp 500k or ${qrisPct800}% of Rp 800k. Easy fix: cap weekly snacks inside a separate e-wallet.`,
-                )}
-              </div>
-            </div>
-          </section>
-
-          {/* Zero-Base Check */}
-          <section className="surface-card p-6 flex flex-col gap-4">
-            <div>
-              <h3 className="text-base font-bold text-[var(--ink-primary)]">
-                {bi('3. Tes Upgrade Aksesori', '3. Add-On Escalation Check')}
-              </h3>
-              <p className="text-xs text-[var(--ink-muted)] mt-1">
-                {bi('Cek sebelum beli pelengkap tambahan buat barang lama yang sudah terlanjur dibeli.', 'Check before throwing more add-on cash at an older purchase.')}
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="sunk-orig" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Harga barang awal', 'Original price')}</label>
-                <MoneyInput id="sunk-orig" currency={baseCurrency} value={sunkOrig} onChange={setSunkOrig} />
-              </div>
-              <div>
-                <label htmlFor="sunk-addon" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Biaya tambahan', 'Add-on cost')}</label>
-                <MoneyInput id="sunk-addon" currency={baseCurrency} value={sunkAddon} onChange={setSunkAddon} />
-              </div>
-            </div>
-            <div className={`rounded-[14px] p-4 text-xs leading-relaxed flex items-start gap-2.5 ${sunkRatio > 35 ? 'bg-[var(--neg-bg)] text-[var(--neg-text)]' : 'bg-[var(--pos-bg)] text-[var(--pos-text)]'}`}>
-              {sunkRatio > 35 ? <AlertTriangle size={16} className="shrink-0 mt-0.5" /> : <CheckCircle2 size={16} className="shrink-0 mt-0.5" />}
-              <div>
-                <div className="font-bold font-mono-num mb-1">
-                  {bi(`Rasio tambahan: ${sunkRatio}% (batas aman 35%)`, `Add-on ratio: ${sunkRatio}% (safe limit 35%)`)}
+          <div className="surface-card p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {simTool === 'buy' && (
+              <>
+                <div className="lg:col-span-5 flex flex-col gap-4">
+                  <div>
+                    <h3 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">
+                      {bi('Uji Beli vs Parkir 48 Jam', 'Buy vs 48h Pause Tester')}
+                    </h3>
+                    <p className="text-xs text-[var(--ink-muted)] mt-1 m-0">
+                      {bi('Bandingkan langsung dengan sisa saldo posmu bulan ini.', 'Checks directly against your live remaining bucket balance.')}
+                    </p>
+                  </div>
+                  <div>
+                    <label htmlFor="lab-item" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Barang incaran', 'Item name')}</label>
+                    <input id="lab-item" value={itemName} onChange={(e) => setItemName(e.target.value)} placeholder={bi('Router Wi-Fi 6 / TWS', 'Wi-Fi 6 Router / Earbuds')} className="input-field" />
+                  </div>
+                  <div>
+                    <label htmlFor="lab-price" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Harga', 'Price')} ({baseCurrency})</label>
+                    <MoneyInput id="lab-price" currency={baseCurrency} value={itemPrice} onChange={setItemPrice} />
+                  </div>
+                  <div className="rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-3">
+                    <ToggleSwitch checked={oldWorks} onChange={setOldWorks} size="sm" label={bi('Barang lama masih jalan normal?', 'Does your current one still work?')} />
+                    <ToggleSwitch checked={blocksWork} onChange={setBlocksWork} size="sm" label={bi('Beneran nghambat tugas minggu ini?', 'Is it blocking real work this week?')} />
+                  </div>
                 </div>
-                <p>
-                  {sunkRatio > 35
-                    ? bi('Kalau barang ini hilang hari ini, mau nggak beli ulang pakai harga gabungannya? Kalau nggak, stop di sini.', 'If this item vanished today, would you pay the combined cash again? If not, stop here.')
-                    : bi('Masih wajar di bawah 35%. Pastikan memang beneran membereskan masalah utamanya.', 'Still under 35%. Make sure it actually solves the root problem.')}
-                </p>
-              </div>
-            </div>
-          </section>
 
-          {/* Time Cost */}
-          <section className="surface-card p-6 flex flex-col gap-4">
-            <div>
-              <h3 className="text-base font-bold text-[var(--ink-primary)]">
-                {bi('4. Biaya Waktu Scroll & Bandingin', '4. Research Time Cost')}
-              </h3>
-              <p className="text-xs text-[var(--ink-muted)] mt-1">
-                {bi('Asumsi waktumu bernilai Rp 25rb/jam. Cek kapan riset terlalu lama malah bikin rugi.', 'Valuing your time at Rp 25k/hr, spot when endless comparisons cost more than the deal.')}
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="sat-hours" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Jam riset / scroll', 'Hours researching')}</label>
-                <input id="sat-hours" type="number" min="0" step="0.5" value={satHours} onChange={(e) => setSatHours(e.target.value)} className="input-field font-mono-num" />
-              </div>
-              <div>
-                <label htmlFor="sat-price" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Harga barang', 'Item price')}</label>
-                <MoneyInput id="sat-price" currency={baseCurrency} value={satPrice} onChange={setSatPrice} />
-              </div>
-            </div>
-            <div className="rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-1.5 text-xs">
-              <div className="text-[var(--ink-muted)]">{bi('Biaya waktu tersembunyi:', 'Hidden time cost:')}</div>
-              <div className="text-xl font-bold font-mono-num text-[var(--ink-primary)]">
-                {formatMoney(timeCost, 'IDR', lang)}
-              </div>
-              <p className="text-[var(--ink-secondary)] leading-relaxed mt-1">
-                {bi(
-                  `Total biaya aslimu (barang + waktu) jadi ${formatMoney((Number(satPrice) || 0) + timeCost, 'IDR', lang)}. Cukup bandingin maksimal 3 kandidat lalu putuskan.`,
-                  `True cost (item + time) becomes ${formatMoney((Number(satPrice) || 0) + timeCost, 'IDR', lang)}. Compare max 3 options and pick.`,
-                )}
-              </p>
-            </div>
-          </section>
+                <div className="lg:col-span-7 flex flex-col gap-4">
+                  <div className={`rounded-[16px] border p-5 flex flex-col gap-2 ${buyBucket === 'hedon' ? 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)]' : 'bg-[var(--pos-bg)] border-[var(--pos-border)] text-[var(--pos-text)]'}`}>
+                    <div className="text-[15px] font-bold">
+                      {buyBucket === 'hedon'
+                        ? bi('Masuk Pos Hedon: Tahan 48 Jam Dulu', 'Counts as Fun: Pause 48h First')
+                        : bi('Sah Masuk Pos Belajar & Kerja', 'Valid Growth / Work Purchase')}
+                    </div>
+                    <p className="text-xs text-[var(--ink-primary)]/85 m-0 leading-relaxed">
+                      {buyBucket === 'hedon'
+                        ? bi('Kalau alat lama masih normal, anggap ini keinginan spek. Parkir 48 jam biar keputusan tenang.', 'Since your current setup still works, pause 48 hours so impulse hype wears off.')
+                        : bi('Ada hambatan nyata minggu ini. Pastikan sisa pos Belajar cukup sebelum bayar tunai.', 'There is a real blocker this week. Confirm your Growth bucket covers it in cash.')}
+                    </p>
+                  </div>
+
+                  {targetRemaining !== null && (
+                    <div className="rounded-[16px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-[var(--ink-secondary)]">
+                          {bi(`Sisa pos ${bucketMeta[buyBucket].label} bulan ini`, `Remaining ${bucketMeta[buyBucket].label} balance`)}
+                        </span>
+                        <span className={`font-mono-num font-bold ${targetRemaining < testPriceMinor ? 'text-[var(--neg-text)]' : 'text-[var(--pos-text)]'}`}>
+                          {formatMoney(targetRemaining, baseCurrency, lang)}
+                        </span>
+                      </div>
+                      <div className="h-[10px] rounded-full bg-[var(--bar-track-bg)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-[width] duration-250"
+                          style={{
+                            width: `${targetRemaining <= 0 ? 100 : Math.min(100, Math.round((testPriceMinor / Math.max(1, targetRemaining)) * 100))}%`,
+                            backgroundColor: testPriceMinor > targetRemaining ? 'var(--chart-magenta)' : 'var(--chart-azure)',
+                          }}
+                        />
+                      </div>
+                      <span className="text-[11px] text-[var(--ink-muted)]">
+                        {testPriceMinor > targetRemaining
+                          ? bi(`Lewat sisa pos sebesar ${formatCompact(testPriceMinor - targetRemaining, baseCurrency, lang)}.`, `Over remaining limit by ${formatCompact(testPriceMinor - targetRemaining, baseCurrency, lang)}.`)
+                          : bi('Masih muat di sisa anggaran bulan ini.', 'Fits inside this month’s remaining bucket.')}
+                      </span>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={parkBusy}
+                    onClick={() =>
+                      parkQuickItem(
+                        itemName.trim() || bi('Rencana belanja', 'Planned purchase'),
+                        testPriceMinor,
+                        bi('Dari Uji Belanja Lab Praktik', 'From Practice Lab Spend Test'),
+                      )
+                    }
+                    className="btn btn-primary rounded-full self-start px-5"
+                  >
+                    <Clock size={15} aria-hidden="true" />
+                    <span>{parkBusy ? bi('Memarkir...', 'Parking...') : bi('Parkir 48 Jam Sekarang', 'Park for 48h Now')}</span>
+                  </button>
+                </div>
+              </>
+            )}
+
+            {simTool === 'qris' && (
+              <>
+                <div className="lg:col-span-5 flex flex-col gap-4">
+                  <div>
+                    <h3 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">
+                      {bi('Kurva Efek QRIS 12 Bulan', '12-Month QRIS Leak Curve')}
+                    </h3>
+                    <p className="text-xs text-[var(--ink-muted)] mt-1 m-0">
+                      {bi('Bandingkan total bocor halus vs kalau dialihkan ke tabungan 4%/thn.', 'Compare small frequent taps vs saving them at 4%/yr.')}
+                    </p>
+                  </div>
+                  <RangeSlider id="qris-price" label={bi('Sekali jajan', 'Per tap')} valueText={formatMoney(qrisPrice, 'IDR', lang)} min={10000} max={40000} step={5000} value={qrisPrice} onChange={setQrisPrice} />
+                  <RangeSlider id="qris-freq" label={bi('Frekuensi / minggu', 'Times / week')} valueText={`${qrisFreq}x / ${bi('mgg', 'wk')}`} min={1} max={14} step={1} value={qrisFreq} onChange={setQrisFreq} />
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div className="card-finstack-rose !rounded-[14px] p-3.5">
+                      <div className="text-[11px] text-[var(--ink-secondary)]">{bi('Terpakai / bln', 'Spent / mo')}</div>
+                      <div className="text-[17px] font-bold font-mono-num text-[var(--neg-text)] mt-0.5 money-val">{formatCompact(qrisMonthly, 'IDR', lang)}</div>
+                    </div>
+                    <div className="card-finstack-mint !rounded-[14px] p-3.5">
+                      <div className="text-[11px] text-[var(--ink-secondary)]">{bi('Jika ditabung 1 thn', 'Saved in 1 yr')}</div>
+                      <div className="text-[17px] font-bold font-mono-num text-[var(--pos-text)] mt-0.5 money-val">{formatCompact(qrisSeries[12]?.saved || 0, 'IDR', lang)}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7 flex flex-col gap-3">
+                  <div className="flex items-center gap-4 text-[11.5px] font-medium text-[var(--ink-muted)]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-azure)]" />
+                      {bi('Disimpan (4%/thn)', 'Saved (4%/yr)')}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-magenta)]" />
+                      {bi('Terpakai polos', 'Spent cumulative')}
+                    </span>
+                  </div>
+                  <svg viewBox="0 0 540 210" className="w-full h-[210px] overflow-visible" role="img" aria-label={bi('Kurva 12 bulan QRIS', '12-month QRIS curve')}>
+                    <defs>
+                      <linearGradient id="qris-sav-a" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--chart-azure)" stopOpacity="0.2" />
+                        <stop offset="100%" stopColor="var(--chart-azure)" stopOpacity="0.01" />
+                      </linearGradient>
+                    </defs>
+                    {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+                      const y = 18 + 160 * (1 - t)
+                      return (
+                        <g key={t}>
+                          <line x1="48" x2="526" y1={y} y2={y} stroke="var(--border-hairline)" strokeDasharray="3 4" />
+                          <text x="40" y={y + 4} textAnchor="end" fontSize="10" fill="var(--ink-muted)" fontFamily="'Plus Jakarta Sans', sans-serif">
+                            {formatCompact(Math.round(qrisMaxY * t), 'IDR', lang).replace('Rp ', '')}
+                          </text>
+                        </g>
+                      )
+                    })}
+                    {(() => {
+                      const xAt = (m: number) => 48 + (m / 12) * 478
+                      const yAt = (v: number) => 178 - (v / qrisMaxY) * 160
+                      const savLine = qrisSeries.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(p.m).toFixed(1)} ${yAt(p.saved).toFixed(1)}`).join(' ')
+                      const burnLine = qrisSeries.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(p.m).toFixed(1)} ${yAt(p.burn).toFixed(1)}`).join(' ')
+                      const savArea = `${savLine} L ${xAt(12)} 178 L ${xAt(0)} 178 Z`
+                      return (
+                        <>
+                          <path d={savArea} fill="url(#qris-sav-a)" />
+                          <path d={burnLine} fill="none" stroke="var(--chart-magenta)" strokeWidth="2.3" strokeDasharray="5 4" strokeLinecap="round" />
+                          <path d={savLine} fill="none" stroke="var(--chart-azure)" strokeWidth="2.6" strokeLinecap="round" />
+                          <circle cx={xAt(12)} cy={yAt(qrisSeries[12].saved)} r="4.5" fill="var(--bg-surface)" stroke="var(--chart-azure)" strokeWidth="2.4" />
+                        </>
+                      )
+                    })()}
+                    {[0, 3, 6, 9, 12].map((m) => (
+                      <text key={m} x={48 + (m / 12) * 478} y="198" textAnchor="middle" fontSize="10.5" fill="var(--ink-muted)" fontFamily="'Plus Jakarta Sans', sans-serif">
+                        {m === 0 ? '0' : `${bi('B', 'M')}${m}`}
+                      </text>
+                    ))}
+                  </svg>
+                </div>
+              </>
+            )}
+
+            {simTool === 'addon' && (
+              <>
+                <div className="lg:col-span-5 flex flex-col gap-4">
+                  <div>
+                    <h3 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">
+                      {bi('Batas Aksesori 35%', '35% Add-On Ceiling')}
+                    </h3>
+                    <p className="text-xs text-[var(--ink-muted)] mt-1 m-0">
+                      {bi('Cek sebelum beli pelengkap tambahan buat barang lama.', 'Catch sunk-cost add-ons before they spiral past 35%.')}
+                    </p>
+                  </div>
+                  <div>
+                    <label htmlFor="sunk-orig" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Harga barang awal', 'Original item price')}</label>
+                    <MoneyInput id="sunk-orig" currency={baseCurrency} value={sunkOrig} onChange={setSunkOrig} />
+                  </div>
+                  <div>
+                    <label htmlFor="sunk-addon" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Biaya aksesori / tambalan', 'Add-on cost')}</label>
+                    <MoneyInput id="sunk-addon" currency={baseCurrency} value={sunkAddon} onChange={setSunkAddon} />
+                  </div>
+                </div>
+                <div className="lg:col-span-7 flex flex-col gap-4">
+                  <div className="rounded-[16px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-5 flex flex-col gap-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-[var(--ink-secondary)]">{bi('Rasio Tambahan', 'Add-on Ratio')}</span>
+                      <span className={`font-mono-num font-bold text-base ${sunkRatio > 35 ? 'text-[var(--neg-text)]' : 'text-[var(--pos-text)]'}`}>
+                        {sunkRatio}%
+                      </span>
+                    </div>
+                    <div className="relative h-[12px] rounded-full bg-[var(--bar-track-bg)]">
+                      <div
+                        className="h-full rounded-full transition-[width] duration-250"
+                        style={{
+                          width: `${Math.min(100, sunkRatio)}%`,
+                          backgroundColor: sunkRatio > 35 ? 'var(--chart-magenta)' : 'var(--chart-azure)',
+                        }}
+                      />
+                      <span className="absolute -top-1 -bottom-1 w-[2px] bg-[var(--ink-primary)]" style={{ left: '35%' }} aria-hidden="true" />
+                    </div>
+                    <div className="flex justify-between text-[10.5px] font-mono-num text-[var(--ink-muted)]">
+                      <span>0%</span>
+                      <span className="font-bold text-[var(--ink-primary)]">{bi('Batas 35%', '35% Cap')}</span>
+                      <span>100%</span>
+                    </div>
+                  </div>
+                  <div className={`rounded-[14px] p-4 text-xs leading-relaxed border ${sunkRatio > 35 ? 'bg-[var(--neg-bg)] border-[var(--neg-border)] text-[var(--neg-text)]' : 'bg-[var(--pos-bg)] border-[var(--pos-border)] text-[var(--pos-text)]'}`}>
+                    {sunkRatio > 35
+                      ? bi('Sudah lewat 35%. Tanya jujur: kalau barang ini hilang hari ini, mau nggak beli ulang seharga gabungannya?', 'Past 35%. Ask honestly: if this vanished today, would you pay the combined price again?')
+                      : bi('Masih di bawah batas 35%. Pastikan memang beneran menyelesaikan masalah utamanya.', 'Still under 35%. Confirm it actually fixes the main problem.')}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {simTool === 'time' && (
+              <>
+                <div className="lg:col-span-5 flex flex-col gap-4">
+                  <div>
+                    <h3 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">
+                      {bi('Biaya Waktu Scroll & Bandingin', 'Research Time Cost')}
+                    </h3>
+                    <p className="text-xs text-[var(--ink-muted)] mt-1 m-0">
+                      {bi('Asumsi waktumu bernilai Rp 25rb/jam. Jangan rugi waktu cuma demi selisih tipis.', 'Valuing your hour at Rp 25k, catch endless tab-hunting.')}
+                    </p>
+                  </div>
+                  <div>
+                    <label htmlFor="sat-hours" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Jam riset / scroll', 'Hours spent researching')}</label>
+                    <input id="sat-hours" type="number" min="0" step="0.5" value={satHours} onChange={(e) => setSatHours(e.target.value)} className="input-field font-mono-num" />
+                  </div>
+                  <div>
+                    <label htmlFor="sat-price" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">{bi('Harga barang', 'Item price')} ({baseCurrency})</label>
+                    <MoneyInput id="sat-price" currency={baseCurrency} value={satPrice} onChange={setSatPrice} />
+                  </div>
+                </div>
+                <div className="lg:col-span-7 flex flex-col gap-4">
+                  <DrillConsequenceChart
+                    lang={lang}
+                    bars={[
+                      { labelId: 'Harga Barang', labelEn: 'Item Price', valueIdr: satPriceNum, tone: 'neutral' },
+                      { labelId: 'Biaya Waktu Riset', labelEn: 'Time Cost', valueIdr: timeCost, tone: timeCost > satPriceNum * 0.3 ? 'bad' : 'good' },
+                      { labelId: 'Total Biaya Asli', labelEn: 'True Total Cost', valueIdr: satPriceNum + timeCost, tone: 'bad' },
+                    ]}
+                  />
+                  <p className="text-xs text-[var(--ink-secondary)] m-0 leading-relaxed">
+                    {bi(
+                      'Aturan cepat: buat barang di bawah Rp 300rb, bandingkan maksimal 3 opsi selama 20-45 menit lalu putuskan.',
+                      'Quick rule: under Rp 300k, compare at most 3 options for 20-45 minutes and move on.',
+                    )}
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       )}
 
-      {/* TAB 3: Live KPI & Practical Rules Checklist */}
+      {/* TAB 4: Mastery Breakdown & Filterable Habits */}
       {tab === 'rules' && (
-        <div data-tour="learn-content" className="kasku-tab-enter flex flex-col gap-5">
+        <div data-tour="learn-content" key="rules" className="kasku-tab-enter flex flex-col gap-5">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="surface-card p-5">
-              <div className="text-[12px] text-[var(--ink-muted)]">{bi('Rasio Batal Beli 48j', '48h Skip Rate')}</div>
-              <div className="text-2xl font-bold font-mono-num text-[var(--ink-primary)] mt-1">
-                {abandonRate !== null ? `${abandonRate}%` : '-'}
-              </div>
-              <div className="text-[11px] text-[var(--ink-muted)] mt-1">{bi('Target: 40-60%', 'Target: 40-60%')}</div>
-            </div>
-            <div className="surface-card p-5">
-              <div className="text-[12px] text-[var(--ink-muted)]">{bi('Uang Diselamatkan', 'Saved via 48h Pause')}</div>
+            <div className="card-finstack-mint p-5">
+              <div className="text-[12px] text-[var(--ink-secondary)]">{bi('Uang Diselamatkan', 'Saved via 48h')}</div>
               <div className="text-2xl font-bold font-mono-num text-[var(--pos-text)] mt-1 money-val">
                 {formatCompact(coolingSaved, baseCurrency, lang)}
               </div>
               <div className="text-[11px] text-[var(--ink-muted)] mt-1">{skippedCount} {bi('item batal beli', 'skipped')}</div>
             </div>
             <div className="surface-card p-5">
-              <div className="text-[12px] text-[var(--ink-muted)]">{bi('Beban Tagihan Rutin', 'Recurring Load')}</div>
+              <div className="text-[12px] text-[var(--ink-muted)]">{bi('Rasio Batal Beli', '48h Skip Rate')}</div>
+              <div className="text-2xl font-bold font-mono-num text-[var(--ink-primary)] mt-1">
+                {abandonRate !== null ? `${abandonRate}%` : '-'}
+              </div>
+              <div className="text-[11px] text-[var(--ink-muted)] mt-1">{bi('Target: 40-60%', 'Target: 40-60%')}</div>
+            </div>
+            <div className="surface-card p-5">
+              <div className="text-[12px] text-[var(--ink-muted)]">{bi('Beban Rutin', 'Recurring Load')}</div>
               <div className="text-2xl font-bold font-mono-num text-[var(--ink-primary)] mt-1">
                 {Math.round(summary?.radar.recurring_burden.percent_of_plan || 0)}%
               </div>
@@ -638,23 +1432,48 @@ export function LearnPage({
                 onClick={onOpenCheckin}
                 className="text-[11px] font-semibold text-[var(--accent-primary)] hover:underline bg-transparent border-0 p-0 mt-1 cursor-pointer"
               >
-                {bi('Mulai check-in 2 mnt →', 'Run 2-min check-in →')}
+                {bi('Mulai check-in →', 'Start check-in →')}
               </button>
             </div>
           </div>
 
-          <section className="surface-card p-6 flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* 4-Pillar Mastery Breakdown */}
+          <section className="surface-card p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: bi('Latihan Kasus', 'Case Drills'), pct: Math.round((drillsCompleted / SCENARIO_DRILLS.length) * 100), color: 'var(--chart-azure)' },
+              { label: bi('Kebiasaan Aktif', 'Daily Habits'), pct: Math.round((rulesDoneCount / PRACTICAL_RULES.length) * 100), color: 'var(--accent-cobalt)' },
+              { label: bi('Konsistensi Check-in', 'Check-in Habit'), pct: Math.min(100, Math.round((checkinStreak / 4) * 100)), color: '#0D9488' },
+              { label: bi('Rem Impuls 48j', '48h Cooling'), pct: Math.min(100, Math.round((skippedCount / 3) * 100)), color: 'var(--chart-magenta)' },
+            ].map((p) => (
+              <div key={p.label} className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[var(--ink-primary)]">{p.label}</span>
+                  <span className="font-mono-num font-bold text-[var(--ink-secondary)]">{p.pct}%</span>
+                </div>
+                <div className="h-[8px] rounded-full bg-[var(--bar-track-bg)] overflow-hidden">
+                  <div className="h-full rounded-full transition-[width] duration-300" style={{ width: `${p.pct}%`, backgroundColor: p.color }} />
+                </div>
+              </div>
+            ))}
+          </section>
+
+          <section className="surface-card p-5 sm:p-6 flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Sparkles size={17} className="text-[var(--accent-primary)]" aria-hidden="true" />
-                <h3 className="text-base font-bold text-[var(--ink-primary)]">
-                  {bi('10 Kebiasaan Praktis Harian', '10 Practical Money Habits')}
+                <h3 className="text-base font-bold text-[var(--ink-primary)] m-0">
+                  {bi('10 Kebiasaan Praktis', '10 Practical Habits')} ({rulesDoneCount}/10)
                 </h3>
               </div>
-              <span className="text-xs font-mono-num font-semibold text-[var(--accent-primary)]">{rulesDoneCount} / 10</span>
+              <div className="seg-group rounded-full p-[3px]" role="group" aria-label={bi('Filter kebiasaan', 'Filter habits')}>
+                <button type="button" className="seg-btn rounded-full px-3" aria-pressed={habitFilter === 'all'} onClick={() => setHabitFilter('all')}>{bi('Semua', 'All')}</button>
+                <button type="button" className="seg-btn rounded-full px-3" aria-pressed={habitFilter === 'todo'} onClick={() => setHabitFilter('todo')}>{bi('Belum', 'To Do')}</button>
+                <button type="button" className="seg-btn rounded-full px-3" aria-pressed={habitFilter === 'done'} onClick={() => setHabitFilter('done')}>{bi('Jalan', 'Active')}</button>
+              </div>
             </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {PRACTICAL_RULES.map((r) => {
+              {filteredRules.map((r) => {
                 const active = Boolean(checkedRules[r.id])
                 return (
                   <button
@@ -662,7 +1481,7 @@ export function LearnPage({
                     type="button"
                     onClick={() => toggleRule(r.id)}
                     aria-pressed={active}
-                    className={`flex items-start gap-3 p-3.5 rounded-[12px] border text-left cursor-pointer transition-colors ${
+                    className={`flex items-start gap-3 p-3.5 rounded-[14px] border text-left cursor-pointer transition-colors ${
                       active
                         ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary-border)] text-[var(--ink-primary)]'
                         : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'

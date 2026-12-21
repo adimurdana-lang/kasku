@@ -19,7 +19,7 @@ export function KasKuLogo({
       aria-label={title}
       className={`shrink-0 ${className}`}
     >
-      <rect width="48" height="48" rx="12" fill="#101921" />
+      <rect width="48" height="48" rx="12" fill="#0E0F12" />
       <rect
         x="4"
         y="4"
@@ -32,13 +32,13 @@ export function KasKuLogo({
       <path d="M14 13v22" stroke="#FFFFFF" strokeWidth="4.4" strokeLinecap="round" />
       <path
         d="M31.5 14L20.5 24L32.5 34.5"
-        stroke="#6B9BF5"
+        stroke="#2EC37C"
         strokeWidth="4.4"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path d="M20.5 24L27.5 17.5" stroke="#FFFFFF" strokeWidth="4.4" strokeLinecap="round" />
-      <circle cx="35.5" cy="13.5" r="3.2" fill="#229A56" />
+      <circle cx="35.5" cy="13.5" r="3.2" fill="#30D086" />
     </svg>
   )
 }

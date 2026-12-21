@@ -360,7 +360,7 @@ export function CashflowChart({ series, month, currency }: Props) {
         <div key={mode} className="relative select-none" onMouseLeave={() => setHoverIdx(null)}>
           {activePoint && activeSplineIdx !== null && (
             <div
-              className="pointer-events-none absolute z-10 min-w-[168px] rounded-[12px] bg-[#141519] text-white px-3.5 py-2.5 border border-white/10 shadow-[0_12px_28px_rgba(17,18,22,0.32)] transition-[left,top] duration-180 ease-out"
+              className="pointer-events-none absolute z-10 min-w-[168px] rounded-[12px] bg-[#0E0F12] text-white px-3.5 py-2.5 border border-white/10 shadow-[0_12px_28px_rgba(14,15,18,0.34)] transition-[left,top] duration-180 ease-out"
               style={{
                 left: `${tooltipLeftPct}%`,
                 top: `${tooltipTopPx}px`,
@@ -412,7 +412,7 @@ export function CashflowChart({ series, month, currency }: Props) {
                     textAnchor="end"
                     fill="var(--ink-muted)"
                     fontSize="10.5"
-                    fontFamily="Onest, sans-serif"
+                    fontFamily="'Plus Jakarta Sans', sans-serif"
                   >
                     {formatAxisLabel(Math.round(splineMax * t), currency, lang)}
                   </text>
@@ -428,7 +428,7 @@ export function CashflowChart({ series, month, currency }: Props) {
                 textAnchor="middle"
                 fill="var(--ink-muted)"
                 fontSize="10.5"
-                fontFamily="Onest, sans-serif"
+                fontFamily="'Plus Jakarta Sans', sans-serif"
               >
                 {displaySeries[i].day}
               </text>

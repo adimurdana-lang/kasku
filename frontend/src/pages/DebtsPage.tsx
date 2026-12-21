@@ -726,7 +726,7 @@ export function DebtsPage({
             {aiBusy && (
               <div className="kasku-popover-enter rounded-[12px] bg-white/[0.06] border border-white/[0.08] p-4 flex flex-col gap-2.5">
                 <div className="inline-flex items-center gap-2 text-xs font-semibold text-white">
-                  <Loader2 size={14} className="animate-spin text-[#6B9BF5]" aria-hidden="true" />
+                  <Loader2 size={14} className="animate-spin text-[#30D086]" aria-hidden="true" />
                   <span>{bi('Gemini sedang menyusun urutan pelunasan...', 'Gemini is building your payoff order...')}</span>
                 </div>
                 <div className="kasku-shimmer-bar opacity-90" aria-hidden="true" />
@@ -763,7 +763,7 @@ export function DebtsPage({
                   ))}
                 </ol>
                 {analysis.analysis.cuttable_tip && (
-                  <div className="pt-2 border-t border-white/10 text-[#93C5FD]">
+                  <div className="pt-2 border-t border-white/10 text-[#86EFAC]">
                     <strong>{bi('Saran pangkas:', 'Cut tip:')}</strong> {analysis.analysis.cuttable_tip}
                   </div>
                 )}

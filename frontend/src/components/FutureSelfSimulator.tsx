@@ -658,7 +658,7 @@ export function FutureSelfSimulator({
       <div className="relative select-none" onMouseLeave={() => setHoverIdx(null)}>
         {activePoint && activeDot && shownIdx !== null && (
           <div
-            className="kasku-popover-enter pointer-events-none absolute z-10 min-w-[205px] max-w-[260px] rounded-[12px] bg-[#101921] text-white px-3.5 py-2.5 border border-white/10 shadow-[0_12px_28px_rgba(16,25,33,0.32)] transition-[left,top] duration-180 ease-out"
+            className="kasku-popover-enter pointer-events-none absolute z-10 min-w-[205px] max-w-[260px] rounded-[12px] bg-[#0E0F12] text-white px-3.5 py-2.5 border border-white/10 shadow-[0_12px_28px_rgba(14,15,18,0.34)] transition-[left,top] duration-180 ease-out"
             style={{
               left: `${tooltipLeftPct}%`,
               top: `${tooltipTopPx}px`,
@@ -668,7 +668,7 @@ export function FutureSelfSimulator({
             <div className="flex items-center justify-between gap-2 text-[11px] text-[#B6C2CF]">
               <span>{activePoint.label}</span>
               {pinnedIdx !== null && hoverIdx === null && (
-                <span className="text-[10px] text-[#6B9BF5]">{bi('Terkunci', 'Pinned')}</span>
+                <span className="text-[10px] text-[#30D086]">{bi('Terkunci', 'Pinned')}</span>
               )}
             </div>
             <div className={`text-[15px] font-semibold font-mono-num mt-0.5 money-val ${activePoint.total < 0 ? 'text-[#FDA4AF]' : 'text-white'}`}>
@@ -724,7 +724,7 @@ export function FutureSelfSimulator({
                   textAnchor="end"
                   fill="var(--ink-muted)"
                   fontSize="10.5"
-                  fontFamily="Onest, sans-serif"
+                  fontFamily="'Plus Jakarta Sans', sans-serif"
                 >
                   {formatAxisLabel(Math.round(val), currency, lang)}
                 </text>
@@ -751,7 +751,7 @@ export function FutureSelfSimulator({
               textAnchor="middle"
               fill="var(--ink-muted)"
               fontSize="10.5"
-              fontFamily="Onest, sans-serif"
+              fontFamily="'Plus Jakarta Sans', sans-serif"
             >
               {series[i].month === 0 ? 'M0' : bi(`B${series[i].month}`, `M${series[i].month}`)}
             </text>

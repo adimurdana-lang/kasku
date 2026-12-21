@@ -237,7 +237,7 @@ export function AdminPage({ user, onGeminiUpdated }: Props) {
       {/* Privacy Shield Header */}
       <section data-tour="admin-header" className="card-obsidian rounded-[18px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <span className="w-10 h-10 rounded-[12px] hero-glass flex items-center justify-center text-[#6B9BF5] shrink-0">
+          <span className="w-10 h-10 rounded-[12px] hero-glass flex items-center justify-center text-[#30D086] shrink-0">
             <ShieldCheck size={20} aria-hidden="true" />
           </span>
           <div>

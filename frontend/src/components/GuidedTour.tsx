@@ -15,22 +15,22 @@ interface TourStep {
 const TOUR_BY_ROUTE: Record<PageRoute, TourStep[]> = {
   overview: [
     {
-      selector: '[data-tour="kpi-balance"]',
-      titleId: 'Total Saldo & Jatah Harian',
-      titleEn: 'Total Balance & Daily Limit',
+      selector: '[data-tour="dash-sections"]',
+      titleId: 'Bagian Dashboard Terpisah',
+      titleEn: 'Sectioned Dashboard Tabs',
       bodyId:
-        'Kartu ini paling atas biar kamu langsung cek posisi uang asli dan jatah pengeluaran per hari sebelum buka fitur lain.',
+        'Tampilan utama dibuat ringkas. Pindah tab di atas untuk buka 4 Pos & Dompet (kartu 3D), Analitik & Simulasi, atau Fokus & Radar.',
       bodyEn:
-        'These cards sit right at the top so you immediately see your real balance and daily spending allowance.',
+        'The home screen stays calm and uncluttered. Switch tabs above for Buckets & Wallets (3D cards), Analytics & Sim, or Focus & Radar.',
     },
     {
-      selector: '[data-tour="daily-focus"]',
-      titleId: 'Fokus Hari Ini',
-      titleEn: 'Today Focus',
+      selector: '[data-tour="kpi-balance"]',
+      titleId: 'Total Saldo & Aksi Cepat',
+      titleEn: 'Total Balance & Quick Actions',
       bodyId:
-        'Ringkasan aksi cepat hari ini: tagihan jatuh tempo, item Tunggu 48 Jam yang siap dicek, dan batas amplop terdekat.',
+        'Lihat saldo utama, sembunyikan nominal lewat ikon mata, atau langsung klik Catat, Transfer, dan Check-in 2 Menit.',
       bodyEn:
-        'Your quick daily checklist: upcoming due bills, 48h pause items ready to review, and tightest envelope limits.',
+        'Check your main balance, hide amounts with the eye toggle, or jump straight to Add Entry, Transfer, or 2-Min Check-in.',
     },
     {
       selector: '[data-tour="cashflow-chart"]',
@@ -46,18 +46,27 @@ const TOUR_BY_ROUTE: Record<PageRoute, TourStep[]> = {
       titleId: '4 Pos Amplop',
       titleEn: '4 Budget Envelopes',
       bodyId:
-        'Uangmu dipecah ke Kebutuhan, Pendidikan, Hedon, dan Tabungan. Selama sisa pos terkendali, kamu nggak perlu pusing catat receh satu-satu.',
+        'Uangmu dipecah ke Kebutuhan, Pendidikan, Hedon, dan Tabungan. Klik salah satu pos untuk langsung memfilter transaksi.',
       bodyEn:
-        'Money is split into Needs, Education, Fun, and Savings. As long as each envelope stays green, small daily spends stay stress-free.',
+        'Money is split into Needs, Education, Fun, and Savings. Click any bucket to filter matching transactions.',
     },
     {
       selector: '[data-tour="ai-dock"]',
-      titleId: 'Catat Cepat & Tanya AI',
-      titleEn: 'Quick Log & AI Check',
+      titleId: 'Asisten AI Mengambang',
+      titleEn: 'Floating AI Assistant',
       bodyId:
-        'Ketik santai kayak "kopi 25rb cash" buat langsung catat, atau tanya "aman gak beli router 350rb?" sebelum checkout.',
+        'Selalu siap di pojok kanan bawah (atau tekan Ctrl+K / /). Ketik "kopi 25rb", scan struk, atau buka Chat Penuh kapan saja.',
       bodyEn:
-        'Type naturally like "coffee 3 usd" to draft an entry, or ask "safe to buy a router?" before you check out.',
+        'Always ready at the bottom right (or press Ctrl+K / /). Type "coffee 3 usd", scan a receipt, or jump to Full Chat.',
+    },
+    {
+      selector: '[data-tour="tour-trigger"]',
+      titleId: 'Bantuan & Tur Panduan',
+      titleEn: 'Help & Quick Tour',
+      bodyId:
+        'Tombol tanda tanya ini selalu ada di samping tombol naik ke atas untuk memutar ulang panduan halaman yang sedang kamu buka.',
+      bodyEn:
+        'This question-mark button stays right beside Scroll to Top so you can replay guidance for any page anytime.',
     },
   ],
   transactions: [
@@ -243,41 +252,41 @@ const TOUR_BY_ROUTE: Record<PageRoute, TourStep[]> = {
   learn: [
     {
       selector: '[data-tour="learn-tabs"]',
-      titleId: 'Pilih Alat Praktik',
-      titleEn: 'Pick a Practice Tool',
+      titleId: 'Pilih Mode Praktik',
+      titleEn: 'Pick a Practice Mode',
       bodyId:
-        'Langsung coba Bagi Pemasukan, Simulator Keputusan, atau Checklist & Skor kebiasaan tanpa baca teori panjang.',
+        'Latih insting keuangan lewat Latihan Kasus berhadiah grafik dampak, Bagi Pemasukan otomatis, Uji Belanja, atau Ceklis Kebiasaan.',
       bodyEn:
-        'Jump straight into the Payday Splitter, Decision Lab, or Habit Checklist with zero wall of text.',
+        'Train decisions via interactive Scenario Drills with consequence charts, Payday Splitter, Decision Sandbox, or Habits.',
     },
     {
       selector: '[data-tour="learn-content"]',
-      titleId: 'Simulasi Interaktif',
-      titleEn: 'Interactive Simulator',
+      titleId: 'Simulasi Dampak Langsung',
+      titleEn: 'Live Consequence Lab',
       bodyId:
-        'Ubah angka pemasukan atau pengeluaran kecil buat langsung lihat dampaknya dalam hitungan detik.',
+        'Setiap pilihan atau geseran slider langsung memunculkan angka Rupiah dan kurva perbandingan yang bisa ditindaklanjuti.',
       bodyEn:
-        'Adjust income or small recurring amounts to see the real monthly impact immediately.',
+        'Every choice or slider updates live currency charts so you see exact real-world consequences right away.',
     },
   ],
   manual: [
     {
       selector: '[data-tour="manual-header"]',
-      titleId: 'Cari Cepat Semua Menu',
-      titleEn: 'Search Every Feature',
+      titleId: 'Cari & Pantau Progress Baca',
+      titleEn: 'Search & Reading Progress',
       bodyId:
-        'Ketik nama halaman atau topik (misalnya inflasi, CSV, atau PayLater) buat langsung nemu penjelasan singkatnya.',
+        'Tekan / untuk cari topik apa pun (bensin Bali, bunga harian, PayLater, atau AI). Tiap bab bisa ditandai paham.',
       bodyEn:
-        'Search any page or topic (like inflation, CSV, or PayLater) to jump straight to its summary.',
+        'Press / to search any feature (fuel refills, daily interest, PayLater, or AI). Mark chapters understood as you go.',
     },
     {
       selector: '[data-tour="manual-grid"]',
-      titleId: 'Buka Menu atau Tur Langsung',
-      titleEn: 'Open Page or Start Its Tour',
+      titleId: 'Panduan Split-Pane & Mini-Sandbox',
+      titleEn: 'Split-Pane Guide & Mini-Sandbox',
       bodyId:
-        'Tiap kartu punya tombol Buka Menu dan Tur Singkat yang otomatis pindah ke halaman terkait dan memandumu.',
+        'Pilih bab di kiri buat baca alur 3 langkah, coba mini-simulasi langsung di dalam panduan, lalu klik Buka Menu atau Tur Langsung.',
       bodyEn:
-        'Every card includes Open Page and Quick Tour buttons that jump right there and highlight key controls.',
+        'Pick any chapter on the left for a 3-step flow, an interactive mini-sandbox, plus Open Page and Quick Tour actions.',
     },
   ],
   admin: [
@@ -351,40 +360,22 @@ const TOUR_BY_ROUTE: Record<PageRoute, TourStep[]> = {
 
 const TOUR_MOBILE_OVERVIEW: TourStep[] = [
   {
+    selector: '[data-tour="dash-sections"]',
+    titleId: 'Tab Ringkasan & Bagian',
+    titleEn: 'Overview Section Tabs',
+    bodyId:
+      'Geser tab di atas untuk pindah antara Ringkasan, 4 Pos & Dompet, Analitik & Simulasi, dan Fokus & Radar.',
+    bodyEn:
+      'Swipe the top pill bar to move between Overview, Buckets & Wallets, Analytics & Sim, and Focus & Radar.',
+  },
+  {
     selector: '[data-tour="mob-balance"]',
-    titleId: 'Saldo Total & Jatah Harian',
-    titleEn: 'Total Balance & Daily Limit',
+    titleId: 'Saldo Total',
+    titleEn: 'Total Balance',
     bodyId:
-      'Langsung lihat saldo asli dan jatah pengeluaran per hari di atas layar HP. Tap ikon mata kapan saja buat samarkan angka.',
+      'Langsung lihat saldo asli di atas layar HP. Tap ikon mata di sebelahnya untuk menyamarkan angka di tempat umum.',
     bodyEn:
-      'Check your real balance and daily spending allowance right at the top. Tap the eye icon to hide numbers in public.',
-  },
-  {
-    selector: '[data-tour="daily-focus"]',
-    titleId: 'Fokus Hari Ini',
-    titleEn: 'Today Focus',
-    bodyId:
-      'Ceklis harian biar kamu tahu apa yang perlu dicek hari ini plus akses cepat ke Check-in saldo 2 menit.',
-    bodyEn:
-      'Your daily checklist showing what needs attention today plus one-tap access to the 2-minute balance check-in.',
-  },
-  {
-    selector: '[data-tour="mob-quick-actions"]',
-    titleId: '4 Aksi Cepat Jempol',
-    titleEn: '4 Thumb Quick Actions',
-    bodyId:
-      'Tap Keluar, Masuk, Tanya AI, atau Catat langsung dari area yang paling gampang dijangkau jempol.',
-    bodyEn:
-      'Tap Out, In, Ask AI, or Add right in the thumb zone without digging through menus.',
-  },
-  {
-    selector: '[data-tour="mob-sparklines"]',
-    titleId: 'Tren Masuk & Keluar',
-    titleEn: 'Income & Expense Trends',
-    bodyId:
-      'Ringkasan grafik pemasukan dan pengeluaran bulan ini. Tap salah satu kartu buat buka riwayat transaksi.',
-    bodyEn:
-      'Quick sparkline cards for this month. Tap either card to inspect full transaction history.',
+      'Check your real balance right at the top. Tap the eye icon beside it to blur amounts in public.',
   },
   {
     selector: '[data-tour="mob-plus-btn"]',
@@ -454,18 +445,18 @@ const TOUR_MOBILE_OVERRIDES: Partial<Record<PageRoute, TourStep[]>> = {
       titleId: 'Cari Menu di HP',
       titleEn: 'Search Mobile Guide',
       bodyId:
-        'Ketik kata kunci kayak inflasi, CSV, atau PayLater biar cepat nemu panduan halaman yang kamu butuhkan.',
+        'Ketik kata kunci kayak bensin, bunga, CSV, atau PayLater buat langsung nemu bab panduan v2.1.',
       bodyEn:
-        'Type a keyword like inflation, CSV, or PayLater to jump straight to the guide you need.',
+        'Type a keyword like fuel, interest, CSV, or PayLater to jump straight to its v2.1 guide chapter.',
     },
     {
       selector: '[data-tour="manual-grid"]',
-      titleId: 'Buka Menu atau Tur HP',
-      titleEn: 'Open Page or Mobile Tour',
+      titleId: 'Bab Interaktif & Mini-Simulasi',
+      titleEn: 'Interactive Chapter & Sandbox',
       bodyId:
-        'Tap Buka Menu buat langsung pindah, atau tap Tur Singkat buat dipandu sesuai tampilan layar HP.',
+        'Geser daftar bab di atas, coba simulasi mini di layar, lalu tap Buka Menu atau Tur Singkat.',
       bodyEn:
-        'Tap Open Page to jump there, or Quick Tour to launch the mobile-friendly walkthrough.',
+        'Swipe the chapter strip above, test the live mini-sandbox, then tap Open Page or Quick Tour.',
     },
   ],
 }

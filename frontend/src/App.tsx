@@ -24,6 +24,7 @@ import type {
 import { AppShell, type ShellAlertItem } from './components/AppShell'
 import { TransactionSheet, type TxDraftInitial } from './components/TransactionSheet'
 import { AiPromptBar } from './components/AiPromptBar'
+import { FloatingAiWidget } from './components/FloatingAiWidget'
 import { WeeklyCheckinDialog } from './components/WeeklyCheckinDialog'
 import { OnboardingWizard } from './components/OnboardingWizard'
 import { GuidedTour } from './components/GuidedTour'
@@ -114,6 +115,7 @@ export function App() {
   const [txDraft, setTxDraft] = useState<TxDraftInitial | null>(null)
   const [editingTx, setEditingTx] = useState<Transaction | null>(null)
   const [checkinOpen, setCheckinOpen] = useState(false)
+  const [floatingAiOpen, setFloatingAiOpen] = useState(false)
   const [mobileCaptureOpen, setMobileCaptureOpen] = useState(false)
   const mobileCaptureRef = useRef<HTMLDialogElement>(null)
 
@@ -597,33 +599,32 @@ export function App() {
         debtsCount={activeDebtsCount}
         alerts={alerts}
         onStartTour={startTour}
-        footerSlot={
+        floatingAiSlot={
           route === 'ai' ? undefined : (
-            <div data-tour="ai-dock">
-              <AiPromptBar
-                accounts={accounts}
-                categories={categories}
-                transactions={transactions}
-                summary={summary}
-                baseCurrency={user.base_currency}
-                geminiEnabled={geminiEnabled}
-                onRefreshAll={loadAll}
-                onEditDraft={(d) => openNewTx(d)}
-                onOpenFullChat={(prefill) => {
-                  if (prefill) setAiInitialPrompt(prefill)
-                  setRoute('ai')
-                }}
-                onNavigate={(r, b) => {
-                  if (b) {
-                    setBucketFilter(b)
-                  } else if (r !== 'transactions') {
-                    setBucketFilter('')
-                  }
-                  setRoute(r)
-                }}
-                variant="dock"
-              />
-            </div>
+            <FloatingAiWidget
+              accounts={accounts}
+              categories={categories}
+              transactions={transactions}
+              summary={summary}
+              baseCurrency={user.base_currency}
+              geminiEnabled={geminiEnabled}
+              open={floatingAiOpen}
+              onOpenChange={setFloatingAiOpen}
+              onRefreshAll={loadAll}
+              onEditDraft={(d) => openNewTx(d)}
+              onOpenFullChat={(prefill) => {
+                if (prefill) setAiInitialPrompt(prefill)
+                setRoute('ai')
+              }}
+              onNavigate={(r, b) => {
+                if (b) {
+                  setBucketFilter(b)
+                } else if (r !== 'transactions') {
+                  setBucketFilter('')
+                }
+                setRoute(r)
+              }}
+            />
           )
         }
       >
@@ -641,6 +642,7 @@ export function App() {
             summary={summary}
             recentTx={transactions}
             month={month}
+            userName={user.name}
             privacyMode={privacyMode}
             onTogglePrivacy={togglePrivacy}
             onMonthChange={setMonth}
@@ -813,6 +815,10 @@ export function App() {
             isAdmin={Boolean(user.is_admin)}
             onNavigate={navigate}
             onStartPageTour={startPageTour}
+            onTryAiPrompt={(prompt) => {
+              setAiInitialPrompt(prompt)
+              setRoute('ai')
+            }}
           />
         )}
         {route === 'settings' && (

@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
-  <rect width="48" height="48" rx="12" fill="#101921" />
+  <rect width="48" height="48" rx="12" fill="#0E0F12" />
   <rect x="4" y="4" width="40" height="40" rx="9" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
   <!-- Stylized K wallet ribbon -->
   <path d="M14 13v22" stroke="#FFFFFF" stroke-width="4.4" stroke-linecap="round" />
-  <path d="M31.5 14L20.5 24L32.5 34.5" stroke="#6B9BF5" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M31.5 14L20.5 24L32.5 34.5" stroke="#2EC37C" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" />
   <path d="M20.5 24L27.5 17.5" stroke="#FFFFFF" stroke-width="4.4" stroke-linecap="round" />
   <!-- Accent emerald coin dot -->
-  <circle cx="35.5" cy="13.5" r="3.2" fill="#229A56" />
+  <circle cx="35.5" cy="13.5" r="3.2" fill="#30D086" />
 </svg>

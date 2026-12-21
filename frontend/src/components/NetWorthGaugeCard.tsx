@@ -53,9 +53,9 @@ export function NetWorthGaugeCard({
   const totalSweep = 240
   const gap = 8
   const rawSegments = [
-    { key: 'avail', label: bi('Tersedia', 'Available'), value: posAvail, color: '#229A56' },
-    { key: 'spent', label: bi('Terpakai', 'Spent'), value: posSpent, color: '#3A67C0' },
-    { key: 'rec', label: bi('Rutin', 'Recurring'), value: posRec, color: '#DF4346' },
+    { key: 'avail', label: bi('Tersedia', 'Available'), value: posAvail, color: 'var(--chart-azure)' },
+    { key: 'spent', label: bi('Terpakai', 'Spent'), value: posSpent, color: 'var(--chart-obsidian)' },
+    { key: 'rec', label: bi('Rutin', 'Recurring'), value: posRec, color: 'var(--chart-magenta)' },
   ].filter((s) => s.value > 0)
 
   const segments = useMemo(() => {
@@ -129,9 +129,9 @@ export function NetWorthGaugeCard({
 
         <div className="flex flex-wrap items-center justify-center gap-4 text-[12px] text-[var(--ink-secondary)]">
           {[
-            { label: bi('Tersedia', 'Available'), color: '#229A56' },
-            { label: bi('Terpakai', 'Spent'), color: '#3A67C0' },
-            { label: bi('Rutin', 'Recurring'), color: '#DF4346' },
+            { label: bi('Tersedia', 'Available'), color: 'var(--chart-azure)' },
+            { label: bi('Terpakai', 'Spent'), color: 'var(--chart-obsidian)' },
+            { label: bi('Rutin', 'Recurring'), color: 'var(--chart-magenta)' },
           ].map((item) => (
             <span key={item.label} className="inline-flex items-center gap-1.5 font-medium">
               <span

@@ -11,17 +11,19 @@ import {
   Cpu,
   FileSpreadsheet,
   ArrowRight,
-  Target,
-  PiggyBank,
   KeyRound,
   BookOpen,
+  Menu,
+  X,
+  Pause,
+  Play,
+  PiggyBank,
   CreditCard,
-  Check,
-  CheckCircle2,
-  AlertTriangle,
 } from 'lucide-react'
 import { usePreferences } from '../lib/preferences'
 import { KasKuLogo } from '../components/KasKuLogo'
+import { TiltCard3D } from '../components/ui/TiltCard3D'
+import vault3dImg from '../assets/3d/vault-3d.jpg'
 
 interface Props {
   onGoLogin: () => void
@@ -31,11 +33,42 @@ interface Props {
 
 type PreviewTab = 'buckets' | 'paylater' | 'ai'
 
+const ROTATING_PHRASES_ID = [
+  'jaga keputusan',
+  'bicara jelas',
+  'tahan bocor halus',
+]
+
+const ROTATING_PHRASES_EN = [
+  'drive decisions',
+  'speak clearly',
+  'stop silent leaks',
+]
+
 export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
   const { lang, setLang, isDark, toggleTheme, bi } = usePreferences()
   const [heroEmail, setHeroEmail] = useState('')
   const [previewTab, setPreviewTab] = useState<PreviewTab>('buckets')
   const [activeStep, setActiveStep] = useState(0)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [phraseIdx, setPhraseIdx] = useState(0)
+  const [motionPaused, setMotionPaused] = useState(() => {
+    try {
+      return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    } catch {
+      return false
+    }
+  })
+
+  const phrases = lang === 'en' ? ROTATING_PHRASES_EN : ROTATING_PHRASES_ID
+
+  useEffect(() => {
+    if (motionPaused) return
+    const id = window.setInterval(() => {
+      setPhraseIdx((i) => (i + 1) % phrases.length)
+    }, 3200)
+    return () => window.clearInterval(id)
+  }, [motionPaused, phrases.length])
 
   useEffect(() => {
     const nodes = document.querySelectorAll<HTMLElement>('.kasku-reveal')
@@ -61,6 +94,7 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
 
   const scrollToSection = (e: { preventDefault: () => void }, id: string) => {
     e.preventDefault()
+    setMobileMenuOpen(false)
     if (window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search)
     }
@@ -85,31 +119,32 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
       previewTitle: bi('Setup Awal Otomatis', 'Auto Initial Split'),
       rows: [
         { k: bi('Wajib', 'Essentials'), v: '55% · Rp 440rb' },
-        { k: bi('Belajar & Skill', 'Growth'), v: '15% · Rp 120rb' },
+        { k: bi('Pendidikan & Skill', 'Growth'), v: '15% · Rp 120rb' },
         { k: bi('Hedon', 'Fun'), v: '15% · Rp 120rb' },
         { k: bi('Tabungan (2 kantong)', 'Savings (2 jars)'), v: '15% · Rp 120rb' },
       ],
     },
     {
       num: '02',
-      title: bi('Pantau Fokus Hari Ini', 'Follow Today Focus'),
+      title: bi('Pantau Ringkasan Tenang', 'Scan a Calm Overview'),
       desc: bi(
-        'Begitu login, langsung lihat tagihan H-3, barang tunggu 48 jam yang siap diputuskan, dan rasio PayLater tanpa buka sidebar.',
-        'Right after login, see bills due soon, unlocked 48h items, and PayLater health without opening the sidebar.',
+        'Dashboard dibagi ke tab Ringkasan, 4 Pos & Dompet, Analitik, dan Fokus. Kamu tidak lagi kewalahan oleh tumpukan kartu.',
+        'The dashboard is split into Overview, Buckets & Wallets, Analytics, and Focus so nothing feels cluttered.',
       ),
-      previewTitle: bi('Fokus Hari Ini (2/3)', 'Today Focus (2/3)'),
+      previewTitle: bi('Tab Bagian Dashboard', 'Dashboard Sections'),
       rows: [
-        { k: bi('Catat transaksi hari ini', 'Log today activity'), v: bi('Selesai', 'Done') },
-        { k: bi('Check-in saldo 2 menit', '2-min check-in'), v: bi('Selesai', 'Done') },
-        { k: bi('Cek tagihan H-3', 'Review bills due soon'), v: bi('Perlu cek', 'Due soon') },
+        { k: bi('Ringkasan', 'Overview'), v: bi('Saldo & Tren', 'Balance & Trend') },
+        { k: bi('4 Pos & Dompet', 'Buckets & Wallets'), v: bi('Kartu 3D', '3D Cards') },
+        { k: bi('Analitik & Simulasi', 'Analytics & Sim'), v: bi('Proyeksi', 'Forecast') },
+        { k: bi('Fokus & Radar', 'Focus & Radar'), v: bi('Jatuh Tempo', 'Due Bills') },
       ],
     },
     {
       num: '03',
-      title: bi('Cek belanja lewat AI & jeda 48 jam', 'Verify buys with AI & 48h pause'),
+      title: bi('Tanya AI mengambang & jeda 48 jam', 'Ask floating AI & pause 48h'),
       desc: bi(
-        'Tanya "aman gak beli router 350rb?" sebelum checkout. Kalau belum mendesak, parkir 48 jam biar nggak nyesel.',
-        'Ask "can I buy a 350k router?" before checkout. Park non-urgent buys for 48 hours to skip regrets.',
+        'Klik tombol Tanya AI di pojok kanan bawah sebelum checkout. Kalau belum mendesak, parkir 48 jam biar nggak nyesel.',
+        'Open the floating AI pill in the bottom right before checkout. Park non-urgent buys for 48 hours to skip regrets.',
       ),
       previewTitle: bi('Analisis Gemini AI', 'Gemini AI Verdict'),
       rows: [
@@ -121,10 +156,16 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
   ]
 
   return (
-    <div className="min-h-dvh bg-[var(--bg-surface)] text-[var(--ink-primary)] flex flex-col overflow-x-clip">
-      {/* Crisp Opaque Header */}
-      <header className="sticky top-0 z-30 w-full bg-[var(--header-bg)] border-b border-[var(--border-hairline)]">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-8 h-[68px] flex lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-4">
+    <div
+      className="min-h-dvh flex flex-col overflow-x-clip text-[var(--ink-primary)]"
+      style={{ background: isDark ? '#0A0D10' : '#FFFFFF' }}
+    >
+      {/* Clean Single-Row Header (with mobile hamburger drawer) */}
+      <header
+        className="sticky top-0 z-30 w-full border-b border-[var(--border-hairline)]"
+        style={{ background: isDark ? '#0A0D10' : '#FFFFFF' }}
+      >
+        <div className="max-w-[1220px] mx-auto px-5 sm:px-8 h-[76px] flex lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-4">
           <a href="#top" onClick={(e) => scrollToSection(e, 'top')} className="lg:justify-self-start flex items-center gap-2.5 no-underline shrink-0">
             <KasKuLogo size={32} />
             <span className="font-bold text-[18px] tracking-[-0.03em] text-[var(--ink-primary)]">
@@ -132,7 +173,7 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
             </span>
           </a>
 
-          <nav aria-label={bi('Navigasi halaman utama', 'Landing navigation')} className="hidden lg:flex lg:justify-self-center items-center gap-7 text-[13.5px] font-medium text-[var(--ink-secondary)]">
+          <nav aria-label={bi('Navigasi halaman utama', 'Landing navigation')} className="hidden lg:flex lg:justify-self-center items-center gap-8 text-[14px] font-medium text-[var(--ink-secondary)]">
             <a href="#fitur" onClick={(e) => scrollToSection(e, 'fitur')} className="no-underline text-inherit hover:text-[var(--ink-primary)] transition-colors">
               {bi('Fitur', 'Features')}
             </a>
@@ -148,7 +189,7 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
             <div className="hidden sm:inline-grid seg-group relative rounded-full grid-cols-2 p-[3px] shrink-0" role="group" aria-label={bi('Pilih bahasa', 'Select language')}>
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/2)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(17,18,22,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/2)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(14,15,18,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{ transform: `translateX(${lang === 'id' ? 0 : 100}%)` }}
               />
               <button
@@ -168,15 +209,6 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                 EN
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={(e) => setLang(lang === 'id' ? 'en' : 'id', e)}
-              aria-label={bi('Ganti bahasa', 'Switch language')}
-              className="sm:hidden icon-square-btn rounded-full w-9 h-9 text-[11px] font-bold overflow-hidden"
-            >
-              <span key={lang} className="kasku-icon-swap">{lang.toUpperCase()}</span>
-            </button>
 
             <button
               type="button"
@@ -200,372 +232,421 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
             <button
               type="button"
               onClick={() => onGoRegister(heroEmail.trim())}
-              className="btn btn-primary rounded-full px-5 text-[13px]"
+              className="hidden sm:inline-flex btn btn-primary rounded-full px-5 text-[13px]"
             >
               {bi('Daftar', 'Sign Up')}
             </button>
+
+            {/* Working mobile hamburger button */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? bi('Tutup menu', 'Close menu') : bi('Buka menu', 'Open menu')}
+              className="lg:hidden icon-square-btn rounded-full w-10 h-10"
+            >
+              {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+            </button>
           </div>
         </div>
+
+        {/* Mobile navigation drawer */}
+        {mobileMenuOpen && (
+          <div
+            className="lg:hidden border-t border-[var(--border-hairline)] px-5 py-4 flex flex-col gap-3 kasku-drawer-enter"
+            style={{ background: isDark ? '#0E1215' : '#FFFFFF' }}
+          >
+            <nav aria-label={bi('Menu mobile', 'Mobile navigation')} className="flex flex-col gap-1">
+              <a href="#fitur" onClick={(e) => scrollToSection(e, 'fitur')} className="nav-link">{bi('Fitur', 'Features')}</a>
+              <a href="#sistem" onClick={(e) => scrollToSection(e, 'sistem')} className="nav-link">{bi('Cara Kerja', 'How It Works')}</a>
+              <a href="#keamanan" onClick={(e) => scrollToSection(e, 'keamanan')} className="nav-link">{bi('Keamanan', 'Security')}</a>
+            </nav>
+            <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-hairline)]">
+              <button
+                type="button"
+                onClick={(e) => setLang(lang === 'id' ? 'en' : 'id', e)}
+                className="btn btn-secondary rounded-full px-3.5 text-xs font-bold"
+              >
+                {lang.toUpperCase()}
+              </button>
+              <button type="button" onClick={onGoLogin} className="btn btn-secondary rounded-full flex-1">
+                {bi('Masuk', 'Sign In')}
+              </button>
+              <button type="button" onClick={() => onGoRegister(heroEmail.trim())} className="btn btn-primary rounded-full flex-1">
+                {bi('Daftar', 'Sign Up')}
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
       <main id="top" className="flex-1">
-        {/* Hero Section */}
-        <section
-          className="relative pt-14 sm:pt-20 pb-14 px-4 sm:px-8"
-          style={{
-            background: isDark
-              ? 'linear-gradient(180deg, #0E1726 0%, #0A1019 80%)'
-              : 'linear-gradient(180deg, #E2EBFB 0%, #F1F5FD 55%, #FFFFFF 100%)',
-          }}
-        >
-          <div className="max-w-[1060px] mx-auto flex flex-col items-center text-center gap-6">
-            <h1 className="text-[36px] sm:text-[54px] lg:text-[62px] font-semibold leading-[1.05] tracking-[-0.035em] text-[var(--ink-primary)] max-w-[820px]">
-              {bi(
-                'Kendali uang tenang tanpa ribet catat receh',
-                'Calm money control without tracking every coin',
-              )}
-            </h1>
-
-            <p className="text-[15.5px] sm:text-[17px] text-[var(--ink-secondary)] leading-relaxed max-w-[580px]">
-              {bi(
-                'Pisahkan ke 4 pos, pantau guardrail PayLater 10%, dan tanya Gemini sebelum checkout. Data tetap di servermu sendiri.',
-                'Split into 4 buckets, enforce a 10% PayLater guardrail, and ask Gemini before checkout. Your data stays on your server.',
-              )}
-            </p>
-
-            <form
-              onSubmit={handleHeroSubmit}
-              noValidate
-              className="w-full max-w-[450px] p-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[var(--shadow-card)] flex items-center gap-2"
-            >
-              <label htmlFor="hero-email-input" className="sr-only">Email</label>
-              <input
-                id="hero-email-input"
-                type="email"
-                value={heroEmail}
-                onChange={(e) => setHeroEmail(e.target.value)}
-                placeholder={bi('nama@email.com', 'you@example.com')}
-                className="flex-1 min-w-0 bg-transparent border-0 pl-4 pr-2 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-              />
-              <button type="submit" className="btn btn-primary rounded-full px-5 shrink-0">
-                <span>{bi('Daftar', 'Sign Up')}</span>
-                <ArrowRight size={14} aria-hidden="true" />
-              </button>
-            </form>
-
-            <button
-              type="button"
-              onClick={onGoLogin}
-              className="bg-transparent border-0 p-0 text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
-            >
-              {bi('Sudah punya akun? Masuk di sini →', 'Already have an account? Sign in →')}
-            </button>
-
-            {/* Interactive 3-Tab Live UI Preview */}
-            <div className="w-full mt-5 flex flex-col items-center gap-4">
-              <div
-                className="seg-group relative rounded-full grid grid-cols-3 p-[3px] w-full max-w-[520px]"
-                role="tablist"
-                aria-label={bi('Pratinjau fitur KasKu', 'KasKu feature preview')}
-              >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/3)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(17,18,22,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                  style={{ transform: `translateX(${previewTabIdx * 100}%)` }}
-                />
-                {(
-                  [
-                    { id: 'buckets', label: bi('4 Pos & Fokus', '4 Buckets') },
-                    { id: 'paylater', label: bi('PayLater 10%', '10% PayLater') },
-                    { id: 'ai', label: bi('Cek Beli AI', 'AI Check') },
-                  ] as const
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={previewTab === t.id}
-                    onClick={() => setPreviewTab(t.id)}
-                    className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none whitespace-nowrap ${
-                      previewTab === t.id ? '!text-[var(--seg-active-text)]' : ''
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+        {/* =================================================================
+            HERO SECTION — SpendHub (27537988) Asymmetric White Space & Cobalt Stage
+           ================================================================= */}
+        <section className="pt-12 sm:pt-16 lg:pt-24 pb-16 sm:pb-24 px-5 sm:px-8">
+          <div className="max-w-[1220px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+            {/* Left Column: Generous breathing room, crisp kicker, kinetic display H1 */}
+            <div className="lg:col-span-6 flex flex-col items-start gap-6">
+              <div className="flex items-center gap-3">
+                <span className="text-[13.5px] font-semibold tracking-[0.005em] text-[var(--accent-primary)]">
+                  {bi('Kendali Keuangan Tanpa Ribet', 'Control Your Spending')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMotionPaused((v) => !v)}
+                  aria-label={
+                    motionPaused
+                      ? bi('Putar animasi judul', 'Play headline animation')
+                      : bi('Jeda animasi judul', 'Pause headline animation')
+                  }
+                  className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] border-0 cursor-pointer transition-colors"
+                  title={motionPaused ? bi('Putar teks', 'Play text') : bi('Jeda teks', 'Pause text')}
+                >
+                  {motionPaused ? <Play size={10} aria-hidden="true" /> : <Pause size={10} aria-hidden="true" />}
+                </button>
               </div>
 
-              <div className="w-full rounded-[24px] p-2.5 sm:p-3.5 bg-[#101921] shadow-[0_20px_50px_rgba(16,25,33,0.18)] border border-white/10">
-                <div key={previewTab} className="kasku-tab-enter rounded-[16px] bg-[var(--bg-canvas)] p-4 sm:p-6 text-left">
-                  {previewTab === 'buckets' && (
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                      <div className="md:col-span-7 flex flex-col gap-3">
-                        <div className="surface-card p-4 sm:p-5 flex flex-col gap-3">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-[var(--ink-primary)]">{bi('Fokus Hari Ini', 'Today Focus')}</span>
-                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--pos-bg)] text-[var(--pos-text)]">2/3 {bi('selesai', 'done')}</span>
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                            {[
-                              { t: bi('Catat hari ini', 'Log today'), done: true },
-                              { t: bi('Check-in 2 mnt', '2-min check-in'), done: true },
-                              { t: bi('Tagihan H-3', 'Bill due H-3'), done: false },
-                            ].map((row) => (
-                              <div key={row.t} className="p-2.5 rounded-[10px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex items-center gap-2">
-                                <span className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${row.done ? 'bg-[var(--pos-bar)] text-white' : 'bg-[var(--warn-bg)] text-[var(--warn-bar)]'}`}>
-                                  {row.done ? <Check size={10} strokeWidth={3} /> : <AlertTriangle size={10} />}
-                                </span>
-                                <span className="truncate font-medium text-[var(--ink-primary)]">{row.t}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
+              <h1 className="text-[40px] sm:text-[54px] lg:text-[60px] font-semibold leading-[1.06] tracking-[-0.035em] text-[var(--ink-primary)] m-0">
+                <span className="block">{bi('Biar uangmu', 'Let your spend')}</span>
+                <span className="block overflow-hidden min-h-[1.14em] text-[var(--accent-primary)]">
+                  <span key={`${lang}-${phraseIdx}`} className="kasku-kinetic-enter">
+                    {phrases[phraseIdx]}
+                  </span>
+                </span>
+              </h1>
 
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="surface-card p-4">
-                            <div className="text-[11px] text-[var(--ink-muted)]">{bi('Total Saldo', 'Total Balance')}</div>
-                            <div className="text-[20px] font-semibold font-mono-num text-[var(--ink-primary)] mt-1">Rp 4.250.000</div>
-                            <div className="text-[11px] font-semibold text-[var(--pos-text)] mt-1">+12.4% IDR</div>
-                          </div>
-                          <div className="card-warm-spotlight rounded-[16px] p-4">
-                            <div className="text-[11px] text-white/90">{bi('Jatah / Hari', 'Daily Limit')}</div>
-                            <div className="text-[20px] font-semibold font-mono-num text-white mt-1">Rp 34.500</div>
-                            <div className="text-[11px] text-white/80 mt-1">{bi('Sisa 14 hari', '14 days left')}</div>
-                          </div>
-                        </div>
-                      </div>
+              <p className="text-[15.5px] sm:text-[16.5px] text-[var(--ink-secondary)] leading-[1.65] max-w-[460px] m-0">
+                {bi(
+                  'Bagi uang bulanan ke 4 pos, pantau guardrail PayLater 10%, dan tanya Gemini sebelum checkout. Ringan tanpa perlu catat tiap receh.',
+                  'Split monthly money into 4 buckets, enforce a 10% PayLater cap, and ask Gemini before checkout. Calm control without logging every coin.',
+                )}
+              </p>
 
-                      <div className="md:col-span-5 card-obsidian rounded-[16px] p-5 flex flex-col justify-between gap-3">
-                        <div className="flex items-center justify-between text-white text-sm font-semibold">
-                          <span>{bi('4 Pos Bulan Ini', 'Monthly Buckets')}</span>
-                          <Target size={16} className="text-[#6B9BF5]" />
-                        </div>
-                        {[
-                          { name: bi('Wajib', 'Essentials'), pct: 68, col: '#6B9BF5' },
-                          { name: bi('Belajar & Skill', 'Growth'), pct: 45, col: '#6B9BF5' },
-                          { name: bi('Hedon', 'Fun'), pct: 32, col: '#229A56' },
-                          { name: bi('Tabungan', 'Savings'), pct: 80, col: '#229A56' },
-                        ].map((row) => (
-                          <div key={row.name} className="flex items-center gap-3 text-xs text-white/90">
-                            <span className="truncate flex-1">{row.name}</span>
-                            <div className="w-[82px] h-[6px] rounded-full bg-white/15 overflow-hidden">
-                              <div className="h-full rounded-full" style={{ width: `${row.pct}%`, backgroundColor: row.col }} />
-                            </div>
-                            <span className="font-mono-num w-8 text-right text-white/75">{row.pct}%</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+              {/* SpendHub Elevated Email Capture Bar */}
+              <form
+                onSubmit={handleHeroSubmit}
+                noValidate
+                className="w-full max-w-[460px] p-1.5 rounded-[14px] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[0_10px_30px_rgba(14,15,18,0.06)] flex items-center gap-2 mt-1"
+              >
+                <label htmlFor="hero-email-input" className="sr-only">Email</label>
+                <input
+                  id="hero-email-input"
+                  type="email"
+                  value={heroEmail}
+                  onChange={(e) => setHeroEmail(e.target.value)}
+                  placeholder={bi('Masukkan email kamu', 'Enter your email')}
+                  className="flex-1 min-w-0 bg-transparent border-0 pl-3.5 pr-2 py-2.5 text-[14px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                />
+                <button type="submit" className="btn btn-primary rounded-[10px] px-5 min-h-[42px] shrink-0">
+                  <span>{bi('Daftar', 'Sign Up')}</span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              </form>
 
-                  {previewTab === 'paylater' && (
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                      <div className="md:col-span-7 surface-card p-5 flex flex-col gap-4">
-                        <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-medium text-[var(--ink-muted)] pt-1">
+                <button
+                  type="button"
+                  onClick={onGoLogin}
+                  className="bg-transparent border-0 p-0 text-[13px] font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] cursor-pointer transition-colors"
+                >
+                  {bi('Sudah punya akun? Masuk →', 'Already have an account? Sign in →')}
+                </button>
+                <span className="hidden sm:inline text-[var(--border-strong)]">|</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck size={14} className="text-[#2EC37C]" aria-hidden="true" />
+                  {bi('Tanpa login bank', 'Zero bank credentials')}
+                </span>
+              </div>
+            </div>
+
+            {/* Right Column: SpendHub Cobalt-Periwinkle Stage + 3D Tilted Finstack Preview */}
+            <div className="lg:col-span-6">
+              <div
+                className="rounded-[28px] p-5 sm:p-7 flex flex-col gap-4 border border-black/5"
+                style={{
+                  background: isDark
+                    ? 'linear-gradient(145deg, #1A2752 0%, #101833 55%, #0D1224 100%)'
+                    : 'linear-gradient(145deg, #98B6FF 0%, #6B90FF 52%, #476EF2 100%)',
+                  boxShadow: isDark
+                    ? '0 24px 60px rgba(0, 0, 0, 0.45)'
+                    : '0 24px 56px rgba(71, 110, 242, 0.24)',
+                }}
+              >
+                {/* Mini interactive tab switcher inside the cobalt frame */}
+                <div
+                  className="self-start inline-grid grid-cols-3 p-[3px] rounded-full bg-white/20 border border-white/25 relative"
+                  role="tablist"
+                  aria-label={bi('Pratinjau fitur KasKu', 'KasKu feature preview')}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/3)] rounded-full bg-[#0E0F12] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    style={{ transform: `translateX(${previewTabIdx * 100}%)` }}
+                  />
+                  {(
+                    [
+                      { id: 'buckets', label: bi('Ringkasan', 'Overview') },
+                      { id: 'paylater', label: 'PayLater' },
+                      { id: 'ai', label: bi('Cek AI', 'AI Check') },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={previewTab === t.id}
+                      onClick={() => setPreviewTab(t.id)}
+                      className={`relative z-10 min-h-[30px] px-3.5 rounded-full text-[11.5px] font-semibold border-0 bg-transparent cursor-pointer transition-colors whitespace-nowrap ${
+                        previewTab === t.id ? 'text-white' : 'text-white/85 hover:text-white'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* 3D Tilted Finstack App Mockup */}
+                <TiltCard3D maxTilt={6} className="rounded-[20px]">
+                  <div
+                    key={previewTab}
+                    className="kasku-tab-enter rounded-[20px] p-4 sm:p-5 shadow-[0_24px_48px_rgba(14,15,18,0.22)] border border-black/10 [transform-style:preserve-3d]"
+                    style={{
+                      background: isDark
+                        ? 'radial-gradient(ellipse 68% 45% at 12% 0%, rgba(46,195,124,0.16) 0%, #101517 48%, #0C1011 100%)'
+                        : 'radial-gradient(ellipse 70% 50% at 12% 0%, #DFF6EA 0%, #EFF7F2 48%, #F7F8F9 100%)',
+                    }}
+                  >
+                    {previewTab === 'buckets' && (
+                      <div className="flex flex-col gap-3.5 [transform-style:preserve-3d]">
+                        <div className="kasku-3d-z1 flex items-center justify-between">
                           <div>
-                            <div className="text-sm font-bold text-[var(--ink-primary)]">{bi('Guardrail PayLater 10%', '10% PayLater Guardrail')}</div>
-                            <div className="text-xs text-[var(--ink-muted)]">{bi('Basis pemasukan Rp 1.500.000/bulan', 'Income basis Rp 1,500,000/mo')}</div>
+                            <div className="text-[10.5px] text-[var(--ink-muted)]">{bi('Senin, 21 Des 2026', 'Mon, 21 Dec 2026')}</div>
+                            <div className="text-[16px] font-bold text-[var(--ink-primary)] tracking-[-0.02em]">
+                              {bi('Selamat Datang, Adi', 'Welcome Back, Adi')}
+                            </div>
                           </div>
-                          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[var(--pos-bg)] text-[var(--pos-text)]">{bi('Aman 8.0%', 'Safe 8.0%')}</span>
-                        </div>
-                        <div className="relative h-3 rounded-full bg-[var(--bar-track-bg)]">
-                          <div className="h-full rounded-full bg-[var(--pos-bar)]" style={{ width: '27%' }} />
-                          <div className="absolute -top-1 -bottom-1 w-[2px] bg-[var(--ink-primary)]" style={{ left: '33.3%' }} />
-                        </div>
-                        <div className="flex justify-between text-[11px] font-mono-num text-[var(--ink-muted)]">
-                          <span>0%</span>
-                          <span className="font-semibold text-[var(--ink-primary)]">{bi('Batas aman 10%', '10% safe cap')}</span>
-                          <span>30%+</span>
-                        </div>
-                      </div>
-                      <div className="md:col-span-5 surface-card p-5 flex flex-col justify-center gap-2">
-                        <div className="text-xs text-[var(--ink-muted)]">{bi('Rekomendasi Pelunasan', 'Payoff Strategy')}</div>
-                        <div className="text-base font-bold text-[var(--ink-primary)]">Avalanche · ~2 {bi('bln', 'mo')}</div>
-                        <p className="text-xs text-[var(--ink-secondary)] leading-relaxed m-0">
-                          {bi(
-                            'Hentikan cicilan baru dulu, lalu alihkan hemat langganan Rp 55rb ke tagihan berbunga tertinggi.',
-                            'Freeze new installments first, then redirect Rp 55k from cut bills toward highest interest.',
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {previewTab === 'ai' && (
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-                      <div className="md:col-span-5 surface-card p-5 flex flex-col gap-3">
-                        <span className="inline-flex items-center gap-1.5 self-start text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
-                          <Sparkles size={12} /> Gemini 3.5 Flash Lite
-                        </span>
-                        <div className="rounded-[12px] bg-[var(--bg-subtle)] p-3 text-sm font-medium text-[var(--ink-primary)]">
-                          &ldquo;{bi('aman gak beli router 350rb?', 'can I buy a 350k router?')}&rdquo;
-                        </div>
-                      </div>
-                      <div className="md:col-span-7 card-obsidian rounded-[16px] p-5 flex flex-col gap-2.5">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--warn-bg)] text-[var(--warn-text)]">{bi('Tahan Dulu', 'Hold Off')}</span>
-                          <span className="font-mono-num text-xs text-white/75">Rp 350.000</span>
-                        </div>
-                        <p className="text-xs text-[#DCE4EE] leading-relaxed m-0">
-                          {bi(
-                            'Harga ini sudah melebihi sisa pos Hedon bulan ini dan batas tunggu 48 jam. Parkir dulu biar keputusan lebih tenang.',
-                            'This exceeds your remaining Fun bucket and 48h threshold. Park it first so you decide calmly.',
-                          )}
-                        </p>
-                        <div className="pt-1 flex gap-2">
-                          <span className="px-3 py-1 rounded-full bg-white text-[#101921] text-[11px] font-semibold inline-flex items-center gap-1">
-                            <Clock size={12} /> {bi('Parkir 48 Jam', 'Park 48h')}
+                          <span className="text-[10.5px] font-semibold px-2.5 py-1 rounded-full bg-[#0E0F12] text-white shadow-[0_6px_12px_rgba(14,15,18,0.2)]">
+                            {bi('Ringkasan', 'Overview')}
                           </span>
                         </div>
+
+                        <div className="kasku-3d-z2 grid grid-cols-12 gap-2.5 [transform-style:preserve-3d]">
+                          <div className="col-span-12 sm:col-span-6 rounded-[14px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-3.5 flex flex-col gap-2">
+                            <span className="text-[10.5px] text-[var(--ink-muted)]">{bi('Total Saldo', 'Total Balance')}</span>
+                            <span className="text-[20px] font-bold font-mono-num text-[var(--ink-primary)]">Rp 4.250.000</span>
+                            <span className="text-[10.5px] font-semibold text-[var(--pos-text)]">● +12.4% IDR</span>
+                            <div className="flex gap-1.5 pt-1">
+                              <span className="px-2.5 py-1 rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] text-[10px] font-semibold">+ {bi('Catat', 'Add')}</span>
+                              <span className="px-2.5 py-1 rounded-full bg-[var(--bg-subtle)] text-[var(--ink-secondary)] text-[10px] font-semibold">Transfer</span>
+                            </div>
+                          </div>
+                          <div className="col-span-6 sm:col-span-3 card-finstack-mint !rounded-[14px] p-3 flex flex-col justify-between gap-2">
+                            <span className="text-[10px] text-[var(--ink-secondary)]">{bi('Masuk', 'Income')}</span>
+                            <svg viewBox="0 0 80 34" className="w-full h-[30px]" aria-hidden="true">
+                              <path d="M2 28 C 20 28, 36 18, 50 12 C 62 7, 72 6, 78 6" fill="none" stroke="#22A055" strokeWidth="2.2" strokeLinecap="round" />
+                              <circle cx="52" cy="11" r="3" fill="var(--bg-surface)" stroke="#22A055" strokeWidth="2" />
+                            </svg>
+                            <span className="text-[13.5px] font-bold font-mono-num text-[var(--ink-primary)]">Rp 1,5jt</span>
+                          </div>
+                          <div className="col-span-6 sm:col-span-3 card-finstack-rose !rounded-[14px] p-3 flex flex-col justify-between gap-2">
+                            <span className="text-[10px] text-[var(--ink-secondary)]">{bi('Keluar', 'Spend')}</span>
+                            <svg viewBox="0 0 80 34" className="w-full h-[30px]" aria-hidden="true">
+                              <path d="M2 26 C 22 25, 38 14, 52 10 C 64 7, 72 9, 78 11" fill="none" stroke="#D94E5A" strokeWidth="2.2" strokeLinecap="round" />
+                              <circle cx="52" cy="10" r="3" fill="var(--bg-surface)" stroke="#D94E5A" strokeWidth="2" />
+                            </svg>
+                            <span className="text-[13.5px] font-bold font-mono-num text-[var(--ink-primary)]">Rp 485rb</span>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </div>
+                    )}
+
+                    {previewTab === 'paylater' && (
+                      <div className="flex flex-col gap-3.5">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-[13px] font-bold text-[var(--ink-primary)]">{bi('Guardrail PayLater 10%', '10% PayLater Guardrail')}</div>
+                            <div className="text-[11px] text-[var(--ink-muted)]">{bi('Basis pemasukan Rp 1.500.000/bulan', 'Income basis Rp 1,500,000/mo')}</div>
+                          </div>
+                          <span className="text-[10.5px] font-bold px-2.5 py-1 rounded-full bg-[var(--pos-bg)] text-[var(--pos-text)]">{bi('Aman 8.0%', 'Safe 8.0%')}</span>
+                        </div>
+                        <div className="relative h-3 rounded-full bg-[var(--bar-track-bg)]">
+                          <div className="h-full rounded-full bg-[#2EC37C]" style={{ width: '27%' }} />
+                          <div className="absolute -top-1 -bottom-1 w-[2px] bg-[var(--ink-primary)]" style={{ left: '33.3%' }} />
+                        </div>
+                        <div className="rounded-[12px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-3 text-xs text-[var(--ink-secondary)] leading-relaxed">
+                          {bi(
+                            'Peringatan muncul otomatis kalau saldo dompet tidak cukup menutup cicilan bulan berjalan.',
+                            'Warnings trigger automatically whenever wallet cash cannot cover this month installments.',
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {previewTab === 'ai' && (
+                      <div className="flex flex-col gap-3">
+                        <div className="rounded-[12px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-3 text-xs font-medium text-[var(--ink-primary)]">
+                          &ldquo;{bi('aman gak beli router 350rb?', 'can I buy a 350k router?')}&rdquo;
+                        </div>
+                        <div className="rounded-[14px] bg-[#0E0F12] text-white p-3.5 flex flex-col gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FEF2DA] text-[#8F4A04]">{bi('Tahan Dulu', 'Hold Off')}</span>
+                            <span className="text-[11px] font-mono-num text-white/70">Rp 350.000</span>
+                          </div>
+                          <p className="text-[11.5px] text-white/85 leading-relaxed m-0">
+                            {bi(
+                              'Harga ini melewati sisa pos Hedon bulan ini dan ambang tunggu 48 jam. Parkir dulu biar keputusan lebih tenang.',
+                              'Exceeds your remaining Fun bucket and 48h threshold. Park it first for a calmer decision.',
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </TiltCard3D>
               </div>
             </div>
           </div>
         </section>
 
         {/* Tech & Security Trust Strip */}
-        <section className="py-9 px-4 sm:px-8 border-y border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-          <div className="max-w-[1060px] mx-auto flex flex-wrap items-center justify-center gap-x-9 gap-y-4 text-[13px] font-semibold text-[var(--ink-muted)]">
+        <section className="py-8 px-5 sm:px-8 border-y border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
+          <div className="max-w-[1160px] mx-auto flex flex-wrap items-center justify-center gap-x-9 gap-y-4 text-[13px] font-semibold text-[var(--ink-muted)]">
             {[
-              { Icon: Database, label: 'Rust + SQLite' },
+              { Icon: Database, label: 'Hono + Turso SQLite' },
               { Icon: Lock, label: 'Argon2id' },
-              { Icon: ShieldCheck, label: bi('Hosting Privat & Undangan', 'Invite-Only Hosting') },
+              { Icon: ShieldCheck, label: bi('Undangan Privat', 'Invite-Only Hosting') },
               { Icon: Cpu, label: 'Gemini 3.5 Flash Lite' },
               { Icon: FileSpreadsheet, label: bi('Backup CSV & JSON', 'CSV & JSON Backup') },
             ].map(({ Icon, label }) => (
               <span key={label} className="inline-flex items-center gap-2">
-                <Icon size={16} aria-hidden="true" />
+                <Icon size={15} aria-hidden="true" />
                 <span>{label}</span>
               </span>
             ))}
           </div>
         </section>
 
-        {/* Asymmetric Bento Feature Grid */}
-        <section id="fitur" className="kasku-reveal py-16 sm:py-24 px-4 sm:px-8 bg-[var(--bg-surface)]">
-          <div className="max-w-[1080px] mx-auto flex flex-col gap-10">
-            <div className="text-center max-w-[620px] mx-auto flex flex-col gap-3">
-              <h2 className="text-[28px] sm:text-[38px] font-semibold tracking-[-0.03em] text-[var(--ink-primary)] leading-tight">
-                {bi('Dirancang biar kamu betah pakai terus', 'Built so you actually keep using it')}
+        {/* =================================================================
+            DARK-EMERALD 3D SHOWCASE BAND (27630007 inspired)
+           ================================================================= */}
+        <section id="fitur" className="kasku-reveal py-16 sm:py-24 px-5 sm:px-8">
+          <div className="max-w-[1220px] mx-auto stage-emerald-dark rounded-[28px] p-7 sm:p-12 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center overflow-hidden">
+            {/* Left Copy */}
+            <div className="lg:col-span-6 flex flex-col items-start gap-6 relative z-10">
+              <h2 className="text-[32px] sm:text-[42px] lg:text-[46px] font-bold leading-[1.08] tracking-[-0.03em] text-white m-0">
+                {bi('Satu Aplikasi, Semua ', 'One App, Everything ')}
+                <span className="font-normal text-[#B9F6D0]">
+                  {bi('yang Kamu Butuh buat Atur Uang', 'You Need to Manage Money')}
+                </span>
               </h2>
-              <p className="text-[15px] text-[var(--ink-secondary)] leading-relaxed">
+              <p className="text-[14.5px] sm:text-[15.5px] text-white/75 leading-[1.65] max-w-[460px] m-0">
                 {bi(
-                  'Fokus ke angka yang ngaruh ke keputusan hari ini, bukan laporan masa lalu yang bikin capek.',
-                  'Focused on decisions you make today instead of exhausting historical spreadsheets.',
+                  'Dari pembagian 4 amplop, bensin per liter harga Bali, bunga tabungan harian otomatis, sampai jadwal cicilan PayLater yang berbeda tiap bulan.',
+                  'From 4 budget envelopes, per-liter fuel refills, and automatic daily bank interest to variable monthly PayLater schedules.',
                 )}
               </p>
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onGoRegister()}
+                  className="btn rounded-full px-6 min-h-[42px] bg-[#86EFAC] hover:bg-[#6EE7A0] text-[#0B120F] border-0 font-bold"
+                >
+                  {bi('Daftar Sekarang', 'Create Account')}
+                </button>
+                <a
+                  href="#sistem"
+                  onClick={(e) => scrollToSection(e, 'sistem')}
+                  className="btn rounded-full px-6 min-h-[42px] bg-transparent hover:bg-white/10 text-white border border-white/25 no-underline"
+                >
+                  {bi('Cara Kerja', 'How It Works')}
+                </a>
+              </div>
+              <div className="grid grid-cols-3 gap-5 pt-4 border-t border-white/10 w-full max-w-[420px]">
+                {[
+                  { v: '4 Pos', k: bi('Amplop rapi', 'Clean buckets') },
+                  { v: '48 Jam', k: bi('Jeda impuls', 'Pause rule') },
+                  { v: '0 Bank', k: bi('Tanpa login bank', 'No bank login') },
+                ].map((st) => (
+                  <div key={st.v}>
+                    <div className="text-[20px] sm:text-[22px] font-bold font-mono-num text-white leading-none">{st.v}</div>
+                    <div className="text-[11.5px] text-white/60 mt-1.5">{st.k}</div>
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-              {/* Wide Card 1 */}
-              <article className="md:col-span-7 rounded-[20px] p-6 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-col justify-between gap-6">
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2 text-[var(--accent-primary)] font-semibold text-xs">
-                    <PiggyBank size={16} aria-hidden="true" />
-                    <span>{bi('4 Pos & Dual Tabungan', '4 Buckets & Dual Jars')}</span>
-                  </div>
-                  <h3 className="text-[20px] font-semibold text-[var(--ink-primary)] m-0">
-                    {bi('Pisahkan dana darurat dari target kunci', 'Keep emergency cash separate from goals')}
-                  </h3>
-                  <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed m-0">
-                    {bi(
-                      'Saat ada kebutuhan mendesak, kamu bisa pakai kantong Darurat Cair tanpa merusak target jangka menengah atau lari ke PayLater.',
-                      'Cover surprises from your liquid emergency jar without breaking locked savings goals or taking PayLater.',
-                    )}
-                  </p>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="surface-card p-4">
-                    <div className="text-[11px] text-[var(--ink-muted)]">{bi('Darurat Cair', 'Liquid Emergency')}</div>
-                    <div className="text-[16px] font-semibold font-mono-num text-[var(--ink-primary)] mt-1">60% · Rp 720rb</div>
-                  </div>
-                  <div className="surface-card p-4">
-                    <div className="text-[11px] text-[var(--ink-muted)]">{bi('Target Kunci', 'Locked Goal')}</div>
-                    <div className="text-[16px] font-semibold font-mono-num text-[var(--ink-primary)] mt-1">40% · Rp 480rb</div>
-                  </div>
-                </div>
-              </article>
+            {/* Right: Studio 3D Vault Centerpiece + Multi-Depth Floating Badges */}
+            <div className="lg:col-span-6 relative min-h-[320px] sm:min-h-[380px] flex items-center justify-center">
+              <div className="relative w-full max-w-[460px] flex flex-col gap-4">
+                <TiltCard3D maxTilt={7} className="rounded-[24px]">
+                  <div
+                    className="relative rounded-[24px] p-3 border border-[#30D086]/25 shadow-[0_28px_64px_rgba(0,0,0,0.48)] [transform-style:preserve-3d]"
+                    style={{ background: '#070E0B' }}
+                  >
+                    <div className="kasku-3d-z1 relative rounded-[18px] overflow-hidden aspect-[4/3] bg-[#060C09]">
+                      <img
+                        src={vault3dImg}
+                        alt={bi('Render 3D Kartu KasKu Vault', '3D render of KasKu Vault card')}
+                        className="w-full h-full object-cover object-center select-none pointer-events-none"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 pointer-events-none"
+                        style={{
+                          background: 'radial-gradient(ellipse 80% 70% at 50% 50%, transparent 55%, rgba(7,14,11,0.58) 100%)',
+                        }}
+                      />
+                    </div>
 
-              {/* Narrow Card 2 */}
-              <article className="md:col-span-5 rounded-[20px] p-6 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-col justify-between gap-6">
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2 text-[var(--warn-text)] font-semibold text-xs">
-                    <CreditCard size={16} aria-hidden="true" />
-                    <span>{bi('Guardrail PayLater 10%', '10% PayLater Guardrail')}</span>
-                  </div>
-                  <h3 className="text-[20px] font-semibold text-[var(--ink-primary)] m-0">
-                    {bi('Cegah cicilan numpuk sejak awal', 'Stop stacked installments early')}
-                  </h3>
-                  <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed m-0">
-                    {bi(
-                      'Hitung rasio cicilan dari SPayLater, Kredivo, sampai kartu kredit terhadap pemasukanmu.',
-                      'Tracks combined installments across PayLater apps against your real monthly income.',
-                    )}
-                  </p>
-                </div>
-                <div className="surface-card p-4 flex items-center justify-between">
-                  <span className="text-xs text-[var(--ink-muted)]">{bi('Batas aman', 'Safe cap')}</span>
-                  <span className="text-sm font-bold font-mono-num text-[var(--pos-text)]">&le; 10% / {bi('bln', 'mo')}</span>
-                </div>
-              </article>
+                    {/* Floating 3D foreground pill top-left */}
+                    <div className="kasku-3d-z3 absolute -top-3.5 -left-2 sm:-left-5 rounded-[14px] px-3.5 py-2 bg-[#121B17] border border-[#30D086]/40 shadow-[0_14px_30px_rgba(0,0,0,0.48)] flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-full bg-[#2EC37C]/22 text-[#86EFAC] flex items-center justify-center shrink-0">
+                        <PiggyBank size={13} aria-hidden="true" />
+                      </span>
+                      <div className="leading-tight">
+                        <div className="text-[11px] font-bold text-white">{bi('2 Kantong', 'Dual Jars')}</div>
+                        <div className="text-[10px] text-[#86EFAC] font-mono-num">60% / 40%</div>
+                      </div>
+                    </div>
 
-              {/* Narrow Card 3 */}
-              <article className="md:col-span-5 rounded-[20px] p-6 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-col justify-between gap-6">
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2 text-[var(--pos-text)] font-semibold text-xs">
-                    <CheckCircle2 size={16} aria-hidden="true" />
-                    <span>{bi('Fokus Hari Ini + Jeda 48 Jam', 'Today Focus + 48h Pause')}</span>
+                    {/* Floating 3D foreground pill bottom-right */}
+                    <div className="kasku-3d-z3 absolute -bottom-3.5 -right-2 sm:-right-5 rounded-[14px] px-3.5 py-2 bg-[#121B17] border border-white/18 shadow-[0_14px_30px_rgba(0,0,0,0.5)] flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-full bg-white/10 text-[#86EFAC] flex items-center justify-center shrink-0">
+                        <CreditCard size={13} aria-hidden="true" />
+                      </span>
+                      <div className="leading-tight">
+                        <div className="text-[11px] font-bold text-white">PayLater &le; 10%</div>
+                        <div className="text-[10px] text-white/65">{bi('Rem cicilan aktif', 'Guardrail on')}</div>
+                      </div>
+                    </div>
                   </div>
-                  <h3 className="text-[20px] font-semibold text-[var(--ink-primary)] m-0">
-                    {bi('Tahu apa yang perlu dicek hari ini', 'Know what needs attention today')}
-                  </h3>
-                  <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed m-0">
-                    {bi(
-                      'Daftar aksi harian muncul langsung di beranda agar kamu nggak lupa jatuh tempo atau barang tunggu.',
-                      'Daily action cards surface due bills and unlocked 48h decisions right on your home view.',
-                    )}
-                  </p>
-                </div>
-                <div className="surface-card p-4 flex items-center justify-between">
-                  <span className="text-xs text-[var(--ink-muted)]">{bi('Hemat batal beli', 'Skipped impulse')}</span>
-                  <span className="text-sm font-bold font-mono-num text-[var(--ink-primary)]">Rp 350.000</span>
-                </div>
-              </article>
+                </TiltCard3D>
 
-              {/* Wide Card 4 */}
-              <article className="md:col-span-7 rounded-[20px] p-6 card-obsidian flex flex-col justify-between gap-6">
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2 text-[#6B9BF5] font-semibold text-xs">
-                    <Sparkles size={16} aria-hidden="true" />
-                    <span>{bi('Asisten AI Dua Mode & Scan Struk', 'Dual-Mode AI & Receipt Scan')}</span>
+                <div className="flex justify-center pt-2">
+                  <div className="rounded-[16px] px-4 py-3 bg-[#121B17] text-white border border-[#2EC37C]/28 flex items-center justify-between gap-3 w-full sm:max-w-[340px] shadow-[0_12px_28px_rgba(0,0,0,0.34)]">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-full bg-[#2EC37C]/20 text-[#86EFAC] flex items-center justify-center shrink-0">
+                        <Sparkles size={15} aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[12.5px] font-bold truncate">{bi('Asisten AI Mengambang', 'Floating AI Helper')}</div>
+                        <div className="text-[10.5px] text-white/65 truncate">{bi('Tekan Ctrl+K atau pojok kanan bawah', 'Press Ctrl+K or bottom right')}</div>
+                      </div>
+                    </div>
+                    <span className="text-[10.5px] font-bold font-mono-num px-2 py-0.5 rounded-full bg-[#2EC37C]/20 text-[#86EFAC] shrink-0">3.5</span>
                   </div>
-                  <h3 className="text-[20px] font-semibold text-white m-0">
-                    {bi('Catat lewat kalimat biasa atau foto struk', 'Log with natural text or receipt photos')}
-                  </h3>
-                  <p className="text-[13.5px] text-[#B6C2CF] leading-relaxed m-0">
-                    {bi(
-                      'Bar bawah buat input cepat 1 detik, plus ruang Chat AI penuh bertenaga Gemini 3.5 Flash Lite untuk review anggaran dan bagi bonus.',
-                      'Quick bar for instant entries, plus a full Gemini 3.5 Flash Lite workspace for budget reviews and bonus splits.',
-                    )}
-                  </p>
                 </div>
-                <div className="rounded-[12px] bg-white/[0.07] border border-white/10 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-white/90">
-                  <span className="font-mono-num">&ldquo;{bi('kopi 28rb cash', 'coffee 28k cash')}&rdquo;</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-white text-[#101921] font-semibold">{bi('Siap Simpan', 'Ready to Save')}</span>
-                </div>
-              </article>
+              </div>
             </div>
           </div>
         </section>
 
         {/* Interactive 3-Step Split */}
-        <section id="sistem" className="kasku-reveal py-16 px-4 sm:px-8 bg-[var(--bg-canvas)] border-y border-[var(--border-hairline)]">
-          <div className="max-w-[1060px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <section id="sistem" className="kasku-reveal py-16 sm:py-20 px-5 sm:px-8 bg-[var(--bg-canvas)] border-y border-[var(--border-hairline)]">
+          <div className="max-w-[1140px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-6 flex flex-col gap-3">
-              <h2 className="text-[28px] sm:text-[34px] font-semibold tracking-[-0.03em] leading-tight text-[var(--ink-primary)] mb-2">
+              <h2 className="text-[28px] sm:text-[36px] font-semibold tracking-[-0.03em] leading-tight text-[var(--ink-primary)] mb-2">
                 {bi('3 langkah simpel, langsung jalan', '3 simple steps, ready to run')}
               </h2>
               {steps.map((st, idx) => {
@@ -576,15 +657,15 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                     type="button"
                     onClick={() => setActiveStep(idx)}
                     aria-pressed={active}
-                    className={`w-full text-left p-4 rounded-[16px] border cursor-pointer transition-colors duration-150 ${
+                    className={`w-full text-left p-4 sm:p-5 rounded-[18px] border cursor-pointer transition-colors duration-150 ${
                       active
                         ? 'bg-[var(--bg-surface)] border-[var(--accent-primary)] shadow-[var(--shadow-card)]'
-                        : 'bg-transparent border-transparent hover:bg-[var(--bg-surface)]/60'
+                        : 'bg-transparent border-transparent hover:bg-[var(--bg-surface)]/65'
                     }`}
                   >
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-3.5">
                       <span
-                        className={`text-xs font-bold font-mono-num px-2 py-0.5 rounded-[7px] shrink-0 mt-0.5 ${
+                        className={`text-xs font-bold font-mono-num px-2.5 py-1 rounded-[8px] shrink-0 mt-0.5 ${
                           active
                             ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
                             : 'bg-[var(--bg-subtle)] text-[var(--ink-muted)]'
@@ -594,7 +675,7 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                       </span>
                       <div>
                         <div className="text-[15px] font-semibold text-[var(--ink-primary)]">{st.title}</div>
-                        <p className="text-[13px] text-[var(--ink-secondary)] mt-1 leading-relaxed m-0">{st.desc}</p>
+                        <p className="text-[13.5px] text-[var(--ink-secondary)] mt-1 leading-relaxed m-0">{st.desc}</p>
                       </div>
                     </div>
                   </button>
@@ -603,14 +684,14 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
             </div>
 
             <div className="lg:col-span-6">
-              <div key={activeStep} className="kasku-tab-enter surface-card p-6 sm:p-7 flex flex-col gap-4">
+              <div key={activeStep} className="kasku-tab-enter surface-card p-6 sm:p-8 flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-bold text-[var(--ink-primary)]">{steps[activeStep].previewTitle}</span>
                   <BookOpen size={16} className="text-[var(--accent-primary)]" aria-hidden="true" />
                 </div>
                 <div className="divide-y divide-[var(--border-hairline)]">
                   {steps[activeStep].rows.map((r) => (
-                    <div key={r.k} className="py-3 flex items-center justify-between gap-3 text-sm">
+                    <div key={r.k} className="py-3.5 flex items-center justify-between gap-3 text-sm">
                       <span className="text-[var(--ink-secondary)]">{r.k}</span>
                       <span className="font-mono-num font-semibold text-[var(--ink-primary)]">{r.v}</span>
                     </div>
@@ -630,13 +711,13 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
         </section>
 
         {/* Private Hosting Security Band */}
-        <section id="keamanan" className="kasku-reveal py-16 sm:py-20 px-4 sm:px-8 bg-[var(--bg-surface)]">
-          <div className="max-w-[1060px] mx-auto flex flex-col items-center gap-10">
+        <section id="keamanan" className="kasku-reveal py-16 sm:py-22 px-5 sm:px-8">
+          <div className="max-w-[1140px] mx-auto flex flex-col items-center gap-10">
             <div className="text-center max-w-[600px] flex flex-col gap-2">
-              <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.03em] text-[var(--ink-primary)]">
+              <h2 className="text-[28px] sm:text-[34px] font-semibold tracking-[-0.03em] text-[var(--ink-primary)] m-0">
                 {bi('Aman buat hosting pribadi & lingkaran kecil', 'Built for private self-hosting')}
               </h2>
-              <p className="text-[14px] text-[var(--ink-secondary)]">
+              <p className="text-[14.5px] text-[var(--ink-secondary)] m-0">
                 {bi(
                   'Tanpa OTP berbayar. Admin tunggal hanya mengelola akses akun, tanpa bisa mengintip kas user mana pun.',
                   'Skip paid OTP servers. A single admin manages accounts without ever peeking at anyone else balances.',
@@ -644,7 +725,7 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 w-full">
               {[
                 {
                   Icon: ShieldCheck,
@@ -658,16 +739,16 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                 },
                 {
                   Icon: Lock,
-                  title: bi('SQLite Lokal + Backup', 'Local SQLite + Backups'),
+                  title: bi('Turso Cloud SQLite + Backup', 'Turso Cloud SQLite + Backups'),
                   desc: bi('Semua query berparameter, isolasi antar akun ketat, plus ekspor CSV & JSON kapan saja.', 'Parameterized queries, strict tenant isolation, and one-click CSV & JSON exports.'),
                 },
               ].map((item) => (
                 <div key={item.title} className="surface-card p-6 flex flex-col gap-2.5">
-                  <div className="w-9 h-9 rounded-[10px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-[12px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center">
                     <item.Icon size={18} aria-hidden="true" />
                   </div>
-                  <div className="text-[15px] font-semibold text-[var(--ink-primary)] mt-1">{item.title}</div>
-                  <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed m-0">{item.desc}</p>
+                  <div className="text-[15.5px] font-semibold text-[var(--ink-primary)] mt-1">{item.title}</div>
+                  <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed m-0">{item.desc}</p>
                 </div>
               ))}
             </div>
@@ -675,32 +756,30 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
         </section>
 
         {/* Bottom CTA */}
-        <section className="kasku-reveal px-4 sm:px-8 pb-16 pt-2 bg-[var(--bg-surface)]">
+        <section className="kasku-reveal px-5 sm:px-8 pb-16 pt-2">
           <div
-            className="max-w-[1060px] mx-auto rounded-[24px] p-10 sm:p-14 text-center flex flex-col items-center gap-5 border border-[var(--border-hairline)]"
+            className="max-w-[1140px] mx-auto rounded-[28px] p-10 sm:p-16 text-center flex flex-col items-center gap-5 border border-[var(--border-hairline)]"
             style={{
               background: isDark
-                ? 'linear-gradient(135deg, #131926 0%, #191E2D 100%)'
-                : 'linear-gradient(135deg, #E8F0FD 0%, #F3F6FD 100%)',
+                ? 'radial-gradient(ellipse 70% 60% at 50% 0%, rgba(46, 195, 124, 0.16) 0%, #111618 75%)'
+                : 'radial-gradient(ellipse 70% 60% at 50% 0%, #DFF6EA 0%, #F2F7F4 70%)',
             }}
           >
-            <span className="w-12 h-12 rounded-[14px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] flex items-center justify-center font-bold text-xl">
-              K
-            </span>
-            <h2 className="text-[28px] sm:text-[40px] font-semibold tracking-[-0.03em] text-[var(--ink-primary)] leading-tight max-w-[540px]">
+            <KasKuLogo size={48} />
+            <h2 className="text-[30px] sm:text-[42px] font-semibold tracking-[-0.03em] text-[var(--ink-primary)] leading-tight max-w-[540px] m-0">
               {bi('Uangmu, kendalimu.', 'Your money, your rules.')}
             </h2>
-            <p className="text-[14.5px] text-[var(--ink-secondary)] max-w-[460px]">
+            <p className="text-[15px] text-[var(--ink-secondary)] max-w-[460px] m-0">
               {bi(
                 'Mulai pakai dalam 1 menit tanpa login bank dan tanpa pelacakan iklan.',
                 'Start in under a minute without bank credentials or ad tracking.',
               )}
             </p>
-            <div className="flex flex-wrap justify-center gap-2.5 pt-1">
-              <button type="button" onClick={() => onGoRegister()} className="btn btn-primary rounded-full px-6 min-h-[44px]">
+            <div className="flex flex-wrap justify-center gap-3 pt-1">
+              <button type="button" onClick={() => onGoRegister()} className="btn btn-primary rounded-full px-7 min-h-[44px]">
                 {bi('Daftar Akun', 'Create Account')}
               </button>
-              <button type="button" onClick={onGoLogin} className="btn btn-secondary rounded-full px-6 min-h-[44px]">
+              <button type="button" onClick={onGoLogin} className="btn btn-secondary rounded-full px-7 min-h-[44px]">
                 {bi('Masuk ke Akun', 'Sign In')}
               </button>
             </div>
@@ -710,14 +789,14 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
 
       {/* Footer */}
       <footer
-        className="pt-10 pb-0 px-4 sm:px-8 border-t border-[var(--border-hairline)] overflow-hidden"
+        className="pt-10 pb-0 px-5 sm:px-8 border-t border-[var(--border-hairline)] overflow-hidden"
         style={{
           background: isDark
-            ? 'linear-gradient(180deg, #0D1017 0%, #111726 100%)'
-            : 'linear-gradient(180deg, #FFFFFF 0%, #EDF1FA 100%)',
+            ? 'linear-gradient(180deg, #0A0D10 0%, #101614 100%)'
+            : 'linear-gradient(180deg, #FFFFFF 0%, #EEF6F1 100%)',
         }}
       >
-        <div className="max-w-[1060px] mx-auto flex flex-col items-center gap-6">
+        <div className="max-w-[1140px] mx-auto flex flex-col items-center gap-6">
           <div className="flex flex-wrap justify-center gap-x-7 gap-y-2 text-[13px] font-medium text-[var(--ink-secondary)]">
             <a href="#fitur" onClick={(e) => scrollToSection(e, 'fitur')} className="no-underline text-inherit hover:text-[var(--ink-primary)]">{bi('Fitur', 'Features')}</a>
             <a href="#sistem" onClick={(e) => scrollToSection(e, 'sistem')} className="no-underline text-inherit hover:text-[var(--ink-primary)]">{bi('Cara Kerja', 'How It Works')}</a>
@@ -736,7 +815,7 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
           </div>
           <div className="flex items-center gap-2 text-[12px] text-[var(--ink-muted)]">
             <KasKuLogo size={20} />
-            <span>© 2026 KasKu · Rust + SQLite · Argon2id</span>
+            <span>© 2026 KasKu · Hono + Turso SQLite · Argon2id</span>
           </div>
           <svg
             role="presentation"
@@ -748,10 +827,10 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
               x="500"
               y="158"
               textAnchor="middle"
-              fill={isDark ? 'rgba(255,255,255,0.06)' : 'rgba(16,25,33,0.06)'}
-              fontFamily="Onest, sans-serif"
+              fill={isDark ? 'rgba(255,255,255,0.05)' : 'rgba(14,15,18,0.05)'}
+              fontFamily="'Plus Jakarta Sans', sans-serif"
+              fontWeight="800"
               fontSize="190"
-              fontWeight="700"
               letterSpacing="-8"
             >
               KasKu

@@ -151,7 +151,7 @@ export function DueCalendarPanel({
   }
 
   const dotColor = (kind: DueEvent['kind']) =>
-    kind === 'debt' ? 'bg-[#DF4346]' : kind === 'recurring' ? 'bg-[#3A67C0]' : 'bg-[#229A56]'
+    kind === 'debt' ? 'bg-[var(--neg-bar)]' : kind === 'recurring' ? 'bg-[var(--accent-cobalt)]' : 'bg-[var(--pos-bar)]'
 
   const weekdays = lang === 'en' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 
@@ -200,15 +200,15 @@ export function DueCalendarPanel({
         {/* Legend */}
         <div className="flex flex-wrap items-center gap-3 text-[11.5px] text-[var(--ink-muted)]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#3A67C0]" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent-cobalt)]" aria-hidden="true" />
             {bi('Tagihan Rutin', 'Recurring')}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#DF4346]" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--neg-bar)]" aria-hidden="true" />
             {bi('Utang / PayLater', 'Debts / PayLater')}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#229A56]" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--pos-bar)]" aria-hidden="true" />
             {bi('Piutang Masuk', 'Receivables')}
           </span>
         </div>

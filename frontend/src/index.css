@@ -1,213 +1,219 @@
 @import "tailwindcss";
 
 :root {
-  /* Unified Lightweigh (27253299) + Beacon Invest (27779242) cool ice-blue palette */
-  --bg-backdrop: #E2E9F6;
-  --bg-shell: #F8FAFE;
-  --bg-canvas: #EBF0FA;
-  --bg-canvas-gradient: linear-gradient(155deg, #E2E9FA 0%, #EDF2FC 48%, #F6F8FD 100%);
+  /* Finstack (27507246) sampled mint-frost + matte obsidian palette + SpendHub (27537988) hero cobalt */
+  --bg-backdrop: #E7ECEA;
+  --bg-shell: #F9FAFB;
+  --bg-canvas: #F5F6F8;
+  --bg-canvas-gradient: radial-gradient(ellipse 68% 45% at 12% 0%, #DFF6EA 0%, #EEF7F2 42%, #F5F6F8 100%);
   --bg-surface: #FFFFFF;
-  --bg-subtle: #EEF2FA;
-  --bg-subtle-hover: #E2E9F6;
-  --bg-seg-track: #E4EBF8;
-  --bg-navy: #101921;
-  --bg-navy-track: #263340;
-  --bg-anchor: #101921;
-  --bg-anchor-elevated: #1A2733;
+  --bg-subtle: #F2F4F5;
+  --bg-subtle-hover: #E9ECEE;
+  --bg-seg-track: #EBEEF0;
+  --bg-navy: #0E0F12;
+  --bg-navy-track: #23272D;
+  --bg-anchor: #0E0F12;
+  --bg-anchor-elevated: #171A1F;
 
-  --header-bg: rgba(255, 255, 255, 0.96);
-  --dock-bg: rgba(255, 255, 255, 0.97);
-  --nav-text: #4B5B6B;
-  --nav-hover-bg: #ECF1FA;
-  --nav-active-bg: #101921;
+  --header-bg: #FFFFFF;
+  --dock-bg: #FFFFFF;
+  --nav-text: #4F5660;
+  --nav-hover-bg: #EEF3F0;
+  --nav-active-bg: #0E0F12;
   --nav-active-text: #FFFFFF;
-  --nav-active-border: #101921;
-  --nav-active-icon: #FFFFFF;
-  --table-row-hover: #EEF3FC;
-  --table-row-alt: #F6F8FD;
-  --bar-track-bg: #DFE7F4;
-  --seg-active-bg: #101921;
+  --nav-active-border: #0E0F12;
+  --nav-active-icon: #2EC37C;
+  --table-row-hover: #F2F7F4;
+  --table-row-alt: #F8FAF9;
+  --bar-track-bg: #E5E5E5;
+  --seg-active-bg: #0E0F12;
   --seg-active-text: #FFFFFF;
-  --seg-text: #465667;
-  --btn-primary-bg: #101921;
-  --btn-primary-hover: #1D2C3A;
+  --seg-text: #4F5660;
+  --btn-primary-bg: #0E0F12;
+  --btn-primary-hover: #1F2229;
   --btn-primary-text: #FFFFFF;
-  --scrollbar-thumb: #C3CFE2;
-  --scrollbar-hover: #96A7C2;
-  --danger-border: #F2B5B7;
-  --danger-hover-bg: #FADADA;
-  --input-border: #D4DDEC;
+  --scrollbar-thumb: #CBD1D6;
+  --scrollbar-hover: #9AA3AC;
+  --danger-border: #F4C0C5;
+  --danger-hover-bg: #FADADD;
+  --input-border: #DCE0E5;
   --pos-border: #B6E7CB;
-  --neg-border: #F4BEC0;
+  --neg-border: #F4C0C5;
   --warn-border: #F2D39A;
 
-  --ink-primary: #101921;
-  --ink-secondary: #435262;
-  --ink-muted: #5F6E80;
+  --ink-primary: #0E0F12;
+  --ink-secondary: #434952;
+  --ink-muted: #5F6773;
   --ink-inverse: #FFFFFF;
-  --ink-inverse-muted: #B6C2CF;
+  --ink-inverse-muted: #B6BCC6;
 
-  --border-hairline: #E2E9F4;
-  --border-strong: #CBD6E8;
-  --tree-line: #B8C7DE;
+  --border-hairline: rgba(14, 15, 18, 0.07);
+  --border-strong: rgba(14, 15, 18, 0.14);
+  --tree-line: #CBD2D9;
 
-  /* Beacon Invest Marine Cobalt Accent (WCAG AA >= 5.4:1 with white) */
-  --accent-primary: #3A67C0;
-  --accent-primary-hover: #2D53A0;
-  --accent-primary-soft: #E8F0FD;
-  --accent-primary-border: #C3D7FA;
-  --accent-cobalt: #3A67C0;
-  --accent-cobalt-hover: #2D53A0;
-  --accent-cobalt-soft: #E8F0FD;
-  --accent-cobalt-border: #C3D7FA;
+  /* Finstack Mint Emerald Primary Accent (WCAG AA text >= #117A47, vibrant icon/dot #2EC37C/#30D086) */
+  --accent-primary: #15804D;
+  --accent-primary-hover: #116A3F;
+  --accent-primary-soft: #E8F8EF;
+  --accent-primary-border: #B7E8CD;
+  --accent-mint-vivid: #2EC37C;
+  --accent-mint-dot: #30D086;
+  --accent-cobalt: #476EF2;
+  --accent-cobalt-hover: #355ADB;
+  --accent-cobalt-soft: #EEF2FF;
+  --accent-cobalt-border: #C7D5FD;
 
-  /* Secondary warm tone harmonized with cool ice-blue */
+  /* Secondary warm tone harmonized */
   --accent-warm: #B8420C;
   --accent-warm-mid: #D25014;
   --accent-warm-soft: #FFF1E8;
   --accent-warm-border: #FFD4B8;
-  --accent-warm-bar: #E8621E;
+  --accent-warm-bar: #2EC37C;
 
-  --chart-magenta: #DF4346;
-  --chart-azure: #3A67C0;
-  --chart-lilac: #7A8EF5;
-  --chart-mint: #229A56;
-  --donut-track: #D4DDEC;
+  --chart-magenta: #D94E5A;
+  --chart-azure: #22A055;
+  --chart-lilac: #638BFF;
+  --chart-mint: #2EC37C;
+  --chart-obsidian: #0E0F12;
+  --donut-track: #E5E5E5;
 
   /* Mobile pastel thumb-zone tile surfaces */
-  --tile-mint-bg: linear-gradient(145deg, #E3F7ED 0%, #CEEEDA 100%);
-  --tile-mint-ink: #115E34;
-  --tile-sky-bg: linear-gradient(145deg, #E4EDFD 0%, #D4E2FA 100%);
-  --tile-sky-ink: #1B4188;
-  --tile-peach-bg: linear-gradient(145deg, #FDECEB 0%, #FADEDE 100%);
-  --tile-peach-ink: #8E2326;
+  --tile-mint-bg: linear-gradient(155deg, #FFFFFF 28%, #EBF9EB 82%, #E2F7E6 100%);
+  --tile-mint-ink: #116A3F;
+  --tile-sky-bg: linear-gradient(155deg, #FFFFFF 28%, #EEF3FF 85%, #E0E9FF 100%);
+  --tile-sky-ink: #2744B8;
+  --tile-peach-bg: linear-gradient(155deg, #FFFFFF 28%, #FEEFF1 82%, #FDE3E7 100%);
+  --tile-peach-ink: #A82C38;
 
-  /* Semantic Colors (Beacon Invest red #DF4346 + crisp emerald green) */
-  --pos-text: #167942;
-  --pos-bg: #E5F7ED;
-  --pos-bar: #229A56;
+  /* Semantic Colors (Finstack mint green & rose red) */
+  --pos-text: #15804D;
+  --pos-bg: #E6F8EE;
+  --pos-bar: #22A055;
 
   --warn-text: #8F4A04;
   --warn-bg: #FEF2DA;
   --warn-bar: #E8960C;
 
-  --neg-text: #C42E32;
-  --neg-bg: #FDECEC;
-  --neg-bar: #DF4346;
+  --neg-text: #B82E3B;
+  --neg-bg: #FEEFF1;
+  --neg-bar: #D94E5A;
 
-  /* Radii */
-  --radius-shell: 20px;
-  --radius-card: 18px;
-  --radius-control: 10px;
-  --radius-badge: 7px;
+  /* Radii — Finstack airy rounded cards */
+  --radius-shell: 24px;
+  --radius-card: 22px;
+  --radius-control: 12px;
+  --radius-badge: 8px;
   --radius-pill: 999px;
 
-  /* Typography — Onest (Shot 5 styleguide) */
-  --font-display: "Onest", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body: "Onest", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "Onest", -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Typography — Plus Jakarta Sans (Finstack 27507246) */
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* Quiet architectural elevations (neutral shadows only) */
-  --shadow-card: 0 2px 12px rgba(17, 18, 22, 0.035), 0 1px 2px rgba(17, 18, 22, 0.02);
-  --shadow-active: 0 4px 12px rgba(17, 18, 22, 0.14);
-  --shadow-float: 0 14px 36px rgba(17, 18, 22, 0.14), 0 2px 8px rgba(17, 18, 22, 0.05);
+  --shadow-card: 0 2px 14px rgba(14, 15, 18, 0.032), 0 1px 2px rgba(14, 15, 18, 0.02);
+  --shadow-active: 0 4px 14px rgba(14, 15, 18, 0.16);
+  --shadow-float: 0 14px 36px rgba(14, 15, 18, 0.14), 0 2px 8px rgba(14, 15, 18, 0.06);
 
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg-backdrop: #070B12;
-  --bg-shell: #0F1622;
-  --bg-canvas: #0B111A;
-  --bg-canvas-gradient: linear-gradient(155deg, #0D1420 0%, #0B111A 55%, #090E16 100%);
-  --bg-surface: #141D2B;
-  --bg-subtle: #1C2738;
-  --bg-subtle-hover: #243248;
-  --bg-seg-track: #1C2738;
-  --bg-navy: #0B111A;
-  --bg-navy-track: #263448;
-  --bg-anchor: #0E1520;
-  --bg-anchor-elevated: #182334;
+  --bg-backdrop: #07090A;
+  --bg-shell: #0F1315;
+  --bg-canvas: #0A0D0E;
+  --bg-canvas-gradient: radial-gradient(ellipse 68% 45% at 12% 0%, rgba(46, 195, 124, 0.14) 0%, #0E1314 44%, #0A0D0E 100%);
+  --bg-surface: #141A1D;
+  --bg-subtle: #1B2226;
+  --bg-subtle-hover: #232C31;
+  --bg-seg-track: #1B2226;
+  --bg-navy: #0D1113;
+  --bg-navy-track: #242C31;
+  --bg-anchor: #0D1113;
+  --bg-anchor-elevated: #171E22;
 
-  --header-bg: rgba(15, 22, 34, 0.96);
-  --dock-bg: rgba(15, 22, 34, 0.97);
-  --nav-text: #9BAAC0;
+  --header-bg: #0F1315;
+  --dock-bg: #0F1315;
+  --nav-text: #9BA5AE;
   --nav-hover-bg: rgba(255, 255, 255, 0.06);
-  --nav-active-bg: #223047;
-  --nav-active-text: #F3F6FA;
-  --nav-active-border: #324461;
-  --nav-active-icon: #6B9BF5;
-  --table-row-hover: #1A2536;
+  --nav-active-bg: #F5F7F8;
+  --nav-active-text: #0E0F12;
+  --nav-active-border: #F5F7F8;
+  --nav-active-icon: #15804D;
+  --table-row-hover: #1A2226;
   --table-row-alt: rgba(255, 255, 255, 0.025);
-  --bar-track-bg: #202C3E;
-  --seg-active-bg: #F3F6FA;
-  --seg-active-text: #101921;
-  --seg-text: #A8B6CA;
-  --btn-primary-bg: #F3F6FA;
-  --btn-primary-hover: #E2E8F2;
-  --btn-primary-text: #101921;
-  --scrollbar-thumb: #2A384E;
-  --scrollbar-hover: #3B4E6B;
-  --danger-border: rgba(240, 100, 103, 0.38);
-  --danger-hover-bg: rgba(240, 100, 103, 0.25);
-  --input-border: #2C3C54;
-  --pos-border: rgba(34, 197, 94, 0.35);
-  --neg-border: rgba(240, 100, 103, 0.38);
+  --bar-track-bg: #232B30;
+  --seg-active-bg: #F5F7F8;
+  --seg-active-text: #0E0F12;
+  --seg-text: #A6B0B9;
+  --btn-primary-bg: #F5F7F8;
+  --btn-primary-hover: #E3E7EA;
+  --btn-primary-text: #0E0F12;
+  --scrollbar-thumb: #2A343A;
+  --scrollbar-hover: #3B4952;
+  --danger-border: rgba(217, 78, 90, 0.42);
+  --danger-hover-bg: rgba(217, 78, 90, 0.24);
+  --input-border: #2B343A;
+  --pos-border: rgba(48, 208, 134, 0.36);
+  --neg-border: rgba(217, 78, 90, 0.4);
   --warn-border: rgba(245, 158, 11, 0.35);
 
-  --ink-primary: #F3F6FA;
-  --ink-secondary: #B6C2D4;
-  --ink-muted: #8E9EB5;
+  --ink-primary: #F3F6F5;
+  --ink-secondary: #B5C0C8;
+  --ink-muted: #8E9AA3;
   --ink-inverse: #FFFFFF;
-  --ink-inverse-muted: #B6C2CF;
+  --ink-inverse-muted: #B2BCC4;
 
-  --border-hairline: #1E2B3E;
-  --border-strong: #2E3F58;
-  --tree-line: #344868;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --tree-line: #2F3A40;
 
-  --accent-primary: #6B9BF5;
-  --accent-primary-hover: #5689EC;
-  --accent-primary-soft: rgba(107, 155, 245, 0.16);
-  --accent-primary-border: rgba(107, 155, 245, 0.38);
-  --accent-cobalt: #6B9BF5;
-  --accent-cobalt-hover: #5689EC;
-  --accent-cobalt-soft: rgba(107, 155, 245, 0.16);
-  --accent-cobalt-border: rgba(107, 155, 245, 0.38);
+  --accent-primary: #30D086;
+  --accent-primary-hover: #24B873;
+  --accent-primary-soft: rgba(48, 208, 134, 0.16);
+  --accent-primary-border: rgba(48, 208, 134, 0.36);
+  --accent-mint-vivid: #2EC37C;
+  --accent-mint-dot: #30D086;
+  --accent-cobalt: #7C9BFF;
+  --accent-cobalt-hover: #6486FA;
+  --accent-cobalt-soft: rgba(124, 155, 255, 0.16);
+  --accent-cobalt-border: rgba(124, 155, 255, 0.36);
 
-  --accent-warm: #E06324;
-  --accent-warm-mid: #EC7436;
-  --accent-warm-soft: rgba(224, 99, 36, 0.16);
-  --accent-warm-border: rgba(224, 99, 36, 0.38);
-  --accent-warm-bar: #FF7B38;
+  --accent-warm: #2EC37C;
+  --accent-warm-mid: #30D086;
+  --accent-warm-soft: rgba(48, 208, 134, 0.16);
+  --accent-warm-border: rgba(48, 208, 134, 0.36);
+  --accent-warm-bar: #2EC37C;
 
-  --chart-magenta: #F06467;
-  --chart-azure: #6B9BF5;
-  --chart-lilac: #9A8CFF;
-  --chart-mint: #34D399;
-  --donut-track: #263448;
+  --chart-magenta: #F06D78;
+  --chart-azure: #30D086;
+  --chart-lilac: #8FA8FF;
+  --chart-mint: #30D086;
+  --chart-obsidian: #DCE6E1;
+  --donut-track: #242C31;
 
-  --tile-mint-bg: linear-gradient(145deg, rgba(22, 163, 110, 0.24) 0%, rgba(16, 118, 82, 0.2) 100%);
+  --tile-mint-bg: linear-gradient(155deg, #141A1D 36%, rgba(46, 195, 124, 0.16) 100%);
   --tile-mint-ink: #6EE7B7;
-  --tile-sky-bg: linear-gradient(145deg, rgba(107, 155, 245, 0.22) 0%, rgba(79, 139, 255, 0.18) 100%);
-  --tile-sky-ink: #93C5FD;
-  --tile-peach-bg: linear-gradient(145deg, rgba(240, 100, 103, 0.24) 0%, rgba(223, 67, 70, 0.18) 100%);
-  --tile-peach-ink: #FCA5A5;
+  --tile-sky-bg: linear-gradient(155deg, #141A1D 36%, rgba(99, 139, 255, 0.18) 100%);
+  --tile-sky-ink: #A5BEFF;
+  --tile-peach-bg: linear-gradient(155deg, #141A1D 36%, rgba(217, 78, 90, 0.17) 100%);
+  --tile-peach-ink: #FDA4AF;
 
-  --pos-text: #4ADE80;
-  --pos-bg: rgba(22, 163, 110, 0.16);
-  --pos-bar: #22C55E;
+  --pos-text: #4ADE93;
+  --pos-bg: rgba(46, 195, 124, 0.15);
+  --pos-bar: #2EC37C;
 
   --warn-text: #FBBF24;
   --warn-bg: rgba(245, 158, 11, 0.16);
   --warn-bar: #F59E0B;
 
-  --neg-text: #F87171;
-  --neg-bg: rgba(240, 100, 103, 0.18);
-  --neg-bar: #F06467;
+  --neg-text: #F9858F;
+  --neg-bg: rgba(217, 78, 90, 0.18);
+  --neg-bar: #E55A66;
 
-  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-active: 0 4px 14px rgba(0, 0, 0, 0.45);
-  --shadow-float: 0 18px 40px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 4px 22px rgba(0, 0, 0, 0.38), 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-active: 0 4px 14px rgba(0, 0, 0, 0.48);
+  --shadow-float: 0 18px 42px rgba(0, 0, 0, 0.62), 0 2px 8px rgba(0, 0, 0, 0.42);
 
   color-scheme: dark;
 }
@@ -347,23 +353,233 @@ p {
     pointer-events: none;
   }
 
-  /* Beacon Invest deep marine-obsidian anchor card */
+  /* Finstack matte obsidian anchor card */
   .hero-midnight,
   .card-obsidian {
     position: relative;
-    background: linear-gradient(180deg, #16222D 0%, #101921 100%);
+    background: linear-gradient(160deg, #161A1E 0%, #0E0F12 100%);
     color: var(--ink-inverse);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 8px 24px rgba(16, 25, 33, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: 0 10px 28px rgba(14, 15, 18, 0.18);
   }
 
-  /* Harmonized Beacon cobalt-marine spotlight card (WCAG AA >= 5.8:1 with white text) */
+  /* Finstack soft mint-washed Income card (27507246 sampled #FFFFFF -> #EBF9EB -> #E2F7E6) */
+  .card-finstack-mint {
+    position: relative;
+    background: linear-gradient(155deg, #FFFFFF 36%, #EBF9EB 82%, #E2F7E6 100%);
+    border: 1px solid rgba(34, 160, 85, 0.14);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  :root[data-theme="dark"] .card-finstack-mint {
+    background: linear-gradient(155deg, #141A1D 36%, rgba(46, 195, 124, 0.16) 100%);
+    border-color: rgba(48, 208, 134, 0.22);
+  }
+
+  /* Finstack soft rose-washed Spending card (27507246 sampled #FFFFFF -> #FEEFF1 -> #FDE3E7) */
+  .card-finstack-rose {
+    position: relative;
+    background: linear-gradient(155deg, #FFFFFF 36%, #FEEFF1 82%, #FDE3E7 100%);
+    border: 1px solid rgba(217, 78, 90, 0.14);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  :root[data-theme="dark"] .card-finstack-rose {
+    background: linear-gradient(155deg, #141A1D 36%, rgba(217, 78, 90, 0.17) 100%);
+    border-color: rgba(217, 78, 90, 0.24);
+  }
+
+  /* Finstack horizontal pill section bar (single-row scroll with snap) */
+  .finstack-tab-strip {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 4px;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid var(--border-hairline);
+    box-shadow: 0 2px 10px rgba(14, 15, 18, 0.03);
+    max-width: 100%;
+  }
+
+  :root[data-theme="dark"] .finstack-tab-strip {
+    background: rgba(20, 26, 29, 0.88);
+    border-color: var(--border-hairline);
+  }
+
+  .finstack-tab-pill {
+    position: relative;
+    flex: none;
+    scroll-snap-align: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 36px;
+    padding: 0 1rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-family: var(--font-body);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms ease;
+  }
+
+  .finstack-tab-pill:hover:not([aria-selected="true"]) {
+    background: var(--bg-subtle);
+    color: var(--ink-primary);
+  }
+
+  .finstack-tab-pill:active {
+    transform: scale(0.97);
+  }
+
+  .finstack-tab-pill[aria-selected="true"] {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    box-shadow: var(--shadow-active);
+  }
+
+  /* Multi-layer 3D Card shell (preserve-3d safe: no overflow:hidden on surface) */
+  .kasku-3d-wrap {
+    position: relative;
+    perspective: 1200px;
+    transform-style: preserve-3d;
+  }
+
+  .kasku-3d-shadow {
+    position: absolute;
+    inset: 10px 10px -8px 10px;
+    border-radius: inherit;
+    background: radial-gradient(ellipse 72% 60% at 50% 60%, rgba(11, 18, 15, 0.34) 0%, transparent 72%);
+    pointer-events: none;
+    transform: translate3d(calc(var(--px, 0) * -14px), calc(var(--py, 0) * -10px + 10px), -28px);
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+    opacity: 0.72;
+  }
+
+  :root[data-theme="dark"] .kasku-3d-shadow {
+    background: radial-gradient(ellipse 72% 60% at 50% 60%, rgba(0, 0, 0, 0.62) 0%, transparent 72%);
+  }
+
+  .kasku-3d-surface {
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  .kasku-3d-surface[data-tilting="true"] {
+    transition: box-shadow 180ms ease;
+  }
+
+  /* Clips glare & metallic rim cleanly without flattening sibling preserve-3d layers */
+  .kasku-3d-bg-clip {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+    transform: translateZ(0);
+    z-index: 1;
+  }
+
+  .kasku-3d-glare {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background:
+      radial-gradient(
+        280px circle at var(--mx, 50%) var(--my, 50%),
+        rgba(255, 255, 255, 0.2),
+        rgba(48, 208, 134, 0.08) 38%,
+        transparent 68%
+      ),
+      linear-gradient(
+        125deg,
+        transparent 28%,
+        rgba(255, 255, 255, 0.08) 46%,
+        transparent 64%
+      );
+    transition: opacity 220ms ease;
+  }
+
+  .kasku-3d-rim {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      inset 1px 0 0 rgba(255, 255, 255, 0.1),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.22);
+  }
+
+  .kasku-3d-surface[data-tilting="true"] .kasku-3d-glare {
+    opacity: 1;
+  }
+
+  .kasku-3d-z1 {
+    transform: translateZ(18px);
+    transform-style: preserve-3d;
+  }
+
+  .kasku-3d-z2 {
+    transform: translateZ(34px);
+    transform-style: preserve-3d;
+  }
+
+  .kasku-3d-z3 {
+    transform: translateZ(50px);
+    transform-style: preserve-3d;
+  }
+
+  /* Recessed emerald backing plate for stacked VaultCard3D */
+  .kasku-vault-back {
+    position: absolute;
+    inset: 0;
+    border-radius: 22px;
+    pointer-events: none;
+    background: linear-gradient(135deg, #30D086 0%, #15804D 62%, #0C3B26 100%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 14px 28px rgba(14, 15, 18, 0.24);
+    transform: translate3d(0, -10px, -18px) rotateZ(-2.6deg);
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .kasku-3d-wrap:hover .kasku-vault-back,
+  .kasku-3d-wrap:focus-within .kasku-vault-back {
+    transform: translate3d(4px, -16px, -22px) rotateZ(-4.5deg);
+  }
+
+  /* Harmonized Finstack emerald-obsidian spotlight card */
   .card-warm-spotlight {
     position: relative;
-    background: linear-gradient(135deg, #3A67C0 0%, #24468C 100%);
+    background: linear-gradient(140deg, #163B2C 0%, #0E1F18 100%);
     color: #FFFFFF;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 8px 20px rgba(36, 70, 140, 0.2);
+    border: 1px solid rgba(48, 208, 134, 0.28);
+    box-shadow: 0 10px 26px rgba(14, 15, 18, 0.2);
+  }
+
+  /* Dark-emerald showcase stage (27630007 inspired) */
+  .stage-emerald-dark {
+    position: relative;
+    background:
+      radial-gradient(ellipse 60% 55% at 68% 92%, rgba(46, 195, 124, 0.26) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 40% at 15% 15%, rgba(46, 195, 124, 0.08) 0%, transparent 65%),
+      #0B120F;
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   .hero-glass {
@@ -585,10 +801,10 @@ p {
     justify-content: space-between;
     gap: 0.55rem;
     width: 100%;
-    min-height: 38px;
-    padding: 0 0.75rem;
+    min-height: 34px;
+    padding: 0 0.7rem;
     border-radius: var(--radius-pill);
-    font-size: 0.86rem;
+    font-size: 0.84rem;
     font-weight: 500;
     color: var(--nav-text);
     background: transparent;
@@ -1430,6 +1646,17 @@ dialog.sheet-dialog[open] {
   to { opacity: 1; }
 }
 
+@keyframes kaskuKineticSwap {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .kasku-backdrop-enter {
     animation: kaskuBackdropIn 140ms ease-out both;
@@ -1439,6 +1666,10 @@ dialog.sheet-dialog[open] {
   }
   .kasku-mascot-blink {
     animation: kaskuMascotBlink 4.6s ease-in-out infinite;
+  }
+  .kasku-kinetic-enter {
+    display: inline-block;
+    animation: kaskuKineticSwap 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 }
 
@@ -1454,11 +1685,24 @@ dialog.sheet-dialog[open] {
 @media (prefers-reduced-motion: reduce) {
   .kasku-mascot-bob,
   .kasku-mascot-blink,
+  .kasku-kinetic-enter,
   .kasku-reveal {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
     animation: none !important;
+  }
+  .kasku-3d-surface,
+  .kasku-3d-z1,
+  .kasku-3d-z2,
+  .kasku-3d-z3,
+  .kasku-3d-shadow,
+  .kasku-vault-back {
+    transform: none !important;
+    transition: none !important;
+  }
+  .kasku-3d-glare {
+    display: none !important;
   }
   .sidebar-shell,
   .sidebar-inner,
@@ -1495,7 +1739,10 @@ dialog.sheet-dialog[open] {
 /* Forced colors high contrast support */
 @media (forced-colors: active) {
   .surface-card,
+  .card-finstack-mint,
+  .card-finstack-rose,
   .hero-midnight,
+  .finstack-tab-pill[aria-selected="true"],
   .nav-link[aria-current="page"] {
     border: 1px solid CanvasText;
   }

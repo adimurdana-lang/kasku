@@ -51,6 +51,7 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
   const [hoverMonth, setHoverMonth] = useState<number | null>(null)
+  const [chartMode, setChartMode] = useState<'bars' | 'curve'>('bars')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -191,20 +192,20 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
             <div key="annual" className="kasku-tab-enter flex flex-col gap-5">
               {/* 4 Annual KPIs */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="surface-card p-5">
-                  <div className="text-xs text-[var(--ink-muted)]">{bi(`Pemasukan ${year}`, `Income ${year}`)}</div>
+                <div className="card-finstack-mint p-5">
+                  <div className="text-xs text-[var(--ink-secondary)] font-medium">{bi(`Pemasukan ${year}`, `Income ${year}`)}</div>
                   <div
                     title={formatMoney(data.annual.income_minor, cur, lang)}
-                    className="text-[18px] xl:text-[20px] font-semibold font-mono-num text-[var(--pos-text)] mt-1 whitespace-nowrap money-val"
+                    className="text-[18px] xl:text-[20px] font-bold font-mono-num text-[var(--pos-text)] mt-1 whitespace-nowrap money-val"
                   >
                     {formatMoney(data.annual.income_minor, cur, lang)}
                   </div>
                 </div>
-                <div className="surface-card p-5">
-                  <div className="text-xs text-[var(--ink-muted)]">{bi(`Pengeluaran ${year}`, `Expenses ${year}`)}</div>
+                <div className="card-finstack-rose p-5">
+                  <div className="text-xs text-[var(--ink-secondary)] font-medium">{bi(`Pengeluaran ${year}`, `Expenses ${year}`)}</div>
                   <div
                     title={formatMoney(data.annual.expense_minor, cur, lang)}
-                    className="text-[18px] xl:text-[20px] font-semibold font-mono-num text-[var(--ink-primary)] mt-1 whitespace-nowrap money-val"
+                    className="text-[18px] xl:text-[20px] font-bold font-mono-num text-[var(--ink-primary)] mt-1 whitespace-nowrap money-val"
                   >
                     {formatMoney(data.annual.expense_minor, cur, lang)}
                   </div>
@@ -226,61 +227,292 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
                 </div>
               </div>
 
-              {/* 12-Month Bar Chart */}
+              {/* Harmonized 12-Month Cashflow Chart (Batang | Kurva) */}
               <section className="surface-card p-5 sm:p-6 flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <BarChart3 size={17} className="text-[var(--accent-primary)]" aria-hidden="true" />
-                    <h3 className="text-[15.5px] font-bold text-[var(--ink-primary)] m-0">
-                      {bi(`Arus Kas Bulanan ${year}`, `Monthly Cashflow ${year}`)}
-                    </h3>
-                  </div>
-                  <div className="text-xs font-mono-num text-[var(--ink-secondary)]">
-                    {activeMonthRow ? (
-                      <span>
-                        <strong>{monthLabels[activeMonthRow.month_num - 1]}:</strong>{' '}
-                        <span className="text-[var(--pos-text)]">+{formatCompact(activeMonthRow.income_minor, cur, lang)}</span>{' '}
-                        / <span className="text-[var(--neg-text)]">-{formatCompact(activeMonthRow.expense_minor, cur, lang)}</span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-2">
+                      <BarChart3 size={17} className="text-[var(--accent-primary)]" aria-hidden="true" />
+                      <h3 className="text-[15.5px] font-bold text-[var(--ink-primary)] m-0">
+                        {bi(`Arus Kas Bulanan ${year}`, `Monthly Cashflow ${year}`)}
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-3 text-[11.5px] font-medium text-[var(--ink-muted)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-azure)]" aria-hidden="true" />
+                        {bi('Pemasukan', 'Income')}
                       </span>
-                    ) : (
-                      <span className="text-[var(--ink-muted)]">{bi('Tap atau arahkan ke bulan buat detail', 'Tap or hover a month for details')}</span>
-                    )}
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-magenta)]" aria-hidden="true" />
+                        {bi('Pengeluaran', 'Expenses')}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="seg-group relative rounded-full grid grid-cols-2 p-[3px]" role="group" aria-label={bi('Mode grafik tahunan', 'Annual chart mode')}>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/2)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(14,15,18,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      style={{ transform: `translateX(${chartMode === 'bars' ? 0 : 100}%)` }}
+                    />
+                    <button
+                      type="button"
+                      aria-pressed={chartMode === 'bars'}
+                      onClick={() => setChartMode('bars')}
+                      className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-3 ${chartMode === 'bars' ? '!text-[var(--seg-active-text)]' : ''}`}
+                    >
+                      {bi('Batang', 'Bars')}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={chartMode === 'curve'}
+                      onClick={() => setChartMode('curve')}
+                      className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-3 ${chartMode === 'curve' ? '!text-[var(--seg-active-text)]' : ''}`}
+                    >
+                      {bi('Kurva', 'Curve')}
+                    </button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-12 gap-1.5 sm:gap-2.5 items-end h-[180px] pt-3" onMouseLeave={() => setHoverMonth(null)}>
-                  {data.annual.months.map((m, idx) => {
-                    const incH = m.income_minor > 0 ? Math.max(8, Math.round((m.income_minor / maxMonthlyVal) * 100)) : 3
-                    const expH = m.expense_minor > 0 ? Math.max(8, Math.round((m.expense_minor / maxMonthlyVal) * 100)) : 3
-                    const active = hoverMonth === idx
-                    return (
-                      <button
-                        key={m.month}
-                        type="button"
-                        onMouseEnter={() => setHoverMonth(idx)}
-                        onFocus={() => setHoverMonth(idx)}
-                        aria-label={`${monthLabels[idx]}: +${formatCompact(m.income_minor, cur, lang)} / -${formatCompact(m.expense_minor, cur, lang)}`}
-                        className={`h-full flex flex-col items-center justify-end gap-1.5 bg-transparent border-0 p-1 rounded-[10px] cursor-pointer transition-colors ${
-                          active ? 'bg-[var(--bg-subtle)]' : 'hover:bg-[var(--bg-subtle)]/50'
-                        }`}
-                      >
-                        <div className="w-full flex-1 flex items-end justify-center gap-0.5 sm:gap-1">
-                          <span
-                            className="w-2 sm:w-3 rounded-t-[5px] bg-[var(--chart-azure)] origin-bottom transition-transform duration-200 ease-out"
-                            style={{ height: '100%', transform: `scaleY(${incH / 100})`, opacity: m.income_minor > 0 ? 1 : 0.2 }}
-                          />
-                          <span
-                            className="w-2 sm:w-3 rounded-t-[5px] bg-[var(--chart-magenta)] origin-bottom transition-transform duration-200 ease-out"
-                            style={{ height: '100%', transform: `scaleY(${expH / 100})`, opacity: m.expense_minor > 0 ? 1 : 0.2 }}
-                          />
+                {(() => {
+                  const W = 680
+                  const H = 224
+                  const padL = 48
+                  const padR = 14
+                  const padT = 18
+                  const padB = 28
+                  const plotW = W - padL - padR
+                  const plotH = H - padT - padB
+                  const baselineY = padT + plotH
+                  const months = data.annual.months
+                  const isZeroDec = cur === 'IDR' || cur === 'JPY' || cur === 'KRW'
+                  const step = isZeroDec
+                    ? maxMonthlyVal >= 2_000_000 ? 500_000 : maxMonthlyVal >= 500_000 ? 200_000 : maxMonthlyVal >= 100_000 ? 50_000 : 10_000
+                    : maxMonthlyVal >= 200_00 ? 50_00 : 20_00
+                  const yMax = Math.max(step, Math.ceil((maxMonthlyVal * 1.12) / step) * step)
+                  const fmtTick = (v: number) => {
+                    const maj = isZeroDec ? v : v / 100
+                    if (maj === 0) return '0'
+                    if (maj >= 1_000_000) return `${(maj / 1_000_000).toFixed(maj % 1_000_000 === 0 ? 0 : 1)}${lang === 'en' ? 'M' : 'jt'}`
+                    if (maj >= 1_000) return `${Math.round(maj / 1_000)}k`
+                    return String(Math.round(maj))
+                  }
+                  const yTicks = [1, 0.75, 0.5, 0.25, 0]
+                  const colW = months.length > 0 ? plotW / months.length : plotW
+                  const incPts = months.map((m, i) => ({
+                    x: padL + i * colW + colW / 2,
+                    y: padT + plotH - (m.income_minor / yMax) * plotH,
+                  }))
+                  const expPts = months.map((m, i) => ({
+                    x: padL + i * colW + colW / 2,
+                    y: padT + plotH - (m.expense_minor / yMax) * plotH,
+                  }))
+                  const smoothLine = (pts: { x: number; y: number }[]) => {
+                    if (pts.length === 0) return ''
+                    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`
+                    for (let i = 0; i < pts.length - 1; i++) {
+                      const p0 = pts[Math.max(0, i - 1)]
+                      const p1 = pts[i]
+                      const p2 = pts[i + 1]
+                      const p3 = pts[Math.min(pts.length - 1, i + 2)]
+                      const cp1x = p1.x + (p2.x - p0.x) / 6
+                      const cp1y = Math.max(padT, Math.min(baselineY, p1.y + (p2.y - p0.y) / 6))
+                      const cp2x = p2.x - (p3.x - p1.x) / 6
+                      const cp2y = Math.max(padT, Math.min(baselineY, p2.y - (p3.y - p1.y) / 6))
+                      d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`
+                    }
+                    return d
+                  }
+                  const incLine = smoothLine(incPts)
+                  const expLine = smoothLine(expPts)
+                  const incArea = incPts.length > 1
+                    ? `${incLine} L ${incPts[incPts.length - 1].x.toFixed(1)} ${baselineY.toFixed(1)} L ${incPts[0].x.toFixed(1)} ${baselineY.toFixed(1)} Z`
+                    : ''
+                  const expArea = expPts.length > 1
+                    ? `${expLine} L ${expPts[expPts.length - 1].x.toFixed(1)} ${baselineY.toFixed(1)} L ${expPts[0].x.toFixed(1)} ${baselineY.toFixed(1)} Z`
+                    : ''
+                  const tipLeftPct = activeMonthRow ? Math.min(80, Math.max(20, ((padL + (activeMonthRow.month_num - 0.5) * colW) / W) * 100)) : 50
+
+                  return (
+                    <div className="relative select-none" onMouseLeave={() => setHoverMonth(null)}>
+                      {activeMonthRow && (
+                        <div
+                          className="kasku-popover-enter pointer-events-none absolute z-10 min-w-[168px] rounded-[12px] bg-[#0E0F12] text-white px-3.5 py-2.5 border border-white/10 shadow-[0_12px_28px_rgba(14,15,18,0.34)] transition-[left] duration-150 ease-out"
+                          style={{ left: `${tipLeftPct}%`, top: '0px', transform: 'translateX(-50%)' }}
+                        >
+                          <div className="text-[11px] font-semibold text-white/65">{monthLabels[activeMonthRow.month_num - 1]} {year}</div>
+                          <div className="mt-1 space-y-0.5 text-[12px] font-mono-num">
+                            <div className="flex justify-between gap-3">
+                              <span className="text-[#86EFAC]">{bi('Masuk', 'In')}</span>
+                              <span className="font-bold">+{formatCompact(activeMonthRow.income_minor, cur, lang)}</span>
+                            </div>
+                            <div className="flex justify-between gap-3">
+                              <span className="text-[#FDA4AF]">{bi('Keluar', 'Out')}</span>
+                              <span className="font-bold">-{formatCompact(activeMonthRow.expense_minor, cur, lang)}</span>
+                            </div>
+                            <div className="flex justify-between gap-3 pt-1 border-t border-white/12">
+                              <span className="text-white/65">{bi('Bersih', 'Net')}</span>
+                              <span className="font-bold text-white">
+                                {formatCompact(activeMonthRow.income_minor - activeMonthRow.expense_minor, cur, lang)}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                        <span className={`text-[10.5px] font-medium ${active ? 'text-[var(--ink-primary)] font-bold' : 'text-[var(--ink-muted)]'}`}>
-                          {monthLabels[idx]}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
+                      )}
+
+                      <svg
+                        viewBox={`0 0 ${W} ${H}`}
+                        className="w-full h-[224px] overflow-visible"
+                        role="img"
+                        aria-label={bi(`Arus kas bulanan ${year}`, `Monthly cashflow ${year}`)}
+                      >
+                        <defs>
+                          <linearGradient id="rp-inc-area" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="var(--chart-azure)" stopOpacity="0.22" />
+                            <stop offset="100%" stopColor="var(--chart-azure)" stopOpacity="0.01" />
+                          </linearGradient>
+                          <linearGradient id="rp-exp-area" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="var(--chart-magenta)" stopOpacity="0.2" />
+                            <stop offset="100%" stopColor="var(--chart-magenta)" stopOpacity="0.01" />
+                          </linearGradient>
+                        </defs>
+                        {yTicks.map((t) => {
+                          const y = padT + plotH * (1 - t)
+                          return (
+                            <g key={t}>
+                              <line
+                                x1={padL}
+                                x2={W - padR}
+                                y1={y}
+                                y2={y}
+                                stroke="var(--border-hairline)"
+                                strokeWidth="1"
+                                strokeDasharray="3 4"
+                              />
+                              <text
+                                x={padL - 8}
+                                y={y + 4}
+                                textAnchor="end"
+                                fill="var(--ink-muted)"
+                                fontSize="10.5"
+                                fontFamily="'Plus Jakarta Sans', sans-serif"
+                              >
+                                {fmtTick(Math.round(yMax * t))}
+                              </text>
+                            </g>
+                          )
+                        })}
+
+                        {chartMode === 'bars' ? (
+                          months.map((m, idx) => {
+                            const cx = padL + idx * colW + colW / 2
+                            const incH = m.income_minor > 0 ? Math.max(4, (m.income_minor / yMax) * plotH) : 2
+                            const expH = m.expense_minor > 0 ? Math.max(4, (m.expense_minor / yMax) * plotH) : 2
+                            const barW = Math.max(6, Math.min(14, colW * 0.28))
+                            const active = hoverMonth === idx
+                            return (
+                              <g key={m.month}>
+                                {active && (
+                                  <rect
+                                    x={padL + idx * colW + 2}
+                                    y={padT}
+                                    width={colW - 4}
+                                    height={plotH}
+                                    rx="8"
+                                    fill="var(--bg-subtle)"
+                                    opacity="0.7"
+                                  />
+                                )}
+                                <rect
+                                  x={cx - barW - 1.5}
+                                  y={baselineY - incH}
+                                  width={barW}
+                                  height={incH}
+                                  rx="4"
+                                  fill="var(--chart-azure)"
+                                  opacity={m.income_minor > 0 ? (hoverMonth === null || active ? 1 : 0.45) : 0.18}
+                                />
+                                <rect
+                                  x={cx + 1.5}
+                                  y={baselineY - expH}
+                                  width={barW}
+                                  height={expH}
+                                  rx="4"
+                                  fill="var(--chart-magenta)"
+                                  opacity={m.expense_minor > 0 ? (hoverMonth === null || active ? 1 : 0.45) : 0.18}
+                                />
+                              </g>
+                            )
+                          })
+                        ) : (
+                          <>
+                            {incArea && <path d={incArea} fill="url(#rp-inc-area)" className="kasku-fade-area" />}
+                            {expArea && <path d={expArea} fill="url(#rp-exp-area)" className="kasku-fade-area" />}
+                            {incLine && (
+                              <path
+                                d={incLine}
+                                fill="none"
+                                stroke="var(--chart-azure)"
+                                strokeWidth="2.4"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                pathLength={100}
+                                className="kasku-stroke-draw"
+                              />
+                            )}
+                            {expLine && (
+                              <path
+                                d={expLine}
+                                fill="none"
+                                stroke="var(--chart-magenta)"
+                                strokeWidth="2.4"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                pathLength={100}
+                                className="kasku-stroke-draw"
+                              />
+                            )}
+                            {hoverMonth !== null && incPts[hoverMonth] && expPts[hoverMonth] && (
+                              <>
+                                <circle cx={incPts[hoverMonth].x} cy={incPts[hoverMonth].y} r="4.5" fill="var(--bg-surface)" stroke="var(--chart-azure)" strokeWidth="2.4" />
+                                <circle cx={expPts[hoverMonth].x} cy={expPts[hoverMonth].y} r="4.5" fill="var(--bg-surface)" stroke="var(--chart-magenta)" strokeWidth="2.4" />
+                              </>
+                            )}
+                          </>
+                        )}
+
+                        {months.map((m, idx) => (
+                          <g key={`hit-${m.month}`}>
+                            <text
+                              x={padL + idx * colW + colW / 2}
+                              y={H - 6}
+                              textAnchor="middle"
+                              fill={hoverMonth === idx ? 'var(--ink-primary)' : 'var(--ink-muted)'}
+                              fontWeight={hoverMonth === idx ? '700' : '500'}
+                              fontSize="10.5"
+                              fontFamily="'Plus Jakarta Sans', sans-serif"
+                            >
+                              {monthLabels[idx]}
+                            </text>
+                            <rect
+                              x={padL + idx * colW}
+                              y={padT}
+                              width={colW}
+                              height={plotH + padB}
+                              fill="transparent"
+                              tabIndex={0}
+                              className="cursor-pointer focus:outline-none"
+                              aria-label={`${monthLabels[idx]}: +${formatCompact(m.income_minor, cur, lang)} / -${formatCompact(m.expense_minor, cur, lang)}`}
+                              onMouseEnter={() => setHoverMonth(idx)}
+                              onFocus={() => setHoverMonth(idx)}
+                              onBlur={() => setHoverMonth(null)}
+                            />
+                          </g>
+                        ))}
+                      </svg>
+                    </div>
+                  )
+                })()}
               </section>
 
               {/* Quarterly Breakdown Cards */}
