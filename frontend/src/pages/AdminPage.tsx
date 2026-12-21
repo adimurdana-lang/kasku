@@ -375,7 +375,7 @@ export function AdminPage({ user, onGeminiUpdated }: Props) {
             {bi('Daftar Akun Terdaftar', 'Registered Users')} ({data?.users.length ?? 0})
           </h3>
         </div>
-        <div className="tx-table-wrap">
+        <div className="tx-table-wrap" tabIndex={0} role="region" aria-label={bi('Daftar akun terdaftar', 'Registered users list')}>
           <table className="tx-table">
             <thead>
               <tr>
@@ -433,7 +433,7 @@ export function AdminPage({ user, onGeminiUpdated }: Props) {
                             onClick={() => setConfirmResetUser(u)}
                             title={bi('Reset password sementara', 'Issue temp password')}
                             aria-label={bi(`Reset password ${u.email}`, `Reset password for ${u.email}`)}
-                            className="btn btn-ghost btn-icon min-h-[34px] w-[34px]"
+                            className="btn btn-ghost btn-icon min-h-[40px] w-[40px] sm:min-h-[34px] sm:w-[34px]"
                           >
                             <KeyRound size={15} />
                           </button>
@@ -442,7 +442,7 @@ export function AdminPage({ user, onGeminiUpdated }: Props) {
                             onClick={() => handleToggleStatus(u)}
                             title={u.is_disabled ? bi('Aktifkan kembali', 'Reactivate') : bi('Nonaktifkan akun', 'Suspend account')}
                             aria-label={u.is_disabled ? bi(`Aktifkan ${u.email}`, `Activate ${u.email}`) : bi(`Nonaktifkan ${u.email}`, `Suspend ${u.email}`)}
-                            className="btn btn-ghost btn-icon min-h-[34px] w-[34px]"
+                            className="btn btn-ghost btn-icon min-h-[40px] w-[40px] sm:min-h-[34px] sm:w-[34px]"
                           >
                             {u.is_disabled ? <UserCheck size={15} className="text-[var(--pos-text)]" /> : <UserX size={15} className="text-[var(--warn-text)]" />}
                           </button>
@@ -451,7 +451,7 @@ export function AdminPage({ user, onGeminiUpdated }: Props) {
                             onClick={() => handleRevokeSessions(u)}
                             title={bi('Keluarkan semua sesi', 'Revoke all sessions')}
                             aria-label={bi(`Hentikan sesi ${u.email}`, `Revoke sessions for ${u.email}`)}
-                            className="btn btn-ghost btn-icon min-h-[34px] w-[34px]"
+                            className="btn btn-ghost btn-icon min-h-[40px] w-[40px] sm:min-h-[34px] sm:w-[34px]"
                           >
                             <LogOut size={15} />
                           </button>
@@ -460,7 +460,7 @@ export function AdminPage({ user, onGeminiUpdated }: Props) {
                             onClick={() => setConfirmUser(u)}
                             title={bi('Hapus akun permanen', 'Delete account')}
                             aria-label={bi(`Hapus akun ${u.email}`, `Delete account ${u.email}`)}
-                            className="btn btn-ghost btn-icon min-h-[34px] w-[34px] text-[var(--neg-text)]"
+                            className="btn btn-ghost btn-icon min-h-[40px] w-[40px] sm:min-h-[34px] sm:w-[34px] text-[var(--neg-text)]"
                           >
                             <Trash2 size={15} />
                           </button>

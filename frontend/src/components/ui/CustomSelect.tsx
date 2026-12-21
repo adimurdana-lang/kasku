@@ -70,18 +70,18 @@ export function CustomSelect({
     updatePos()
     setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0)
 
-    const onOutside = (e: MouseEvent) => {
+    const onOutside = (e: PointerEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false)
       }
     }
     window.addEventListener('resize', updatePos)
     window.addEventListener('scroll', updatePos, { passive: true, capture: true })
-    document.addEventListener('mousedown', onOutside)
+    document.addEventListener('pointerdown', onOutside)
     return () => {
       window.removeEventListener('resize', updatePos)
       window.removeEventListener('scroll', updatePos, { capture: true })
-      document.removeEventListener('mousedown', onOutside)
+      document.removeEventListener('pointerdown', onOutside)
       try {
         if (panel && typeof panel.hidePopover === 'function' && panel.matches(':popover-open')) {
           panel.hidePopover()

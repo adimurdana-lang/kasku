@@ -118,6 +118,7 @@ export function AppShell({
   const [searchText, setSearchText] = useState('')
   const mainRef = useRef<HTMLElement>(null)
   const bellRef = useRef<HTMLDivElement>(null)
+  const mobileMenuBtnRef = useRef<HTMLButtonElement>(null)
   const navRef = useRef<HTMLElement>(null)
   const navItemRefs = useRef<Partial<Record<PageRoute, HTMLButtonElement | null>>>({})
   const topBarRef = useRef<HTMLDivElement>(null)
@@ -321,16 +322,24 @@ export function AppShell({
 
   useEffect(() => {
     if (!drawerOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDrawerOpen(false)
+      if (e.key === 'Escape') {
+        setDrawerOpen(false)
+        mobileMenuBtnRef.current?.focus()
+      }
     }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      document.removeEventListener('keydown', onKey)
+    }
   }, [drawerOpen])
 
   useEffect(() => {
     if (!bellOpen) return
-    const onClick = (e: MouseEvent) => {
+    const onClick = (e: PointerEvent) => {
       if (bellRef.current && !bellRef.current.contains(e.target as Node)) {
         setBellOpen(false)
       }
@@ -338,10 +347,10 @@ export function AppShell({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setBellOpen(false)
     }
-    document.addEventListener('mousedown', onClick)
+    document.addEventListener('pointerdown', onClick)
     document.addEventListener('keydown', onKey)
     return () => {
-      document.removeEventListener('mousedown', onClick)
+      document.removeEventListener('pointerdown', onClick)
       document.removeEventListener('keydown', onKey)
     }
   }, [bellOpen])
@@ -732,13 +741,13 @@ export function AppShell({
       {/* Main Panel — Top Navbar + Ambient mesh canvas */}
       <div
         className="flex-1 min-w-0 md:h-full flex flex-col md:overflow-hidden relative"
-        style={{ background: 'var(--bg-canvas)', contain: 'layout style' }}
+        style={{ background: 'var(--bg-canvas)', contain: 'style' }}
       >
         <div aria-hidden="true" className="kasku-ambient-stage">
           <div className="kasku-ambient-orbit opacity-85" />
         </div>
         {/* Top Navbar matching clean crisp opaque surface (zero GPU blur lag) */}
-        <header className="sticky top-0 z-20 shrink-0 bg-[var(--header-bg)] border-b border-[var(--border-hairline)] px-4 sm:px-7 py-3.5 flex items-center justify-between gap-3 relative">
+        <header className="sticky top-0 z-20 shrink-0 bg-[var(--header-bg)] border-b border-[var(--border-hairline)] px-3 sm:px-7 pb-3.5 pt-[max(0.875rem,env(safe-area-inset-top))] flex items-center justify-between gap-2 sm:gap-3 relative">
           {/* Left: Hamburger + Single page h1 (sm+) or compact brand mark (< sm) */}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             {/* Desktop sidebar collapse hamburger (lg+) */}
@@ -755,6 +764,7 @@ export function AppShell({
 
             {/* Mobile & tablet portrait drawer hamburger (< lg) */}
             <button
+              ref={mobileMenuBtnRef}
               type="button"
               data-tour="mob-menu-btn"
               className="lg:hidden icon-square-btn"
@@ -869,7 +879,7 @@ export function AppShell({
                     <button
                       type="button"
                       onClick={() => setBellOpen(false)}
-                      className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] bg-transparent border-0 cursor-pointer"
+                      className="text-xs min-h-[36px] px-2 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] bg-transparent border-0 cursor-pointer"
                     >
                       {bi('Tutup', 'Close')}
                     </button>
@@ -956,17 +966,47 @@ export function AppShell({
           </div>
         </header>
 
-        {/* Mobile & Tablet Portrait Menu Drawer (< lg) */}
+        {/* Mobile & Tablet Portrait Left Slide-In Menu Drawer (< lg) */}
         {drawerOpen && (
           <div
-            className="kasku-backdrop-enter lg:hidden fixed inset-0 top-[68px] z-30 bg-[#101921]/45"
-            onClick={() => setDrawerOpen(false)}
+            className="kasku-backdrop-enter lg:hidden fixed inset-0 z-40 bg-[#101921]/50 flex"
+            onClick={() => {
+              setDrawerOpen(false)
+              mobileMenuBtnRef.current?.focus()
+            }}
           >
             <nav
+              role="dialog"
+              aria-modal="true"
               aria-label={bi('Menu mobile', 'Mobile menu')}
-              className="kasku-drawer-enter bg-[var(--bg-shell)] border-b border-[var(--border-hairline)] p-4 space-y-1 shadow-lg max-h-[calc(100dvh-4.25rem)] overflow-y-auto"
+              className="kasku-side-drawer-enter w-[min(312px,86vw)] h-dvh bg-[var(--bg-shell)] border-r border-[var(--border-hairline)] shadow-[var(--shadow-float)] flex flex-col overflow-hidden overscroll-contain"
               onClick={(e) => e.stopPropagation()}
             >
+              <div className="pt-[max(1rem,env(safe-area-inset-top))] px-4 pb-3 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigate('overview')}
+                  className="flex items-center gap-2.5 min-w-0 bg-transparent border-0 p-0 cursor-pointer text-left"
+                >
+                  <KasKuLogo size={30} />
+                  <span className="font-bold text-[18px] leading-none tracking-[-0.03em] text-[var(--ink-primary)]">
+                    KasKu
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false)
+                    mobileMenuBtnRef.current?.focus()
+                  }}
+                  aria-label={bi('Tutup menu', 'Close menu')}
+                  className="w-11 h-11 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-secondary)] border-0 inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-3.5 space-y-1">
               <form onSubmit={(e) => { handleSearch(e); setDrawerOpen(false) }} noValidate className="mb-3 relative">
                 <label htmlFor="mobile-nav-search" className="sr-only">{bi('Cari transaksi', 'Search transactions')}</label>
                 <input
@@ -1043,9 +1083,10 @@ export function AppShell({
                   </span>
                 </button>
               ))}
-              <div className="pt-3 mt-2 border-t border-[var(--border-hairline)] flex items-center justify-between px-2">
+              </div>
+              <div className="shrink-0 pt-3 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 bg-[var(--bg-shell)]">
                 <span className="text-xs text-[var(--ink-secondary)] truncate">{user.email}</span>
-                <button type="button" className="btn btn-secondary" onClick={onLogout}>
+                <button type="button" className="btn btn-secondary shrink-0" onClick={onLogout}>
                   <LogOut size={15} /> {bi('Keluar', 'Sign out')}
                 </button>
               </div>
@@ -1119,15 +1160,15 @@ export function AppShell({
         </main>
 
         {/* Unified Responsive Bottom-Right Floating Utility Cluster: Scroll-to-Top (↑) + Guided Tour (?) + Floating AI */}
-        <div className="fixed right-3.5 bottom-[78px] md:right-5 md:bottom-5 z-30 flex items-center gap-2">
+        <div className="fixed right-3.5 bottom-[calc(78px+env(safe-area-inset-bottom,0px))] md:right-5 md:bottom-5 z-30 flex items-center gap-2">
           {showScrollTop && (
             <button
               type="button"
               onClick={scrollToTop}
               aria-label={bi('Kembali ke atas', 'Scroll to top')}
               title={bi('Ke atas', 'Back to top')}
-              className={`kasku-popover-up inline-flex h-10 md:h-10 rounded-full bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] items-center justify-center gap-1 border border-[var(--border-strong)] shadow-[var(--shadow-float)] cursor-pointer hover:scale-105 active:scale-95 transition-[transform,opacity] duration-150 ${
-                nearBottom ? 'px-3 md:px-0 md:w-10 kasku-bottom-bounce' : 'w-10'
+              className={`kasku-popover-up inline-flex h-11 md:h-10 rounded-full bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] items-center justify-center gap-1 border border-[var(--border-strong)] shadow-[var(--shadow-float)] cursor-pointer hover:scale-105 active:scale-95 transition-[transform,opacity] duration-150 ${
+                nearBottom ? 'px-3 md:px-0 md:w-10 kasku-bottom-bounce' : 'w-11 md:w-10'
               }`}
             >
               {nearBottom && (
@@ -1145,7 +1186,7 @@ export function AppShell({
               onClick={onStartTour}
               aria-label={bi('Mulai tur panduan', 'Start quick tour')}
               title={bi('Tur panduan', 'Quick tour')}
-              className="inline-flex w-10 h-10 rounded-full bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] items-center justify-center border border-[var(--border-strong)] shadow-[var(--shadow-float)] cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+              className="inline-flex w-11 h-11 md:w-10 md:h-10 rounded-full bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] items-center justify-center border border-[var(--border-strong)] shadow-[var(--shadow-float)] cursor-pointer hover:scale-105 active:scale-95 transition-transform"
             >
               <HelpCircle size={17} strokeWidth={1.9} aria-hidden="true" />
             </button>
@@ -1157,7 +1198,7 @@ export function AppShell({
       {/* Mobile Bottom Dock — clean 5-slot layout */}
       <nav
         aria-label={bi('Navigasi bawah', 'Bottom navigation')}
-        className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-[var(--dock-bg)] border-t border-[var(--border-hairline)] px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-5 items-center gap-1"
+        className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-[var(--dock-bg)] border-t border-[var(--border-hairline)] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-5 items-center gap-1"
       >
         {[
           { id: 'overview' as PageRoute, label: 'Home', Icon: LayoutDashboard },

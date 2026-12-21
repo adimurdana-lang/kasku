@@ -53,7 +53,7 @@ export function LiveClock({ className = '' }: LiveClockProps) {
       <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-mint-dot)] shrink-0" aria-hidden="true" />
       <span className="hidden min-[420px]:inline leading-none">{fullTime}</span>
       <span className="min-[420px]:hidden leading-none">{compactTime}</span>
-      <span className="text-[9.5px] font-semibold uppercase tracking-[0.05em] text-[var(--ink-muted)] leading-none">
+      <span className="hidden min-[400px]:inline text-[9.5px] font-semibold uppercase tracking-[0.05em] text-[var(--ink-muted)] leading-none">
         {resolvedTz.code}
       </span>
     </div>

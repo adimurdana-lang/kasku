@@ -67,7 +67,7 @@ export function MonthPicker({
     }
     updatePos()
 
-    const onOutside = (e: MouseEvent) => {
+    const onOutside = (e: PointerEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false)
       }
@@ -81,12 +81,12 @@ export function MonthPicker({
     }
     window.addEventListener('resize', updatePos)
     window.addEventListener('scroll', updatePos, { passive: true, capture: true })
-    document.addEventListener('mousedown', onOutside)
+    document.addEventListener('pointerdown', onOutside)
     document.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('resize', updatePos)
       window.removeEventListener('scroll', updatePos, { capture: true })
-      document.removeEventListener('mousedown', onOutside)
+      document.removeEventListener('pointerdown', onOutside)
       document.removeEventListener('keydown', onKey)
       try {
         if (panel && typeof panel.hidePopover === 'function' && panel.matches(':popover-open')) {
@@ -120,7 +120,7 @@ export function MonthPicker({
         onClick={() => setOpen((v) => !v)}
         className={
           variant === 'pill'
-            ? `flex items-center h-[38px] rounded-full px-3 gap-1.5 border cursor-pointer transition-colors ${
+            ? `flex items-center h-[38px] rounded-full px-2.5 sm:px-3 gap-1 sm:gap-1.5 border cursor-pointer transition-colors ${
                 open
                   ? 'bg-[var(--bg-surface)] border-[var(--accent-primary)] ring-3 ring-[var(--accent-primary)]/18'
                   : 'bg-[var(--bg-surface)] border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
@@ -170,7 +170,7 @@ export function MonthPicker({
               type="button"
               onClick={() => setViewYear((y) => y - 1)}
               aria-label={bi('Tahun sebelumnya', 'Previous year')}
-              className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] border-0 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+              className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] border-0 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
             >
               <ChevronLeft size={16} aria-hidden="true" />
             </button>
@@ -181,7 +181,7 @@ export function MonthPicker({
               type="button"
               onClick={() => setViewYear((y) => y + 1)}
               aria-label={bi('Tahun berikutnya', 'Next year')}
-              className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] border-0 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+              className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] border-0 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
             >
               <ChevronRight size={16} aria-hidden="true" />
             </button>

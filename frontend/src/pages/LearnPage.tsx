@@ -665,7 +665,7 @@ export function LearnPage({
           data-tour="learn-tabs"
           role="tablist"
           aria-label={bi('Menu lab praktik', 'Practice lab sections')}
-          className="finstack-tab-strip"
+          className="finstack-tab-strip max-sm:!grid max-sm:!grid-cols-4 max-sm:!w-full max-sm:!gap-1"
         >
           {(
             [
@@ -681,7 +681,7 @@ export function LearnPage({
               role="tab"
               aria-selected={tab === id}
               onClick={() => setTab(id)}
-              className="finstack-tab-pill"
+              className="finstack-tab-pill max-sm:!justify-center max-sm:!min-w-0 max-sm:!px-1.5 max-sm:!gap-1 max-sm:!text-[11.5px]"
             >
               <Icon size={14} aria-hidden="true" />
               <span className="sm:hidden">{short}</span>

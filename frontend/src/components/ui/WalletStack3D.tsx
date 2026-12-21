@@ -176,6 +176,8 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
   const [tossPhase, setTossPhase] = useState<'idle' | 'lift' | 'tuck'>('idle')
   const [dragY, setDragY] = useState(0)
   const touchStartYRef = useRef<number | null>(null)
+  const touchStartXRef = useRef<number | null>(null)
+  const swipeHorizTriggeredRef = useRef(false)
   const timersRef = useRef<number[]>([])
   const stageWrapRef = useRef<HTMLDivElement | null>(null)
   const outerCardRefs = useRef<Map<string, HTMLDivElement>>(new Map())
@@ -385,27 +387,30 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     if (accounts.length < 2 || tossPhase !== 'idle') return
+    touchStartXRef.current = e.touches[0]?.clientX ?? null
     touchStartYRef.current = e.touches[0]?.clientY ?? null
+    swipeHorizTriggeredRef.current = false
   }
 
   const handleTouchMove = (e: TouchEvent<HTMLDivElement>) => {
-    if (touchStartYRef.current === null || tossPhase !== 'idle') return
+    if (touchStartYRef.current === null || touchStartXRef.current === null || tossPhase !== 'idle') return
+    const dx = (e.touches[0]?.clientX ?? touchStartXRef.current) - touchStartXRef.current
     const dy = (e.touches[0]?.clientY ?? touchStartYRef.current) - touchStartYRef.current
-    if (dy < 0) {
-      setDragY(Math.max(-90, dy * 0.72))
-    } else {
-      setDragY(Math.min(18, dy * 0.2))
+    // Horizontal swipe cycles deck without hijacking vertical page scroll
+    if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.15 && !swipeHorizTriggeredRef.current) {
+      swipeHorizTriggeredRef.current = true
+      touchStartXRef.current = null
+      touchStartYRef.current = null
+      setDragY(0)
+      cycleTo(dx < 0 ? safeIdx + 1 : safeIdx - 1)
     }
   }
 
   const handleTouchEnd = () => {
-    if (touchStartYRef.current === null) return
+    touchStartXRef.current = null
     touchStartYRef.current = null
-    if (dragY <= -34) {
-      cycleTo()
-    } else {
-      setDragY(0)
-    }
+    swipeHorizTriggeredRef.current = false
+    setDragY(0)
   }
 
   return (
@@ -467,9 +472,10 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
         </p>
       ) : viewMode === 'stack' && accounts.length >= 2 ? (
         <div key="stack" className="flex flex-col gap-4 pt-2">
-          {/* Interactive 3D Swipe-Up Card Deck Stage */}
+          {/* Interactive 3D Card Deck Stage (vertical page scroll preserved via touch-action: pan-y) */}
           <div
             className="relative mx-auto w-full max-w-[420px] h-[250px] sm:h-[262px] [perspective:1200px] pt-3"
+            style={{ touchAction: 'pan-y' }}
             aria-label={bi('Tumpukan kartu dompet 3D', '3D stacked wallet cards')}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}

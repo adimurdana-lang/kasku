@@ -74,7 +74,7 @@ export function DatePicker({
     }
     updatePos()
 
-    const onOutside = (e: MouseEvent) => {
+    const onOutside = (e: PointerEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false)
       }
@@ -88,12 +88,12 @@ export function DatePicker({
     }
     window.addEventListener('resize', updatePos)
     window.addEventListener('scroll', updatePos, { passive: true, capture: true })
-    document.addEventListener('mousedown', onOutside)
+    document.addEventListener('pointerdown', onOutside)
     document.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('resize', updatePos)
       window.removeEventListener('scroll', updatePos, { capture: true })
-      document.removeEventListener('mousedown', onOutside)
+      document.removeEventListener('pointerdown', onOutside)
       document.removeEventListener('keydown', onKey)
       try {
         if (panel && typeof panel.hidePopover === 'function' && panel.matches(':popover-open')) {
@@ -215,7 +215,7 @@ export function DatePicker({
               type="button"
               onClick={goPrev}
               aria-label={bi('Bulan sebelumnya', 'Previous month')}
-              className="w-8 h-8 rounded-[8px] flex items-center justify-center bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] border-0 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+              className="w-10 h-10 sm:w-8 sm:h-8 rounded-[8px] flex items-center justify-center bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] border-0 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
             >
               <ChevronLeft size={16} aria-hidden="true" />
             </button>
@@ -226,7 +226,7 @@ export function DatePicker({
               type="button"
               onClick={goNext}
               aria-label={bi('Bulan berikutnya', 'Next month')}
-              className="w-8 h-8 rounded-[8px] flex items-center justify-center bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] border-0 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+              className="w-10 h-10 sm:w-8 sm:h-8 rounded-[8px] flex items-center justify-center bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] border-0 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
             >
               <ChevronRight size={16} aria-hidden="true" />
             </button>
@@ -256,7 +256,7 @@ export function DatePicker({
                   onClick={() => pick(c.iso)}
                   aria-label={formatDateFull(c.iso, lang)}
                   aria-pressed={isSelected}
-                  className={`h-8 rounded-[8px] text-[12.5px] font-mono-num border cursor-pointer transition-colors ${
+                  className={`h-10 sm:h-8 rounded-[8px] text-[12.5px] font-mono-num border cursor-pointer transition-colors ${
                     isSelected
                       ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)] font-bold'
                       : isToday

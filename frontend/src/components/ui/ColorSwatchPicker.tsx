@@ -190,7 +190,7 @@ export function ColorSwatchPicker({
     }
     updatePos()
 
-    const onOutside = (e: MouseEvent) => {
+    const onOutside = (e: PointerEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         commitDraft(draftHexRef.current)
         setOpen(false)
@@ -205,12 +205,12 @@ export function ColorSwatchPicker({
     }
     window.addEventListener('resize', updatePos)
     window.addEventListener('scroll', updatePos, { passive: true, capture: true })
-    document.addEventListener('mousedown', onOutside)
+    document.addEventListener('pointerdown', onOutside)
     document.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('resize', updatePos)
       window.removeEventListener('scroll', updatePos, { capture: true })
-      document.removeEventListener('mousedown', onOutside)
+      document.removeEventListener('pointerdown', onOutside)
       document.removeEventListener('keydown', onKey)
       try {
         if (panel && typeof panel.hidePopover === 'function' && panel.matches(':popover-open')) {

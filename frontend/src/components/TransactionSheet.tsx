@@ -342,7 +342,8 @@ export function TransactionSheet({
         if (e.target === ref.current) onClose()
       }}
     >
-      <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-hairline)] shrink-0">
+      <div aria-hidden="true" className="sm:hidden w-10 h-1 rounded-full bg-[var(--border-strong)] mx-auto mt-2.5 mb-0.5 shrink-0" />
+      <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--border-hairline)] shrink-0">
         <h2 id="tx-sheet-title" className="text-lg font-bold">
           {isEditing ? bi('Edit Transaksi', 'Edit Transaction') : bi('Catat Transaksi', 'Add Transaction')}
         </h2>
@@ -351,7 +352,7 @@ export function TransactionSheet({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="flex-1 overflow-y-auto p-6 pb-20 flex flex-col gap-5">
+      <form onSubmit={handleSubmit} noValidate className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 pb-[max(2rem,calc(env(safe-area-inset-bottom)+1.5rem))] sm:pb-8 flex flex-col gap-5">
         {/* Segmented type selector with sliding pill */}
         {!isEditing && (
           <div className="relative grid grid-cols-3 p-1 rounded-[12px] bg-[var(--bg-subtle)]" role="group" aria-label={bi('Tipe transaksi', 'Transaction type')}>
