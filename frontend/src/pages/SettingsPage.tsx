@@ -49,6 +49,7 @@ interface Props {
   onGeminiUpdated: () => void
   onReplayOnboarding: () => void
   onStartTour?: () => void
+  onLogout: () => void
   onNavigate: (r: PageRoute) => void
 }
 
@@ -65,6 +66,7 @@ export function SettingsPage({
   onGeminiUpdated,
   onReplayOnboarding,
   onStartTour,
+  onLogout,
   onNavigate,
 }: Props) {
   const { lang, setLang, isDark, toggleTheme, bi } = usePreferences()
@@ -82,6 +84,7 @@ export function SettingsPage({
   const [secMsg, setSecMsg] = useState('')
   const [secErr, setSecErr] = useState('')
   const [confirmReplay, setConfirmReplay] = useState(false)
+  const [confirmLogout, setConfirmLogout] = useState(false)
 
   // Admin invite & sessions state
   const [sessions, setSessions] = useState<SessionInfo[]>([])
@@ -361,6 +364,14 @@ export function SettingsPage({
               <span>{bi('Tur Singkat', 'Quick Tour')}</span>
             </button>
           )}
+          <button
+            type="button"
+            className="btn btn-secondary rounded-full min-h-[36px] text-xs px-3.5 text-[var(--neg-text)] border-[var(--danger-border)] hover:bg-[var(--neg-bg)]"
+            onClick={() => setConfirmLogout(true)}
+          >
+            <LogOut size={14} aria-hidden="true" />
+            <span>{bi('Keluar', 'Sign Out')}</span>
+          </button>
         </div>
       </section>
 
@@ -479,8 +490,8 @@ export function SettingsPage({
               <h2 className="text-base font-bold m-0">{bi('Preferensi Tampilan', 'Display Preferences')}</h2>
             </div>
 
-            <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-[160px] flex-1">
                 <span className="w-9 h-9 rounded-[10px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                   <Languages size={17} aria-hidden="true" />
                 </span>
@@ -497,8 +508,8 @@ export function SettingsPage({
               </div>
             </div>
 
-            <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-[160px] flex-1">
                 <span className="w-9 h-9 rounded-[10px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                   {isDark ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
                 </span>
@@ -517,8 +528,8 @@ export function SettingsPage({
               </button>
             </div>
 
-            <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-[160px] flex-1">
                 <span className="w-9 h-9 rounded-[10px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                   {privacyMode ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
                 </span>
@@ -534,6 +545,28 @@ export function SettingsPage({
                 <span>{privacyMode ? bi('Aktif', 'On') : bi('Mati', 'Off')}</span>
               </button>
             </div>
+          </div>
+
+          <div className="lg:col-span-12 surface-card p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-[200px] flex-1">
+              <span className="w-9 h-9 rounded-[10px] bg-[var(--neg-bg)] text-[var(--neg-text)] flex items-center justify-center shrink-0">
+                <LogOut size={17} aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-[var(--ink-primary)]">{bi('Keluar dari Akun', 'Sign Out')}</div>
+                <div className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
+                  {bi(`Aktif sebagai ${user.email}`, `Signed in as ${user.email}`)}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary rounded-full shrink-0 text-[var(--neg-text)] border-[var(--danger-border)] hover:bg-[var(--neg-bg)]"
+              onClick={() => setConfirmLogout(true)}
+            >
+              <LogOut size={15} aria-hidden="true" />
+              <span>{bi('Keluar', 'Sign Out')}</span>
+            </button>
           </div>
         </div>
       )}
@@ -974,6 +1007,21 @@ export function SettingsPage({
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={confirmLogout}
+        title={bi('Keluar dari KasKu?', 'Sign out of KasKu?')}
+        description={bi(
+          'Sesi aktifmu di perangkat ini akan diakhiri. Semua catatan, anggaran, dan pengaturan tetap aman tersimpan.',
+          'Your session on this device will end. All records, budgets, and settings remain safely saved.',
+        )}
+        confirmLabel={bi('Ya, Keluar', 'Yes, Sign Out')}
+        tone="danger"
+        onConfirm={() => {
+          setConfirmLogout(false)
+          onLogout()
+        }}
+        onCancel={() => setConfirmLogout(false)}
+      />
       <ConfirmDialog
         open={confirmReplay}
         title={bi('Ulangi setup personalisasi?', 'Re-run personalization setup?')}

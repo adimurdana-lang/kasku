@@ -24,6 +24,15 @@ const TOUR_BY_ROUTE: Record<PageRoute, TourStep[]> = {
         'The home screen stays calm and uncluttered. Switch tabs above for Buckets & Wallets (3D cards), Analytics & Sim, or Focus & Radar.',
     },
     {
+      selector: '[data-tour="live-clock"]',
+      titleId: 'Jam Keuangan Real-Time',
+      titleEn: 'Live Finance Clock',
+      bodyId:
+        'Waktu lokal selalu tampil sampai detik di header atas dan samping Jatah / Hari agar setiap pencatatan jelas tanggal dan jamnya.',
+      bodyEn:
+        'Live local time ticks to the second in the top bar and beside Daily Limit so every log stays anchored in time.',
+    },
+    {
       selector: '[data-tour="kpi-balance"]',
       titleId: 'Total Saldo & Aksi Cepat',
       titleEn: 'Total Balance & Quick Actions',
@@ -31,6 +40,33 @@ const TOUR_BY_ROUTE: Record<PageRoute, TourStep[]> = {
         'Lihat saldo utama, sembunyikan nominal lewat ikon mata, atau langsung klik Catat, Transfer, dan Check-in 2 Menit.',
       bodyEn:
         'Check your main balance, hide amounts with the eye toggle, or jump straight to Add Entry, Transfer, or 2-Min Check-in.',
+    },
+    {
+      selector: '[data-tour="kpi-income"]',
+      titleId: 'Kartu Pemasukan & Kurva Riil',
+      titleEn: 'Income Card & Real Curve',
+      bodyId:
+        'Grafik mini mengikuti catatan pemasukan aktual sampai hari ini. Saat belum ada pemasukan, garisnya tetap datar jujur tanpa angka dummy.',
+      bodyEn:
+        'The sparkline tracks real logged income up to today. With zero income, the baseline stays honestly flat.',
+    },
+    {
+      selector: '[data-tour="kpi-expense"]',
+      titleId: 'Kartu Pengeluaran & Kurva Riil',
+      titleEn: 'Spending Card & Real Curve',
+      bodyId:
+        'Pantau laju pengeluaran harian secara kumulatif. Titik bulat menunjukkan posisi hari ini untuk deteksi kebocoran lebih awal.',
+      bodyEn:
+        'Tracks cumulative daily spending up to today. The circular marker highlights your current point for early pacing checks.',
+    },
+    {
+      selector: '[data-tour="vault-3d"]',
+      titleId: 'Kartu 3D KasKu Vault',
+      titleEn: '3D KasKu Vault Card',
+      bodyId:
+        'Menampilkan kas cair di seluruh dompet aktif, status aman PayLater, dan ringkasan fokus harian. Klik untuk kelola dompet.',
+      bodyEn:
+        'Shows liquid cash across active wallets, PayLater safety status, and daily focus count. Click to open wallets.',
     },
     {
       selector: '[data-tour="cashflow-chart"]',
@@ -51,22 +87,49 @@ const TOUR_BY_ROUTE: Record<PageRoute, TourStep[]> = {
         'Money is split into Needs, Education, Fun, and Savings. Click any bucket to filter matching transactions.',
     },
     {
-      selector: '[data-tour="ai-dock"]',
-      titleId: 'Asisten AI Mengambang',
-      titleEn: 'Floating AI Assistant',
+      selector: '[data-tour="wallet-deck-3d"]',
+      titleId: 'Tumpukan Kartu Dompet 3D',
+      titleEn: '3D Wallet Card Deck',
       bodyId:
-        'Selalu siap di pojok kanan bawah (atau tekan Ctrl+K / /). Ketik "kopi 25rb", scan struk, atau buka Chat Penuh kapan saja.',
+        'Geser ke atas di layar sentuh atau ketuk kartu untuk melempar kartu terdepan ke belakang tumpukan dengan mulus.',
       bodyEn:
-        'Always ready at the bottom right (or press Ctrl+K / /). Type "coffee 3 usd", scan a receipt, or jump to Full Chat.',
+        'Swipe up on touch screens or tap a card to smoothly lift it and tuck it behind the deck.',
+    },
+    {
+      selector: '[data-tour="savings-sim"]',
+      titleId: 'Simulasi Tabungan & Tagihan',
+      titleEn: 'Savings & Bill Simulation',
+      bodyId:
+        'Uji proyeksi tabungan dengan memperhitungkan pemasukan dan jadwal tagihan rutin agar naik-turun saldo terlihat realistis.',
+      bodyEn:
+        'Simulate savings projections factoring in income and recurring bill dates for realistic cashflow swings.',
+    },
+    {
+      selector: '[data-tour="daily-focus"]',
+      titleId: 'Fokus Harian',
+      titleEn: 'Daily Focus Checklist',
+      bodyId:
+        'Daftar tindakan kecil hari ini supaya keuangan tetap terkendali tanpa harus memantau grafik terlalu lama.',
+      bodyEn:
+        'Small daily checkpoints so your finances stay on track without spending hours on charts.',
+    },
+    {
+      selector: '[data-tour="ai-dock"]',
+      titleId: 'Asisten AI (2 Mode)',
+      titleEn: 'AI Assistant (2 Modes)',
+      bodyId:
+        'Selalu siap di kanan bawah (Ctrl+K / /). Pilih Mode Sat-Set untuk catat cepat 1 baris, atau Chat Lengkap di sidebar untuk obrolan panjang.',
+      bodyEn:
+        'Always ready at bottom right (Ctrl+K / /). Use Quick Mode for 1-line logs, or Full Chat in the sidebar for deep questions.',
     },
     {
       selector: '[data-tour="tour-trigger"]',
-      titleId: 'Bantuan & Tur Panduan',
-      titleEn: 'Help & Quick Tour',
+      titleId: 'Bantuan Kontekstual (?)',
+      titleEn: 'Contextual Help (?)',
       bodyId:
-        'Tombol tanda tanya ini selalu ada di samping tombol naik ke atas untuk memutar ulang panduan halaman yang sedang kamu buka.',
+        'Klik atau fokus pada kartu mana saja lalu tekan tombol tanda tanya ini. Tur otomatis langsung menyorot bagian yang sedang kamu lihat.',
       bodyEn:
-        'This question-mark button stays right beside Scroll to Top so you can replay guidance for any page anytime.',
+        'Click or focus any card, then tap this question mark. The tour jumps straight to explaining the section you focused.',
     },
   ],
   transactions: [
@@ -471,11 +534,12 @@ interface RectBox {
 interface GuidedTourProps {
   open: boolean
   route: PageRoute
+  initialSelector?: string | null
   onClose: () => void
   onComplete: () => void
 }
 
-export function GuidedTour({ open, route, onClose, onComplete }: GuidedTourProps) {
+export function GuidedTour({ open, route, initialSelector = null, onClose, onComplete }: GuidedTourProps) {
   const { lang, bi } = usePreferences()
   const routeTitles = getRouteTitles(lang)
   const [stepIdx, setStepIdx] = useState(0)
@@ -486,10 +550,21 @@ export function GuidedTour({ open, route, onClose, onComplete }: GuidedTourProps
   }))
 
   const isMobile = vp.w < 768
-  const steps =
+  const rawSteps =
     isMobile && TOUR_MOBILE_OVERRIDES[route]
       ? TOUR_MOBILE_OVERRIDES[route]!
       : TOUR_BY_ROUTE[route] || TOUR_BY_ROUTE.overview
+
+  const visibleSteps =
+    open && typeof document !== 'undefined'
+      ? rawSteps.filter((s) => {
+          const el = document.querySelector<HTMLElement>(s.selector)
+          if (!el) return false
+          const r = el.getBoundingClientRect()
+          return r.width > 0 && r.height > 0
+        })
+      : rawSteps
+  const steps = visibleSteps.length > 0 ? visibleSteps : rawSteps
 
   const safeIdx = stepIdx < steps.length ? stepIdx : 0
   const step = steps[safeIdx] ?? steps[0]
@@ -524,8 +599,20 @@ export function GuidedTour({ open, route, onClose, onComplete }: GuidedTourProps
   }, [step.selector])
 
   useEffect(() => {
-    if (open) setStepIdx(0)
-  }, [open, route])
+    if (!open) return
+    if (initialSelector) {
+      const targetAttr = `[data-tour="${initialSelector}"]`
+      const matchIdx = steps.findIndex(
+        (s) => s.selector === targetAttr || s.selector === initialSelector,
+      )
+      if (matchIdx >= 0) {
+        setStepIdx(matchIdx)
+        return
+      }
+    }
+    setStepIdx(0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, route, initialSelector])
 
   useLayoutEffect(() => {
     if (!open) return

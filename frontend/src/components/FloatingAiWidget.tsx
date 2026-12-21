@@ -106,17 +106,6 @@ export function FloatingAiWidget({
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={() => {
-                  onOpenChange(false)
-                  onOpenFullChat()
-                }}
-                className="inline-flex items-center gap-1 text-[11.5px] font-semibold px-2.5 py-1.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] border border-[var(--accent-primary-border)] hover:brightness-95 cursor-pointer transition"
-              >
-                <span>{bi('Chat Penuh', 'Full Chat')}</span>
-                <ArrowUpRight size={12} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
                 onClick={() => onOpenChange(false)}
                 aria-label={bi('Tutup Asisten AI', 'Close AI Assistant')}
                 className="w-8 h-8 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-secondary)] border-0 flex items-center justify-center cursor-pointer transition-colors"
@@ -124,6 +113,35 @@ export function FloatingAiWidget({
                 <X size={15} aria-hidden="true" />
               </button>
             </div>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label={bi('Mode Asisten AI', 'AI Assistant Mode')}
+            className="grid grid-cols-2 gap-1.5 p-1 rounded-[12px] bg-[var(--bg-seg-track)] mb-3.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected="true"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[34px] rounded-[9px] text-[11.5px] font-semibold bg-[var(--seg-active-bg)] text-[var(--seg-active-text)] shadow-[var(--shadow-card)] border-0 cursor-default"
+            >
+              <Sparkles size={12} aria-hidden="true" />
+              <span>{bi('Mode Sat-Set', 'Quick Mode')}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              onClick={() => {
+                onOpenChange(false)
+                onOpenFullChat()
+              }}
+              className="inline-flex items-center justify-center gap-1 min-h-[34px] rounded-[9px] text-[11.5px] font-semibold text-[var(--seg-text)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-surface)]/70 border-0 cursor-pointer transition-colors"
+            >
+              <span className="truncate">{bi('Chat Lengkap', 'Full Chat')}</span>
+              <ArrowUpRight size={12} className="shrink-0" aria-hidden="true" />
+            </button>
           </div>
 
           <AiPromptBar

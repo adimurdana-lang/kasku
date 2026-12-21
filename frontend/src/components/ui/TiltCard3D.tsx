@@ -27,6 +27,10 @@ export function TiltCard3D({
 
   const canTilt = () => {
     if (typeof window === 'undefined' || !window.matchMedia) return false
+    const nav = navigator as Navigator & { deviceMemory?: number }
+    const lowCpu = typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 4
+    const lowMem = typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 4
+    if (lowCpu || lowMem) return false
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     return fine && !reduced

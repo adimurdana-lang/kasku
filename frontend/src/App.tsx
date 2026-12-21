@@ -3,6 +3,7 @@ import { X, MessageSquare, PencilLine } from 'lucide-react'
 import { ApiError, api } from './lib/api'
 import { currentMonth, getBucketMeta } from './lib/format'
 import { getRouteTitles, usePreferences } from './lib/preferences'
+import { buildAppUrl, buildUnauthUrl, parseAppUrl, type DashSection, type UnauthRoute } from './lib/routing'
 import type {
   Account,
   BucketKey,
@@ -48,19 +49,17 @@ import { ManualPage } from './pages/ManualPage'
 import { AdminPage } from './pages/AdminPage'
 import { SettingsPage } from './pages/SettingsPage'
 
-type PublicView = 'landing' | 'login' | 'register' | 'admin-login'
+type PublicView = UnauthRoute
 
 function readPublicViewFromPath(): PublicView {
-  const p = window.location.pathname.toLowerCase()
-  if (p === '/admin') return 'admin-login'
-  if (p === '/login' || p === '/masuk') return 'login'
-  if (p === '/register' || p === '/daftar') return 'register'
-  return 'landing'
+  const parsed = parseAppUrl(window.location.pathname)
+  return parsed.unauth || 'landing'
 }
 
 export function App() {
   const { lang, bi } = usePreferences()
   const routeTitles = useMemo(() => getRouteTitles(lang), [lang])
+  const initialParsed = useMemo(() => parseAppUrl(window.location.pathname), [])
   const [user, setUser] = useState<User | null>(null)
   const [geminiEnabled, setGeminiEnabled] = useState(false)
   const [geminiSource, setGeminiSource] = useState<'user' | 'env' | 'shared' | 'none'>('none')
@@ -70,7 +69,8 @@ export function App() {
   const [prefillEmail, setPrefillEmail] = useState('')
   const [replayOnboarding, setReplayOnboarding] = useState(false)
   const [aiInitialPrompt, setAiInitialPrompt] = useState('')
-  const [route, setRoute] = useState<PageRoute>('overview')
+  const [route, setRoute] = useState<PageRoute>(() => initialParsed.route || 'overview')
+  const [dashSection, setDashSection] = useState<DashSection>(() => initialParsed.dashSection || 'overview')
   const [bucketFilter, setBucketFilter] = useState<BucketKey | ''>('')
   const [navSearchQuery, setNavSearchQuery] = useState('')
   const [month, setMonth] = useState(currentMonth())
@@ -104,6 +104,8 @@ export function App() {
   const [avgNeeds3mMinor, setAvgNeeds3mMinor] = useState(0)
   const [prefillDebtMinor, setPrefillDebtMinor] = useState<number | null>(null)
   const [tourOpen, setTourOpen] = useState(false)
+  const [tourInitialSelector, setTourInitialSelector] = useState<string | null>(null)
+  const lastTourSelectorRef = useRef<string | null>(null)
 
   // Forced password-change gate state (after admin reset)
   const [curPwReset, setCurPwReset] = useState('')
@@ -120,24 +122,66 @@ export function App() {
   const mobileCaptureRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
+    const syncFromTrack = (target: EventTarget | null) => {
+      if (!(target instanceof Element)) return
+      const tourNode = target.closest<HTMLElement>('[data-tour]')
+      if (!tourNode) return
+      const key = tourNode.getAttribute('data-tour')
+      if (!key || key === 'tour-trigger' || key === 'mob-menu-btn' || key === 'mob-plus-btn') return
+      lastTourSelectorRef.current = key
+    }
+    const onPointerDown = (e: PointerEvent) => syncFromTrack(e.target)
+    const onFocusIn = (e: FocusEvent) => syncFromTrack(e.target)
+    document.addEventListener('pointerdown', onPointerDown, { passive: true })
+    document.addEventListener('focusin', onFocusIn, { passive: true })
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('focusin', onFocusIn)
+    }
+  }, [])
+
+  useEffect(() => {
     const onPop = () => {
-      if (!user) setPublicView(readPublicViewFromPath())
+      const parsed = parseAppUrl(window.location.pathname)
+      if (!user) {
+        setPublicView(parsed.unauth || 'landing')
+        return
+      }
+      if (parsed.route) {
+        const safeRoute = parsed.route === 'admin' && !user.is_admin ? 'overview' : parsed.route
+        setRoute(safeRoute)
+        if (safeRoute === 'overview') setDashSection(parsed.dashSection)
+      } else {
+        setRoute('overview')
+        setDashSection('overview')
+      }
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [user])
 
+  // Keep clean URL synced on first authenticated render
+  useEffect(() => {
+    if (!user) return
+    const parsed = parseAppUrl(window.location.pathname)
+    if (parsed.unauth === 'landing' || parsed.unauth === 'login' || parsed.unauth === 'register' || !parsed.matched) {
+      const url = buildAppUrl(route, dashSection)
+      if (window.location.pathname !== url || window.location.hash) {
+        window.history.replaceState(null, '', url)
+      }
+      return
+    }
+    if (route === 'admin' && !user.is_admin) {
+      setRoute('overview')
+      setDashSection('overview')
+      window.history.replaceState(null, '', buildAppUrl('overview', 'overview'))
+    }
+  }, [user, route, dashSection])
+
   const goPublic = useCallback((view: PublicView, email?: string) => {
     if (email !== undefined) setPrefillEmail(email)
     setPublicView(view)
-    const targetPath =
-      view === 'admin-login'
-        ? '/admin'
-        : view === 'login'
-        ? '/login'
-        : view === 'register'
-        ? '/register'
-        : '/'
+    const targetPath = buildUnauthUrl(view)
     if (window.location.pathname !== targetPath || window.location.hash) {
       window.history.pushState(null, '', targetPath)
     }
@@ -294,13 +338,19 @@ export function App() {
   }, [user])
 
   const startTour = useCallback(() => {
+    setTourInitialSelector(lastTourSelectorRef.current)
     setTourOpen(true)
   }, [])
 
   const startPageTour = useCallback((target: PageRoute) => {
+    const nextUrl = buildAppUrl(target, target === 'overview' ? dashSection : 'overview')
+    if (window.location.pathname !== nextUrl || window.location.hash) {
+      window.history.pushState(null, '', nextUrl)
+    }
+    setTourInitialSelector(null)
     setRoute(target)
     window.setTimeout(() => setTourOpen(true), 220)
-  }, [])
+  }, [dashSection])
 
   const handleLogout = async () => {
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {})
@@ -328,6 +378,7 @@ export function App() {
     setCheckinStreak(0)
     setLoadError('')
     setRoute('overview')
+    setDashSection('overview')
     setBucketFilter('')
     setNavSearchQuery('')
     setReplayOnboarding(false)
@@ -335,24 +386,46 @@ export function App() {
     goPublic('landing')
   }
 
-  const navigate = (r: PageRoute) => {
-    if (window.location.hash) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  const navigate = useCallback(
+    (r: PageRoute, opts?: { bucket?: BucketKey | ''; search?: string }) => {
+      const nextUrl = buildAppUrl(r, r === 'overview' ? dashSection : 'overview')
+      if (window.location.pathname !== nextUrl || window.location.hash) {
+        window.history.pushState(null, '', nextUrl)
+      }
+      if (opts?.bucket !== undefined) {
+        setBucketFilter(opts.bucket)
+      } else if (r !== 'transactions') {
+        setBucketFilter('')
+      }
+      if (opts?.search !== undefined) {
+        setNavSearchQuery(opts.search)
+      } else if (r !== 'transactions') {
+        setNavSearchQuery('')
+      }
+      setRoute(r)
+    },
+    [dashSection],
+  )
+
+  const handleDashSectionChange = useCallback((next: DashSection) => {
+    setDashSection(next)
+    const nextUrl = buildAppUrl('overview', next)
+    if (window.location.pathname !== nextUrl || window.location.hash) {
+      window.history.pushState(null, '', nextUrl)
     }
-    if (r !== 'transactions') {
-      setBucketFilter('')
-      setNavSearchQuery('')
-    }
-    setRoute(r)
-  }
+  }, [])
 
   const inspectDuplicate = useCallback((target: PageRoute, searchHint?: string) => {
     if (target === 'transactions') {
       setBucketFilter('')
       setNavSearchQuery(searchHint || '')
     }
+    const nextUrl = buildAppUrl(target, target === 'overview' ? dashSection : 'overview')
+    if (window.location.pathname !== nextUrl || window.location.hash) {
+      window.history.pushState(null, '', nextUrl)
+    }
     setRoute(target)
-  }, [])
+  }, [dashSection])
 
   const openNewTx = (draft?: TxDraftInitial) => {
     setEditingTx(null)
@@ -415,8 +488,11 @@ export function App() {
 
   if (!user) {
     const handleAuthed = (u: User) => {
-      window.history.replaceState(null, '', '/')
+      const targetUrl = buildAppUrl('overview', 'overview')
+      window.history.replaceState(null, '', targetUrl)
       setUser(u)
+      setRoute('overview')
+      setDashSection('overview')
       setPublicView('landing')
       checkAuth()
     }
@@ -424,7 +500,7 @@ export function App() {
       return (
         <AdminLoginPage
           onAdminAuth={(u) => {
-            window.history.replaceState(null, '', '/')
+            window.history.replaceState(null, '', buildAppUrl('admin'))
             setUser(u)
             setRoute('admin')
             setPublicView('landing')
@@ -587,8 +663,7 @@ export function App() {
         onOpenNewTx={() => openNewTx()}
         onOpenQuickCapture={() => setMobileCaptureOpen(true)}
         onSearchSubmit={(q) => {
-          setNavSearchQuery(q)
-          setRoute('transactions')
+          navigate('transactions', { bucket: '', search: q })
         }}
         onLogout={handleLogout}
         privacyMode={privacyMode}
@@ -614,15 +689,10 @@ export function App() {
               onEditDraft={(d) => openNewTx(d)}
               onOpenFullChat={(prefill) => {
                 if (prefill) setAiInitialPrompt(prefill)
-                setRoute('ai')
+                navigate('ai')
               }}
               onNavigate={(r, b) => {
-                if (b) {
-                  setBucketFilter(b)
-                } else if (r !== 'transactions') {
-                  setBucketFilter('')
-                }
-                setRoute(r)
+                navigate(r, b ? { bucket: b } : r !== 'transactions' ? { bucket: '' } : undefined)
               }}
             />
           )
@@ -651,8 +721,7 @@ export function App() {
             onOpenCheckin={() => setCheckinOpen(true)}
             onNavigate={navigate}
             onFilterBucket={(b) => {
-              setBucketFilter(b)
-              setRoute('transactions')
+              navigate('transactions', { bucket: b, search: '' })
             }}
             checkinStreak={checkinStreak}
             recurringRules={recurringRules}
@@ -663,9 +732,11 @@ export function App() {
             plannedExpenseMinor={plannedExpenseMinor}
             liquidCashMinor={liquidCashMinor}
             onStartTour={startTour}
+            dashSection={dashSection}
+            onDashSectionChange={handleDashSectionChange}
             onRecordDebtDeficit={(amt) => {
               setPrefillDebtMinor(amt)
-              setRoute('debts')
+              navigate('debts')
             }}
           />
         )}
@@ -786,12 +857,7 @@ export function App() {
             onRefreshAll={loadAll}
             onEditDraft={(d) => openNewTx(d)}
             onNavigate={(r, b) => {
-              if (b) {
-                setBucketFilter(b)
-              } else if (r !== 'transactions') {
-                setBucketFilter('')
-              }
-              setRoute(r)
+              navigate(r, b ? { bucket: b } : r !== 'transactions' ? { bucket: '' } : undefined)
             }}
           />
         )}
@@ -815,9 +881,10 @@ export function App() {
             isAdmin={Boolean(user.is_admin)}
             onNavigate={navigate}
             onStartPageTour={startPageTour}
+            onOpenFloatingAi={() => setFloatingAiOpen(true)}
             onTryAiPrompt={(prompt) => {
               setAiInitialPrompt(prompt)
-              setRoute('ai')
+              navigate('ai')
             }}
           />
         )}
@@ -836,6 +903,7 @@ export function App() {
             onGeminiUpdated={checkAuth}
             onReplayOnboarding={() => setReplayOnboarding(true)}
             onStartTour={startTour}
+            onLogout={handleLogout}
             onNavigate={navigate}
           />
         )}
@@ -887,16 +955,11 @@ export function App() {
               onOpenFullChat={(prefill) => {
                 setMobileCaptureOpen(false)
                 if (prefill) setAiInitialPrompt(prefill)
-                setRoute('ai')
+                navigate('ai')
               }}
               onNavigate={(r, b) => {
                 setMobileCaptureOpen(false)
-                if (b) {
-                  setBucketFilter(b)
-                } else if (r !== 'transactions') {
-                  setBucketFilter('')
-                }
-                setRoute(r)
+                navigate(r, b ? { bucket: b } : r !== 'transactions' ? { bucket: '' } : undefined)
               }}
               variant="inline"
               onDone={() => setMobileCaptureOpen(false)}
@@ -953,6 +1016,7 @@ export function App() {
       <GuidedTour
         open={tourOpen}
         route={route}
+        initialSelector={tourInitialSelector}
         onClose={markTourSeen}
         onComplete={markTourSeen}
       />

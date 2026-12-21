@@ -9,6 +9,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
+import { flushSync } from 'react-dom'
 import type { PageRoute } from '../types'
 
 export type Lang = 'id' | 'en'
@@ -99,7 +100,28 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    // Instant zero-allocation synchronized cross-fade (no giant gradient DOM element or delayed flip)
+    // Use native GPU compositor View Transitions cross-fade when supported (silky 280ms whole-page fade)
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { finished: Promise<void> }
+    }
+    if (typeof doc.startViewTransition === 'function') {
+      root.classList.remove('theme-switching')
+      try {
+        const vt = doc.startViewTransition(() => {
+          flushSync(() => {
+            root.setAttribute('data-theme', next)
+            setThemeState(next)
+          })
+        })
+        vt.finished.catch(() => {
+          /* ignore interrupted transition */
+        })
+        return
+      } catch {
+        /* fall back to synchronized CSS transition */
+      }
+    }
+
     root.classList.add('theme-switching')
     root.setAttribute('data-theme', next)
     setThemeState(next)
@@ -107,7 +129,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     switchTimerRef.current = window.setTimeout(() => {
       root.classList.remove('theme-switching')
       switchTimerRef.current = null
-    }, 165)
+    }, 240)
   }, [])
 
   const applyLangWithTransition = useCallback((next: Lang) => {

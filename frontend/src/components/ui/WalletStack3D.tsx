@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type TouchEvent } from 'react'
 import { ChevronRight, Layers, LayoutGrid, Percent, ShieldCheck } from 'lucide-react'
 import type { Account } from '../../types'
 import { formatMoney, localizeAccountName, localizeAccountType } from '../../lib/format'
@@ -103,7 +103,7 @@ export function VaultCard3D({
           </span>
         </div>
 
-        <div className="kasku-3d-z3 relative z-10">
+        <div className="kasku-3d-z3 relative z-10 pl-3 sm:pl-4">
           <div className="text-[11.5px] text-white/65">
             {bi(`Kas cair di ${activeAccountsCount} dompet aktif`, `Liquid cash across ${activeAccountsCount} active wallet(s)`)}
           </div>
@@ -168,13 +168,87 @@ function getCardStyle(idx: number) {
 
 export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
   const { lang, bi } = usePreferences()
-  const [viewMode, setViewMode] = useState<'stack' | 'grid'>(() => (accounts.length >= 2 ? 'stack' : 'grid'))
+  const [viewMode, setViewMode] = useState<'stack' | 'grid'>('stack')
   const [activeIdx, setActiveIdx] = useState(0)
+  const [tossingIdx, setTossingIdx] = useState<number | null>(null)
+  const [tossPhase, setTossPhase] = useState<'idle' | 'lift' | 'tuck'>('idle')
+  const [dragY, setDragY] = useState(0)
+  const touchStartYRef = useRef<number | null>(null)
+  const timersRef = useRef<number[]>([])
+
+  const clearTimers = useCallback(() => {
+    for (const id of timersRef.current) window.clearTimeout(id)
+    timersRef.current = []
+  }, [])
+
+  useEffect(() => clearTimers, [clearTimers])
 
   const safeIdx = accounts.length > 0 ? activeIdx % accounts.length : 0
 
+  const cycleTo = useCallback(
+    (targetIdx?: number) => {
+      if (accounts.length < 2 || tossPhase !== 'idle') return
+      const current = safeIdx
+      const next =
+        typeof targetIdx === 'number'
+          ? (targetIdx + accounts.length) % accounts.length
+          : (current + 1) % accounts.length
+      if (next === current) return
+
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      if (reduced) {
+        setActiveIdx(next)
+        return
+      }
+
+      clearTimers()
+      setDragY(0)
+      setTossingIdx(current)
+      setTossPhase('lift')
+
+      // Advance index quickly so the next card glides forward while the tossed card peaks above
+      const t1 = window.setTimeout(() => {
+        setActiveIdx(next)
+        setTossPhase('tuck')
+      }, 210)
+      const t2 = window.setTimeout(() => {
+        setTossingIdx(null)
+        setTossPhase('idle')
+      }, 480)
+      timersRef.current.push(t1, t2)
+    },
+    [accounts.length, safeIdx, tossPhase, clearTimers],
+  )
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (accounts.length < 2 || tossPhase !== 'idle') return
+    touchStartYRef.current = e.touches[0]?.clientY ?? null
+  }
+
+  const handleTouchMove = (e: TouchEvent<HTMLDivElement>) => {
+    if (touchStartYRef.current === null || tossPhase !== 'idle') return
+    const dy = (e.touches[0]?.clientY ?? touchStartYRef.current) - touchStartYRef.current
+    if (dy < 0) {
+      setDragY(Math.max(-90, dy * 0.72))
+    } else {
+      setDragY(Math.min(18, dy * 0.2))
+    }
+  }
+
+  const handleTouchEnd = () => {
+    if (touchStartYRef.current === null) return
+    touchStartYRef.current = null
+    if (dragY <= -34) {
+      cycleTo()
+    } else {
+      setDragY(0)
+    }
+  }
+
   return (
-    <section className="lg:col-span-7 surface-card p-5 sm:p-6 flex flex-col gap-4">
+    <section data-tour="wallet-deck-3d" className="lg:col-span-7 surface-card p-5 sm:p-6 flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
           <h3 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">
@@ -182,7 +256,7 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
           </h3>
           <p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5">
             {accounts.length >= 2 && viewMode === 'stack'
-              ? bi('Klik kartu atau pill di bawah buat putar tumpukan 3D.', 'Tap a card or pill below to cycle the 3D stack.')
+              ? bi('Geser ke atas atau ketuk kartu untuk ganti.', 'Swipe up or tap a card to switch.')
               : bi('Arahkan kursor untuk efek kedalaman multi-lapis.', 'Hover cards for multi-layer 3D depth.')}
           </p>
         </div>
@@ -226,39 +300,79 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
         </p>
       ) : viewMode === 'stack' && accounts.length >= 2 ? (
         <div className="flex flex-col gap-4 pt-2">
-          {/* Interactive 3D Card Fan Stage */}
+          {/* Interactive 3D Swipe-Up Card Deck Stage */}
           <div
-            className="relative mx-auto w-full max-w-[420px] h-[238px] sm:h-[250px] [perspective:1200px]"
+            className="relative mx-auto w-full max-w-[420px] h-[250px] sm:h-[262px] [perspective:1200px] pt-3"
             aria-label={bi('Tumpukan kartu dompet 3D', '3D stacked wallet cards')}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
           >
             {accounts.map((acc, i) => {
               const offset = (i - safeIdx + accounts.length) % accounts.length
-              const isFront = offset === 0
-              const hiddenDepth = offset > 3
+              const isTossing = tossingIdx === i
+              const isLifting = isTossing && tossPhase === 'lift'
+              const isTucking = isTossing && tossPhase === 'tuck'
+              const isFront = offset === 0 && !isLifting
+              const hiddenDepth = offset > 3 && !isTossing
               const st = getCardStyle(i)
               const hasInterest = Number(acc.interest_rate_pa || 0) > 0
-              const translateY = hiddenDepth ? 36 : offset * 14
-              const translateZ = hiddenDepth ? -120 : -offset * 34
-              const scale = hiddenDepth ? 0.84 : 1 - offset * 0.045
-              const rotateX = isFront ? 0 : Math.min(8, offset * 2.5)
-              const rotateZ = isFront ? 0 : (offset % 2 === 1 ? -1.8 : 1.8) * Math.min(2, offset * 0.7)
+
+              let translateY = hiddenDepth ? 36 : offset * 14
+              let translateZ = hiddenDepth ? -120 : -offset * 34
+              let scale = hiddenDepth ? 0.84 : 1 - offset * 0.045
+              let rotateX = isFront ? 0 : Math.min(8, offset * 2.5)
+              let rotateZ = isFront ? 0 : (offset % 2 === 1 ? -1.8 : 1.8) * Math.min(2, offset * 0.7)
+              let zIndex = accounts.length - offset
+              let opacity = hiddenDepth ? 0 : isFront ? 1 : Math.max(0.55, 1 - offset * 0.16)
+              let transition =
+                dragY !== 0 && isFront
+                  ? 'none'
+                  : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease'
+
+              if (isFront && dragY !== 0) {
+                translateY = dragY
+                rotateX = Math.max(-8, dragY * -0.06)
+                scale = 1 - Math.abs(dragY) * 0.0005
+              }
+
+              if (isLifting) {
+                translateY = -88
+                translateZ = 42
+                scale = 0.96
+                rotateX = 9
+                rotateZ = -2.2
+                zIndex = accounts.length + 5
+                opacity = 0.96
+                transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease'
+              } else if (isTucking) {
+                translateY = Math.min(3, accounts.length - 1) * 14 + 4
+                translateZ = -Math.min(3, accounts.length - 1) * 34 - 8
+                scale = Math.max(0.84, 1 - Math.min(3, accounts.length - 1) * 0.045)
+                rotateX = 4
+                rotateZ = 1.6
+                zIndex = 1
+                opacity = 0.78
+                transition = 'transform 270ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease'
+              }
 
               return (
                 <div
                   key={acc.id}
                   style={{
                     transform: `translate3d(0, ${translateY}px, ${translateZ}px) scale(${scale}) rotateX(${rotateX}deg) rotateZ(${rotateZ}deg)`,
-                    zIndex: accounts.length - offset,
-                    opacity: hiddenDepth ? 0 : isFront ? 1 : Math.max(0.55, 1 - offset * 0.16),
-                    transition: 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease',
+                    zIndex,
+                    opacity,
+                    transition,
                   }}
-                  className="absolute inset-x-0 top-0"
+                  className="absolute inset-x-0 top-3"
                 >
                   {isFront ? (
                     <TiltCard3D maxTilt={7} className="rounded-[22px]">
                       <button
                         type="button"
-                        onClick={() => setActiveIdx((p) => (p + 1) % accounts.length)}
+                        onClick={() => cycleTo()}
                         className={`w-full text-left rounded-[22px] p-5 sm:p-6 flex flex-col justify-between min-h-[192px] sm:min-h-[202px] cursor-pointer border shadow-[0_18px_36px_rgba(14,15,18,0.22)] [transform-style:preserve-3d] ${st.border} ${
                           st.dark ? 'text-white' : 'text-[#0E0F12]'
                         }`}
@@ -317,7 +431,7 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
                   ) : (
                     <button
                       type="button"
-                      onClick={() => setActiveIdx(i)}
+                      onClick={() => cycleTo(i)}
                       aria-label={localizeAccountName(acc.name, lang)}
                       className={`w-full text-left rounded-[22px] p-5 min-h-[192px] sm:min-h-[202px] cursor-pointer border shadow-[0_10px_22px_rgba(14,15,18,0.16)] flex items-start justify-between ${st.border} ${
                         st.dark ? 'text-white' : 'text-[#0E0F12]'
@@ -345,7 +459,7 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
                 <button
                   key={acc.id}
                   type="button"
-                  onClick={() => setActiveIdx(i)}
+                  onClick={() => cycleTo(i)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold border cursor-pointer transition-colors ${
                     active
                       ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] border-transparent shadow-[0_2px_8px_rgba(14,15,18,0.18)]'

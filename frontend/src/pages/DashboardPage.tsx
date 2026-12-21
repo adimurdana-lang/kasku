@@ -52,6 +52,9 @@ import { FutureSelfSimulator } from '../components/FutureSelfSimulator'
 import { KasKuMascot } from '../components/KasKuMascot'
 import { KasKuLogo } from '../components/KasKuLogo'
 import { VaultCard3D, WalletDeck3D } from '../components/ui/WalletStack3D'
+import { LiveClock } from '../components/ui/LiveClock'
+import type { DashSection } from '../lib/routing'
+import { DASH_SECTIONS } from '../lib/routing'
 import type { TxDraftInitial } from '../components/TransactionSheet'
 
 interface Props {
@@ -78,10 +81,9 @@ interface Props {
   liquidCashMinor?: number
   onStartTour?: () => void
   onRecordDebtDeficit?: (amountMinor: number) => void
+  dashSection?: DashSection
+  onDashSectionChange?: (section: DashSection) => void
 }
-
-type DashSection = 'overview' | 'buckets' | 'analytics' | 'focus'
-const DASH_SECTIONS: DashSection[] = ['overview', 'buckets', 'analytics', 'focus']
 
 const BUCKET_ICONS: Record<BucketKey, typeof Wallet> = {
   needs: Wallet,
@@ -91,26 +93,58 @@ const BUCKET_ICONS: Record<BucketKey, typeof Wallet> = {
 }
 
 function buildFinstackCurve(
-  values: number[],
+  dailyPoints: Array<{ date: string; income_minor: number; expense_minor: number }>,
+  kind: 'income' | 'expense',
+  month: string,
+  todayStr: string,
   w = 180,
   h = 84,
-): { line: string; area: string; nodeX: number; nodeY: number } {
-  // Build cumulative running trend so Finstack S-curves always reflect real monthly slope cleanly
+): { line: string; area: string; nodeXPct: number; nodeYPct: number; hasData: boolean } {
+  const padX = 6
+  const topY = 14
+  const baseY = h - 14
+  const spanY = baseY - topY
+
+  // Slice strictly to elapsed dates when viewing the active month so unrecorded future days stay excluded
+  const currentMonthStr = todayStr.slice(0, 7)
+  const relevant = dailyPoints
+    .filter((pt) => (month === currentMonthStr ? pt.date <= todayStr : true))
+    .map((pt) => Math.max(0, kind === 'income' ? pt.income_minor : pt.expense_minor))
+
   const cumulative: number[] = []
   let running = 0
-  for (const v of values) {
-    running += Math.max(0, v)
+  for (const v of relevant) {
+    running += v
     cumulative.push(running)
   }
-  const hasReal = running > 0
-  const rawPts = hasReal
-    ? cumulative.filter((_, idx) => cumulative.length <= 12 || idx % Math.ceil(cumulative.length / 12) === 0 || idx === cumulative.length - 1)
-    : [10, 14, 18, 22, 32, 46, 54, 62]
-  const safePts = rawPts.length >= 2 ? rawPts : [0, rawPts[0] || 1]
+
+  // Honest flat baseline when total is zero (no fabricated dummy upward curve)
+  if (running <= 0) {
+    const line = `M ${padX} ${baseY} L ${w - padX} ${baseY}`
+    const area = `${line} L ${w - padX} ${h} L ${padX} ${h} Z`
+    return {
+      line,
+      area,
+      nodeXPct: ((w - padX) / w) * 100,
+      nodeYPct: (baseY / h) * 100,
+      hasData: false,
+    }
+  }
+
+  const sampled =
+    cumulative.length <= 16
+      ? cumulative
+      : cumulative.filter(
+          (_, idx) =>
+            idx === 0 ||
+            idx === cumulative.length - 1 ||
+            idx % Math.ceil(cumulative.length / 14) === 0,
+        )
+  const safePts = sampled.length >= 2 ? sampled : [0, sampled[0]]
   const maxV = Math.max(1, ...safePts)
   const coords = safePts.map((v, i) => ({
-    x: 6 + (i / (safePts.length - 1)) * (w - 12),
-    y: h - 12 - (v / maxV) * (h - 24),
+    x: padX + (i / (safePts.length - 1)) * (w - padX * 2),
+    y: baseY - (v / maxV) * spanY,
   }))
 
   let d = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`
@@ -120,13 +154,14 @@ function buildFinstackCurve(
     const cx = ((p0.x + p1.x) / 2).toFixed(1)
     d += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`
   }
-  const nodeIdx = Math.max(0, Math.floor(coords.length * 0.65))
-  const area = `${d} L ${coords[coords.length - 1].x.toFixed(1)} ${h} L ${coords[0].x.toFixed(1)} ${h} Z`
+  const last = coords[coords.length - 1]
+  const area = `${d} L ${last.x.toFixed(1)} ${h} L ${coords[0].x.toFixed(1)} ${h} Z`
   return {
     line: d,
     area,
-    nodeX: coords[nodeIdx].x,
-    nodeY: coords[nodeIdx].y,
+    nodeXPct: (last.x / w) * 100,
+    nodeYPct: (last.y / h) * 100,
+    hasData: true,
   }
 }
 
@@ -162,10 +197,17 @@ export function DashboardPage({
   plannedExpenseMinor = 0,
   liquidCashMinor = 0,
   onRecordDebtDeficit,
+  dashSection: controlledDashSection,
+  onDashSectionChange,
 }: Props) {
   const { lang, bi } = usePreferences()
   const bucketMeta = getBucketMeta(lang)
-  const [dashSection, setDashSection] = useState<DashSection>('overview')
+  const [internalDashSection, setInternalDashSection] = useState<DashSection>('overview')
+  const dashSection = controlledDashSection ?? internalDashSection
+  const setDashSection = (next: DashSection) => {
+    if (onDashSectionChange) onDashSectionChange(next)
+    else setInternalDashSection(next)
+  }
   const [showCalc, setShowCalc] = useState(false)
   const today = todayIso()
   const dailyStorageKey = `kasku_daily_done_${userId}_${today}`
@@ -227,12 +269,12 @@ export function DashboardPage({
 
   const allDaily = summary?.daily_series || []
   const incCurve = useMemo(
-    () => buildFinstackCurve(allDaily.map((d) => d.income_minor)),
-    [allDaily],
+    () => buildFinstackCurve(allDaily, 'income', month, today),
+    [allDaily, month, today],
   )
   const expCurve = useMemo(
-    () => buildFinstackCurve(allDaily.map((d) => d.expense_minor)),
-    [allDaily],
+    () => buildFinstackCurve(allDaily, 'expense', month, today),
+    [allDaily, month, today],
   )
 
   // Daily focus checklist ("Fokus Hari Ini")
@@ -463,29 +505,32 @@ export function DashboardPage({
             </h2>
           </div>
 
-          <button
-            type="button"
-            aria-expanded={showCalc}
-            onClick={() => setShowCalc((v) => !v)}
-            className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] hover:border-[var(--border-strong)] cursor-pointer transition-colors shrink-0"
-          >
-            <span className="w-2 h-2 rounded-full bg-[#30D086] shrink-0" aria-hidden="true" />
-            <span className="text-[12px] font-medium text-[var(--ink-muted)]">
-              {bi('Jatah / Hari', 'Daily Limit')}
-            </span>
-            <span
-              className={`text-[13px] font-bold font-mono-num money-val ${
-                (summary?.safe_to_spend.daily_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
-              }`}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <LiveClock variant="hero" />
+            <button
+              type="button"
+              aria-expanded={showCalc}
+              onClick={() => setShowCalc((v) => !v)}
+              className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] hover:border-[var(--border-strong)] cursor-pointer transition-colors shrink-0"
             >
-              {formatMoney(summary?.safe_to_spend.daily_minor || 0, cur, lang)}
-            </span>
-            {showCalc ? (
-              <ChevronUp size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
-            ) : (
-              <ChevronDown size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
-            )}
-          </button>
+              <span className="w-2 h-2 rounded-full bg-[#30D086] shrink-0" aria-hidden="true" />
+              <span className="text-[12px] font-medium text-[var(--ink-muted)]">
+                {bi('Jatah / Hari', 'Daily Limit')}
+              </span>
+              <span
+                className={`text-[13px] font-bold font-mono-num money-val ${
+                  (summary?.safe_to_spend.daily_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
+                }`}
+              >
+                {formatMoney(summary?.safe_to_spend.daily_minor || 0, cur, lang)}
+              </span>
+              {showCalc ? (
+                <ChevronUp size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
+              ) : (
+                <ChevronDown size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Expandable Safe-to-Spend Calc Breakdown */}
@@ -747,6 +792,7 @@ export function DashboardPage({
               {/* Soft Mint Income Card */}
               <button
                 type="button"
+                data-tour="kpi-income"
                 onClick={() => onNavigate('transactions')}
                 className="card-finstack-mint surface-card-interactive p-4 sm:p-6 text-left flex flex-col justify-between gap-3 cursor-pointer overflow-hidden relative min-h-[168px]"
               >
@@ -756,23 +802,36 @@ export function DashboardPage({
                   </span>
                 </div>
 
-                {/* S-Curve Mint Sparkline positioned like Finstack */}
-                <svg
-                  viewBox="0 0 180 84"
-                  className="w-full h-[58px] sm:h-[68px] -mx-1 pointer-events-none"
-                  aria-hidden="true"
-                  preserveAspectRatio="none"
-                >
-                  <defs>
-                    <linearGradient id="fs-inc-grad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#22A055" stopOpacity="0.16" />
-                      <stop offset="100%" stopColor="#22A055" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  <path d={incCurve.area} fill="url(#fs-inc-grad)" />
-                  <path d={incCurve.line} fill="none" stroke="#22A055" strokeWidth="2.1" strokeLinecap="round" />
-                  <circle cx={incCurve.nodeX} cy={incCurve.nodeY} r="4" fill="var(--bg-surface)" stroke="#22A055" strokeWidth="2.2" />
-                </svg>
+                {/* Real cumulative sparkline with crisp 10x10 circular HTML dot (never stretched oval) */}
+                <div className="relative w-full h-[58px] sm:h-[68px] pointer-events-none">
+                  <svg
+                    viewBox="0 0 180 84"
+                    className="w-full h-full block"
+                    aria-hidden="true"
+                    preserveAspectRatio="none"
+                  >
+                    <defs>
+                      <linearGradient id="fs-inc-grad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#22A055" stopOpacity={incCurve.hasData ? '0.16' : '0.06'} />
+                        <stop offset="100%" stopColor="#22A055" stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
+                    <path d={incCurve.area} fill="url(#fs-inc-grad)" />
+                    <path
+                      d={incCurve.line}
+                      fill="none"
+                      stroke="#22A055"
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                  <span
+                    aria-hidden="true"
+                    className="absolute w-[10px] h-[10px] rounded-full bg-[var(--bg-surface)] border-[2.2px] border-[#22A055] -translate-x-1/2 -translate-y-1/2 shadow-[0_1px_4px_rgba(34,160,85,0.28)]"
+                    style={{ left: `${incCurve.nodeXPct}%`, top: `${incCurve.nodeYPct}%` }}
+                  />
+                </div>
 
                 <div className="relative z-10 flex flex-col gap-1">
                   <div className="text-[18px] sm:text-[24px] font-bold font-mono-num tracking-[-0.025em] text-[var(--ink-primary)] leading-tight truncate money-val">
@@ -793,6 +852,7 @@ export function DashboardPage({
               {/* Soft Rose Spending Card */}
               <button
                 type="button"
+                data-tour="kpi-expense"
                 onClick={() => onNavigate('transactions')}
                 className="card-finstack-rose surface-card-interactive p-4 sm:p-6 text-left flex flex-col justify-between gap-3 cursor-pointer overflow-hidden relative min-h-[168px]"
               >
@@ -802,23 +862,36 @@ export function DashboardPage({
                   </span>
                 </div>
 
-                {/* S-Curve Rose Sparkline positioned like Finstack */}
-                <svg
-                  viewBox="0 0 180 84"
-                  className="w-full h-[58px] sm:h-[68px] -mx-1 pointer-events-none"
-                  aria-hidden="true"
-                  preserveAspectRatio="none"
-                >
-                  <defs>
-                    <linearGradient id="fs-exp-grad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#D94E5A" stopOpacity="0.16" />
-                      <stop offset="100%" stopColor="#D94E5A" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  <path d={expCurve.area} fill="url(#fs-exp-grad)" />
-                  <path d={expCurve.line} fill="none" stroke="#D94E5A" strokeWidth="2.1" strokeLinecap="round" />
-                  <circle cx={expCurve.nodeX} cy={expCurve.nodeY} r="4" fill="var(--bg-surface)" stroke="#D94E5A" strokeWidth="2.2" />
-                </svg>
+                {/* Real cumulative sparkline with crisp 10x10 circular HTML dot (never stretched oval) */}
+                <div className="relative w-full h-[58px] sm:h-[68px] pointer-events-none">
+                  <svg
+                    viewBox="0 0 180 84"
+                    className="w-full h-full block"
+                    aria-hidden="true"
+                    preserveAspectRatio="none"
+                  >
+                    <defs>
+                      <linearGradient id="fs-exp-grad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#D94E5A" stopOpacity={expCurve.hasData ? '0.16' : '0.06'} />
+                        <stop offset="100%" stopColor="#D94E5A" stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
+                    <path d={expCurve.area} fill="url(#fs-exp-grad)" />
+                    <path
+                      d={expCurve.line}
+                      fill="none"
+                      stroke="#D94E5A"
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                  <span
+                    aria-hidden="true"
+                    className="absolute w-[10px] h-[10px] rounded-full bg-[var(--bg-surface)] border-[2.2px] border-[#D94E5A] -translate-x-1/2 -translate-y-1/2 shadow-[0_1px_4px_rgba(217,78,90,0.28)]"
+                    style={{ left: `${expCurve.nodeXPct}%`, top: `${expCurve.nodeYPct}%` }}
+                  />
+                </div>
 
                 <div className="relative z-10 flex flex-col gap-1">
                   <div className="text-[18px] sm:text-[24px] font-bold font-mono-num tracking-[-0.025em] text-[var(--ink-primary)] leading-tight truncate money-val">
@@ -920,14 +993,16 @@ export function DashboardPage({
             {/* Right (5 cols): Minimalist 3D KasKu Vault Card + Compact 4 Pos */}
             <div className="lg:col-span-5 flex flex-col gap-5 min-w-0">
               {/* Multi-layer Stacked 3D KasKu Vault Card */}
-              <VaultCard3D
-                liquidCashMinor={liquidCashMinor || Math.max(0, summary?.net_worth_minor || 0)}
-                activeAccountsCount={activeAccounts.length}
-                paylaterPct={paylaterPct}
-                dailyPendingCount={dailyPendingCount}
-                currency={cur}
-                onClick={() => setDashSection('buckets')}
-              />
+              <div data-tour="vault-3d">
+                <VaultCard3D
+                  liquidCashMinor={liquidCashMinor || Math.max(0, summary?.net_worth_minor || 0)}
+                  activeAccountsCount={activeAccounts.length}
+                  paylaterPct={paylaterPct}
+                  dailyPendingCount={dailyPendingCount}
+                  currency={cur}
+                  onClick={() => setDashSection('buckets')}
+                />
+              </div>
 
               {/* Compact 4 Pos Bulan Ini */}
               <section data-tour="buckets-card" className="surface-card p-5 sm:p-6 flex flex-col gap-3.5">
@@ -1087,7 +1162,7 @@ export function DashboardPage({
             <CashflowChart series={summary?.daily_series || []} month={month} currency={cur} />
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-8 min-w-0">
+            <div data-tour="savings-sim" className="lg:col-span-8 min-w-0">
               <FutureSelfSimulator
                 currency={cur}
                 coolingSavedMinor={coolingSaved}

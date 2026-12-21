@@ -5,7 +5,11 @@
   --bg-backdrop: #E7ECEA;
   --bg-shell: #F9FAFB;
   --bg-canvas: #F5F6F8;
-  --bg-canvas-gradient: radial-gradient(ellipse 68% 45% at 12% 0%, #DFF6EA 0%, #EEF7F2 42%, #F5F6F8 100%);
+  --bg-canvas-gradient:
+    radial-gradient(ellipse 56% 42% at 88% 8%, rgba(46, 195, 124, 0.14) 0%, transparent 62%),
+    radial-gradient(ellipse 48% 38% at 14% 18%, rgba(71, 110, 242, 0.09) 0%, transparent 60%),
+    radial-gradient(ellipse 62% 44% at 62% 96%, rgba(46, 195, 124, 0.075) 0%, transparent 64%),
+    #F5F7F8;
   --bg-surface: #FFFFFF;
   --bg-subtle: #F2F4F5;
   --bg-subtle-hover: #E9ECEE;
@@ -122,7 +126,11 @@
   --bg-backdrop: #07090A;
   --bg-shell: #0F1315;
   --bg-canvas: #0A0D0E;
-  --bg-canvas-gradient: radial-gradient(ellipse 68% 45% at 12% 0%, rgba(46, 195, 124, 0.14) 0%, #0E1314 44%, #0A0D0E 100%);
+  --bg-canvas-gradient:
+    radial-gradient(ellipse 54% 40% at 86% 10%, rgba(46, 195, 124, 0.16) 0%, transparent 58%),
+    radial-gradient(ellipse 46% 36% at 16% 24%, rgba(71, 110, 242, 0.12) 0%, transparent 56%),
+    radial-gradient(ellipse 58% 42% at 58% 96%, rgba(46, 195, 124, 0.09) 0%, transparent 62%),
+    #0A0D0E;
   --bg-surface: #141A1D;
   --bg-subtle: #1B2226;
   --bg-subtle-hover: #232C31;
@@ -474,10 +482,10 @@ p {
     position: relative;
     transform-style: preserve-3d;
     transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform;
   }
 
   .kasku-3d-surface[data-tilting="true"] {
+    will-change: transform;
     transition: box-shadow 180ms ease;
   }
 
@@ -1265,15 +1273,65 @@ dialog.sheet-dialog[open] {
   }
 }
 
-/* Instant zero-allocation synchronized theme cross-fade */
+/* Architectural hairline grid + subtle intersection ticks (static GPU-friendly layer, zero blur filters) */
+.kasku-bg-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  contain: paint;
+  background-image:
+    linear-gradient(to right, rgba(14, 15, 18, 0.042) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 15, 18, 0.042) 1px, transparent 1px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112' viewBox='0 0 112 112'%3E%3Cpath d='M56 52v8M52 56h8' stroke='%230E0F12' stroke-opacity='0.085' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size: 56px 56px, 56px 56px, 112px 112px;
+  background-position: -1px -1px, -1px -1px, -1px -1px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 58% 36%, #000 18%, transparent 100%);
+  mask-image: radial-gradient(ellipse 80% 70% at 58% 36%, #000 18%, transparent 100%);
+}
+
+:root[data-theme="dark"] .kasku-bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.052) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.052) 1px, transparent 1px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112' viewBox='0 0 112 112'%3E%3Cpath d='M56 52v8M52 56h8' stroke='%23FFFFFF' stroke-opacity='0.095' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Silky GPU View Transition cross-fade for Light <-> Dark theme toggle */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  mix-blend-mode: normal;
+}
+
+/* Synchronized fallback transition when View Transitions API is unavailable */
+:root.theme-switching,
 :root.theme-switching body,
 :root.theme-switching .surface-card,
 :root.theme-switching aside,
-:root.theme-switching header {
+:root.theme-switching header,
+:root.theme-switching main,
+:root.theme-switching .btn,
+:root.theme-switching .nav-link {
   transition:
-    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 130ms ease-out;
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms ease-out !important;
+}
+
+@keyframes kaskuStepProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.kasku-step-progress {
+  transform-origin: left center;
+  animation: kaskuStepProgress 5000ms linear forwards;
 }
 
 /* Lightweight once-only scroll reveal for landing page sections */
@@ -1730,7 +1788,8 @@ dialog.sheet-dialog[open] {
   .kasku-worth-pop,
   .kasku-icon-swap,
   .kasku-shimmer-bar,
-  .kasku-dot-wave span {
+  .kasku-dot-wave span,
+  .kasku-step-progress {
     animation: none !important;
     transition: none !important;
   }

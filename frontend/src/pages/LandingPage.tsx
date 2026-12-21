@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Moon,
   Sun,
@@ -50,6 +50,9 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
   const [heroEmail, setHeroEmail] = useState('')
   const [previewTab, setPreviewTab] = useState<PreviewTab>('buckets')
   const [activeStep, setActiveStep] = useState(0)
+  const [stepsPaused, setStepsPaused] = useState(false)
+  const [headerHidden, setHeaderHidden] = useState(false)
+  const lastScrollYRef = useRef(0)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [phraseIdx, setPhraseIdx] = useState(0)
   const [motionPaused, setMotionPaused] = useState(() => {
@@ -61,6 +64,40 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
   })
 
   const phrases = lang === 'en' ? ROTATING_PHRASES_EN : ROTATING_PHRASES_ID
+
+  // Auto-hide sticky header on scroll down; re-show on scroll up, top cursor, or focus
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY || 0
+      const lastY = lastScrollYRef.current
+      if (mobileMenuOpen || y <= 88) {
+        setHeaderHidden(false)
+      } else if (y > lastY + 6) {
+        setHeaderHidden(true)
+      } else if (y < lastY - 4) {
+        setHeaderHidden(false)
+      }
+      lastScrollYRef.current = y
+    }
+    const onMouseMove = (e: MouseEvent) => {
+      if (e.clientY <= 68) setHeaderHidden(false)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('mousemove', onMouseMove, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('mousemove', onMouseMove)
+    }
+  }, [mobileMenuOpen])
+
+  // Auto-advance 3-step showcase every 5 seconds unless paused or hovered
+  useEffect(() => {
+    if (motionPaused || stepsPaused) return
+    const id = window.setInterval(() => {
+      setActiveStep((prev) => (prev + 1) % 3)
+    }, 5000)
+    return () => window.clearInterval(id)
+  }, [motionPaused, stepsPaused])
 
   useEffect(() => {
     if (motionPaused) return
@@ -160,10 +197,14 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
       className="min-h-dvh flex flex-col overflow-x-clip text-[var(--ink-primary)]"
       style={{ background: isDark ? '#0A0D10' : '#FFFFFF' }}
     >
-      {/* Clean Single-Row Header (with mobile hamburger drawer) */}
+      {/* Clean Single-Row Auto-Hiding Header (with mobile hamburger drawer) */}
       <header
-        className="sticky top-0 z-30 w-full border-b border-[var(--border-hairline)]"
-        style={{ background: isDark ? '#0A0D10' : '#FFFFFF' }}
+        onFocusCapture={() => setHeaderHidden(false)}
+        className="sticky top-0 z-30 w-full border-b border-[var(--border-hairline)] transition-transform duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        style={{
+          background: isDark ? '#0A0D10' : '#FFFFFF',
+          transform: headerHidden && !mobileMenuOpen ? 'translate3d(0, -100%, 0)' : 'translate3d(0, 0, 0)',
+        }}
       >
         <div className="max-w-[1220px] mx-auto px-5 sm:px-8 h-[76px] flex lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-4">
           <a href="#top" onClick={(e) => scrollToSection(e, 'top')} className="lg:justify-self-start flex items-center gap-2.5 no-underline shrink-0">
@@ -284,8 +325,16 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
         {/* =================================================================
             HERO SECTION — SpendHub (27537988) Asymmetric White Space & Cobalt Stage
            ================================================================= */}
-        <section className="pt-12 sm:pt-16 lg:pt-24 pb-16 sm:pb-24 px-5 sm:px-8">
-          <div className="max-w-[1220px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+        <section
+          className="relative overflow-hidden pt-12 sm:pt-16 lg:pt-24 pb-16 sm:pb-24 px-5 sm:px-8"
+          style={{
+            background: isDark
+              ? 'radial-gradient(ellipse 52% 46% at 78% 22%, rgba(46, 195, 124, 0.16) 0%, transparent 60%), radial-gradient(ellipse 46% 42% at 14% 72%, rgba(71, 110, 242, 0.12) 0%, transparent 58%), #0A0D10'
+              : 'radial-gradient(ellipse 54% 48% at 78% 20%, rgba(46, 195, 124, 0.15) 0%, transparent 62%), radial-gradient(ellipse 46% 42% at 14% 74%, rgba(71, 110, 242, 0.09) 0%, transparent 60%), #FFFFFF',
+          }}
+        >
+          <div className="kasku-bg-grid" aria-hidden="true" />
+          <div className="relative z-10 max-w-[1220px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
             {/* Left Column: Generous breathing room, crisp kicker, kinetic display H1 */}
             <div className="lg:col-span-6 flex flex-col items-start gap-6">
               <div className="flex items-center gap-3">
@@ -642,9 +691,16 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
           </div>
         </section>
 
-        {/* Interactive 3-Step Split */}
-        <section id="sistem" className="kasku-reveal py-16 sm:py-20 px-5 sm:px-8 bg-[var(--bg-canvas)] border-y border-[var(--border-hairline)]">
-          <div className="max-w-[1140px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        {/* Interactive 3-Step Split (auto-advances every 5s) */}
+        <section
+          id="sistem"
+          className="kasku-reveal relative overflow-hidden py-16 sm:py-20 px-5 sm:px-8 border-y border-[var(--border-hairline)]"
+          style={{ background: 'var(--bg-canvas-gradient)' }}
+          onMouseEnter={() => setStepsPaused(true)}
+          onMouseLeave={() => setStepsPaused(false)}
+        >
+          <div className="kasku-bg-grid" aria-hidden="true" />
+          <div className="relative z-10 max-w-[1140px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-6 flex flex-col gap-3">
               <h2 className="text-[28px] sm:text-[36px] font-semibold tracking-[-0.03em] leading-tight text-[var(--ink-primary)] mb-2">
                 {bi('3 langkah simpel, langsung jalan', '3 simple steps, ready to run')}
@@ -657,7 +713,7 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                     type="button"
                     onClick={() => setActiveStep(idx)}
                     aria-pressed={active}
-                    className={`w-full text-left p-4 sm:p-5 rounded-[18px] border cursor-pointer transition-colors duration-150 ${
+                    className={`relative overflow-hidden w-full text-left p-4 sm:p-5 rounded-[18px] border cursor-pointer transition-colors duration-150 ${
                       active
                         ? 'bg-[var(--bg-surface)] border-[var(--accent-primary)] shadow-[var(--shadow-card)]'
                         : 'bg-transparent border-transparent hover:bg-[var(--bg-surface)]/65'
@@ -678,6 +734,13 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                         <p className="text-[13.5px] text-[var(--ink-secondary)] mt-1 leading-relaxed m-0">{st.desc}</p>
                       </div>
                     </div>
+                    {active && !motionPaused && !stepsPaused && (
+                      <span
+                        key={`${idx}-${activeStep}`}
+                        aria-hidden="true"
+                        className="kasku-step-progress pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent-primary)]"
+                      />
+                    )}
                   </button>
                 )
               })}
@@ -711,8 +774,17 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
         </section>
 
         {/* Private Hosting Security Band */}
-        <section id="keamanan" className="kasku-reveal py-16 sm:py-22 px-5 sm:px-8">
-          <div className="max-w-[1140px] mx-auto flex flex-col items-center gap-10">
+        <section
+          id="keamanan"
+          className="kasku-reveal relative overflow-hidden py-16 sm:py-22 px-5 sm:px-8"
+          style={{
+            background: isDark
+              ? 'radial-gradient(ellipse 52% 48% at 20% 24%, rgba(46, 195, 124, 0.12) 0%, transparent 62%), radial-gradient(ellipse 46% 42% at 84% 78%, rgba(71, 110, 242, 0.1) 0%, transparent 60%), #0A0D10'
+              : 'radial-gradient(ellipse 52% 48% at 18% 22%, rgba(46, 195, 124, 0.1) 0%, transparent 62%), radial-gradient(ellipse 46% 42% at 84% 80%, rgba(71, 110, 242, 0.075) 0%, transparent 60%), #FFFFFF',
+          }}
+        >
+          <div className="kasku-bg-grid" aria-hidden="true" />
+          <div className="relative z-10 max-w-[1140px] mx-auto flex flex-col items-center gap-10">
             <div className="text-center max-w-[600px] flex flex-col gap-2">
               <h2 className="text-[28px] sm:text-[34px] font-semibold tracking-[-0.03em] text-[var(--ink-primary)] m-0">
                 {bi('Aman buat hosting pribadi & lingkaran kecil', 'Built for private self-hosting')}

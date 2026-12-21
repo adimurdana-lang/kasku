@@ -27,11 +27,13 @@ import {
   HelpCircle,
   BarChart3,
   Languages,
+  Sparkles,
 } from 'lucide-react'
 import type { PageRoute, User } from '../types'
-import { usePreferences, type Lang } from '../lib/preferences'
+import { usePreferences } from '../lib/preferences'
 import { MonthPicker } from './ui/MonthPicker'
 import { KasKuLogo } from './KasKuLogo'
+import { LiveClock } from './ui/LiveClock'
 
 export interface ShellAlertItem {
   id: string
@@ -67,21 +69,6 @@ interface AppShellProps {
 const FIN_ROUTES: PageRoute[] = ['transactions', 'accounts', 'categories', 'reports']
 const PLAN_ROUTES: PageRoute[] = ['budgets', 'recurring', 'debts', 'cooling']
 
-function formatLiveTimestamp(d: Date, lang: Lang): string {
-  const locale = lang === 'en' ? 'en-US' : 'id-ID'
-  const timeStr = d.toLocaleTimeString(locale, {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
-  const dateStr = d.toLocaleDateString(locale, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
-  return lang === 'en' ? `${timeStr} on ${dateStr}` : `${timeStr} pada ${dateStr}`
-}
-
 export function AppShell({
   user,
   route,
@@ -111,7 +98,6 @@ export function AppShell({
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [bellOpen, setBellOpen] = useState(false)
   const [searchText, setSearchText] = useState('')
-  const [nowText, setNowText] = useState(() => formatLiveTimestamp(new Date(), lang))
   const mainRef = useRef<HTMLElement>(null)
   const bellRef = useRef<HTMLDivElement>(null)
   const navRef = useRef<HTMLElement>(null)
@@ -314,12 +300,6 @@ export function AppShell({
   const bindNavRef = (id: PageRoute) => (el: HTMLButtonElement | null) => {
     navItemRefs.current[id] = el
   }
-
-  useEffect(() => {
-    setNowText(formatLiveTimestamp(new Date(), lang))
-    const id = window.setInterval(() => setNowText(formatLiveTimestamp(new Date(), lang)), 60_000)
-    return () => window.clearInterval(id)
-  }, [lang])
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -624,9 +604,21 @@ export function AppShell({
               </div>
             </div>
 
-            {/* Lab Praktik & Manual Book (Asisten AI lives in the bottom-right floating widget) */}
+            {/* Asisten AI, Lab Praktik & Manual Book */}
             <div className="pt-2 space-y-1.5">
               <div className="sidebar-section-label">{bi('Alat', 'Tools')}</div>
+              <button
+                ref={bindNavRef('ai')}
+                type="button"
+                className="nav-link relative z-10"
+                aria-current={route === 'ai' ? 'page' : undefined}
+                onClick={() => navigate('ai')}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Sparkles size={17} strokeWidth={1.85} aria-hidden="true" />
+                  <span>{bi('Asisten AI', 'AI Assistant')}</span>
+                </span>
+              </button>
               <button
                 ref={bindNavRef('learn')}
                 type="button"
@@ -653,9 +645,9 @@ export function AppShell({
               </button>
             </div>
 
-            {/* Dedicated top-level Portal Admin (admin-only) & Pengaturan / Settings */}
-            <div className="pt-2 mt-2 border-t border-[var(--border-hairline)] space-y-1">
-              {user.is_admin && (
+            {/* Dedicated top-level Portal Admin (admin-only) */}
+            {user.is_admin && (
+              <div className="pt-2 mt-2 border-t border-[var(--border-hairline)] space-y-1">
                 <button
                   ref={bindNavRef('admin')}
                   type="button"
@@ -668,47 +660,60 @@ export function AppShell({
                     <span>{bi('Portal Admin', 'Admin Portal')}</span>
                   </span>
                 </button>
-              )}
-              <button
-                ref={bindNavRef('settings')}
-                type="button"
-                className="nav-link relative z-10"
-                aria-current={route === 'settings' ? 'page' : undefined}
-                onClick={() => navigate('settings')}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Settings size={17} strokeWidth={1.85} aria-hidden="true" />
-                  <span>{bi('Pengaturan', 'Settings')}</span>
-                </span>
-              </button>
-            </div>
+              </div>
+            )}
           </nav>
 
-          {/* Clean bottom user footer */}
-          <div className="pt-3 mt-2 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 px-1 shrink-0">
-            <div className="min-w-0">
-              <div className="text-[12px] font-bold truncate text-[var(--ink-primary)]">
-                {user.name}
-              </div>
-              <div className="text-[11px] text-[var(--ink-muted)] truncate">
-                © 2026 KasKu • {user.base_currency}
-              </div>
-            </div>
+          {/* Clickable Account & Settings Profile Card (replaces footer copyright & separate Pengaturan button) */}
+          <div className="pt-3 mt-2 border-t border-[var(--border-hairline)] shrink-0">
             <button
               type="button"
-              className="btn btn-ghost btn-icon min-h-[34px] w-[34px]"
-              onClick={onLogout}
-              title={bi('Keluar', 'Sign out')}
-              aria-label={bi('Keluar', 'Sign out')}
+              onClick={() => navigate('settings')}
+              aria-current={route === 'settings' ? 'page' : undefined}
+              title={bi('Buka Akun & Pengaturan', 'Open Account & Settings')}
+              className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-[14px] border text-left cursor-pointer transition-colors ${
+                route === 'settings'
+                  ? 'bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] border-[var(--nav-active-border)] shadow-[var(--shadow-active)]'
+                  : 'bg-[var(--bg-canvas)] text-[var(--ink-primary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--nav-hover-bg)]'
+              }`}
             >
-              <LogOut size={16} aria-hidden="true" />
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  aria-hidden="true"
+                  className={`w-8 h-8 rounded-[10px] flex items-center justify-center text-[12px] font-bold shrink-0 ${
+                    route === 'settings'
+                      ? 'bg-white/16 text-[#30D086]'
+                      : 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                  }`}
+                >
+                  {(user.name || user.email || 'K').trim().charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[12.5px] font-bold truncate leading-tight">
+                    {user.name}
+                  </div>
+                  <div
+                    className={`text-[10.5px] truncate mt-0.5 leading-tight ${
+                      route === 'settings' ? 'opacity-75' : 'text-[var(--ink-muted)]'
+                    }`}
+                  >
+                    {bi('Akun & Pengaturan', 'Account & Settings')}
+                  </div>
+                </div>
+              </div>
+              <Settings
+                size={15}
+                className={`shrink-0 ${route === 'settings' ? 'text-[var(--nav-active-icon)]' : 'text-[var(--ink-muted)]'}`}
+                aria-hidden="true"
+              />
             </button>
           </div>
         </div>
       </aside>
 
-      {/* Main Panel — Top Navbar + Lightweigh ice-blue canvas */}
-      <div className="flex-1 min-w-0 md:h-full flex flex-col md:overflow-hidden" style={{ background: 'var(--bg-canvas-gradient)' }}>
+      {/* Main Panel — Top Navbar + Ambient mesh canvas + architectural hairline grid */}
+      <div className="flex-1 min-w-0 md:h-full flex flex-col md:overflow-hidden relative" style={{ background: 'var(--bg-canvas-gradient)' }}>
+        <div className="kasku-bg-grid" aria-hidden="true" />
         {/* Top Navbar matching clean crisp opaque surface (zero GPU blur lag) */}
         <header className="sticky top-0 z-20 shrink-0 bg-[var(--header-bg)] border-b border-[var(--border-hairline)] px-4 sm:px-7 py-3.5 flex items-center justify-between gap-3 relative">
           {/* Left: Hamburger + Single page h1 (sm+) or compact brand mark (< sm) */}
@@ -750,13 +755,11 @@ export function AppShell({
               </span>
             </button>
 
-            <div className="hidden sm:block min-w-0">
-              <h1 className="text-[18px] sm:text-[20px] font-bold leading-tight text-[var(--ink-primary)] m-0 truncate">
+            <div className="hidden sm:flex items-center gap-2.5 min-w-0">
+              <h1 className="text-[18px] sm:text-[20px] font-bold leading-tight text-[var(--ink-primary)] m-0 whitespace-nowrap shrink-0">
                 {pageTitle}
               </h1>
-              <p className="text-[11px] sm:text-[12px] text-[var(--ink-muted)] m-0 mt-0.5 truncate">
-                {nowText}
-              </p>
+              <LiveClock variant="header" className="hidden min-[1140px]:inline-flex" />
             </div>
           </div>
 
@@ -1015,6 +1018,7 @@ export function AppShell({
                 { id: 'recurring' as PageRoute, label: bi('Tagihan Rutin', 'Recurring'), Icon: Repeat },
                 { id: 'debts' as PageRoute, label: bi('Utang & Piutang', 'Debts & Splits'), Icon: CreditCard },
                 { id: 'cooling' as PageRoute, label: bi('Tunggu 48 Jam', '48h Pause'), Icon: Clock },
+                { id: 'ai' as PageRoute, label: bi('Asisten AI', 'AI Assistant'), Icon: Sparkles },
                 { id: 'learn' as PageRoute, label: bi('Lab Praktik', 'Practice Lab'), Icon: BookOpen },
                 { id: 'manual' as PageRoute, label: bi('Manual Book', 'Manual Book'), Icon: BookMarked },
                 ...(user.is_admin
@@ -1046,20 +1050,18 @@ export function AppShell({
         )}
 
         {/* Scrollable Main Area */}
-        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 md:overflow-y-auto pb-32 md:pb-28 focus:outline-none relative">
+        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 md:overflow-y-auto pb-32 md:pb-28 focus:outline-none relative z-10">
           <div
             key={route}
             className="kasku-page-enter max-w-[1360px] mx-auto px-4 sm:px-7 py-4 sm:py-6"
           >
             {/* Full-width page title on mobile (< sm) so header toolbar stays airy */}
             {route !== 'overview' && (
-              <div className="sm:hidden mb-4">
-                <h1 className="text-[22px] font-bold leading-tight text-[var(--ink-primary)] m-0">
+              <div className="sm:hidden mb-4 flex items-center justify-between gap-2">
+                <h1 className="text-[22px] font-bold leading-tight text-[var(--ink-primary)] m-0 truncate">
                   {pageTitle}
                 </h1>
-                <p className="text-[12px] text-[var(--ink-muted)] m-0 mt-0.5">
-                  {nowText}
-                </p>
+                <LiveClock variant="header" />
               </div>
             )}
             {children}

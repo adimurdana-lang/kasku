@@ -39,6 +39,7 @@ interface Props {
   onNavigate: (r: PageRoute) => void
   onStartPageTour: (r: PageRoute) => void
   onTryAiPrompt?: (prompt: string) => void
+  onOpenFloatingAi?: () => void
 }
 
 type ManualGroup = 'all' | 'main' | 'finance' | 'plan' | 'tools' | 'system'
@@ -591,7 +592,7 @@ function ManualMiniSandbox({
   return null
 }
 
-export function ManualPage({ isAdmin, onNavigate, onStartPageTour, onTryAiPrompt }: Props) {
+export function ManualPage({ isAdmin, onNavigate, onStartPageTour, onTryAiPrompt, onOpenFloatingAi }: Props) {
   const { lang, bi } = usePreferences()
   const searchRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
@@ -800,14 +801,28 @@ export function ManualPage({ isAdmin, onNavigate, onStartPageTour, onTryAiPrompt
               </div>
 
               <div className="kasku-3d-z3 flex items-center gap-2 relative z-10">
-                <div className="flex-1 rounded-[12px] bg-[#141C19] border border-white/10 px-3 py-2 flex items-center justify-between text-[11px]">
-                  <span className="text-white/65">{bi('Buka AI', 'Open AI')}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onOpenFloatingAi) onOpenFloatingAi()
+                    else onNavigate('ai')
+                  }}
+                  className="flex-1 rounded-[12px] bg-[#141C19] hover:bg-[#1C2823] border border-white/10 hover:border-[#86EFAC]/45 px-3 py-2 flex items-center justify-between text-[11px] cursor-pointer transition-colors"
+                >
+                  <span className="text-white/75">{bi('Buka AI', 'Open AI')}</span>
                   <kbd className="font-mono-num font-bold text-[#86EFAC]">Ctrl+K</kbd>
-                </div>
-                <div className="flex-1 rounded-[12px] bg-[#141C19] border border-white/10 px-3 py-2 flex items-center justify-between text-[11px]">
-                  <span className="text-white/65">{bi('Cari Bab', 'Search')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    searchRef.current?.focus()
+                    searchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  }}
+                  className="flex-1 rounded-[12px] bg-[#141C19] hover:bg-[#1C2823] border border-white/10 hover:border-white/30 px-3 py-2 flex items-center justify-between text-[11px] cursor-pointer transition-colors"
+                >
+                  <span className="text-white/75">{bi('Cari Bab', 'Search')}</span>
                   <kbd className="font-mono-num font-bold text-white">/</kbd>
-                </div>
+                </button>
               </div>
             </div>
           </TiltCard3D>
