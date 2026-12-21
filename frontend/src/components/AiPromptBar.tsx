@@ -743,7 +743,7 @@ export function AiPromptBar({
           }
         >
           {thread.length === 0 && !loading && (
-            <div className="flex flex-col gap-3 my-auto py-3">
+            <div className="flex flex-col gap-3 mt-auto pt-3 pb-0.5">
               <div className="rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-3.5 flex items-start gap-2.5">
                 <KasKuMascot mood={geminiEnabled ? 'happy' : 'calm'} size={28} />
                 <div className="min-w-0">

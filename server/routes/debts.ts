@@ -590,20 +590,29 @@ export async function payDebt(c: Context, db: DbClient) {
       ? String(req.note).trim()
       : `Bayar cicilan ${String(row.name)} (${String(row.lender)})`
   const txId = crypto.randomUUID()
-
-  stmts.unshift(
+  const batchStmts: InStatement[] = [
+    {
+      sql: "UPDATE debts SET remaining_minor = ?, monthly_installment_minor = ?, due_date = ?, status = ? WHERE id = ? AND user_id = ? AND remaining_minor = ? AND status != 'paid'",
+      args: [newRemaining, nextMonthlyMinor, nextDueDate, newStatus, id, user.id, remaining],
+    },
     {
       sql: `INSERT INTO transactions (id, user_id, type, account_id, category_id, amount_minor, currency, fx_rate_to_base, base_amount_minor, occurred_at, note, source, created_at)
-            VALUES (?, ?, 'expense', ?, ?, ?, ?, ?, ?, ?, ?, 'debt_payment', ?)`,
+            SELECT ?, ?, 'expense', ?, ?, ?, ?, ?, ?, ?, ?, 'debt_payment', ?
+            WHERE changes() = 1`,
       args: [txId, user.id, accountId, catId, payAmt, currency, fxRate, baseAmt, occurredAt, noteTxt, nowUnix()],
     },
-    {
-      sql: 'UPDATE debts SET remaining_minor = ?, monthly_installment_minor = ?, due_date = ?, status = ? WHERE id = ? AND user_id = ?',
-      args: [newRemaining, nextMonthlyMinor, nextDueDate, newStatus, id, user.id],
-    },
-  )
-
-  await db.batch(stmts, 'write')
+    ...stmts.map((st) => {
+      const s = st as { sql: string; args: any[] }
+      return {
+        sql: `${s.sql} AND EXISTS (SELECT 1 FROM transactions WHERE id = ? AND user_id = ?)`,
+        args: [...s.args, txId, user.id],
+      }
+    }),
+  ]
+  const results = await db.batch(batchStmts, 'write')
+  if ((results[0]?.rowsAffected ?? 0) !== 1) {
+    throw AppError.conflict('Status utang berubah bersamaan, silakan muat ulang.')
+  }
   return c.json({ ok: true, transaction_id: txId, remaining_minor: newRemaining, due_date: nextDueDate, status: newStatus })
 }
 

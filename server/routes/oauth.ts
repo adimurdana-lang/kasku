@@ -7,7 +7,10 @@ import {
   buildSessionCookie,
   checkRateLimit,
   createSession,
+  extractClientIp,
+  extractSessionToken,
   GOOGLE_ONLY_HASH,
+  hashToken,
   isCookieSecure,
 } from '../auth.js'
 import { nowUnix, SUPPORTED_CURRENCIES } from '../money.js'
@@ -73,8 +76,14 @@ function clearOauthCookie(env: Record<string, string | undefined>): string {
 
 export async function startGoogleOAuth(
   c: Context,
+  db: DbClient,
   env: Record<string, string | undefined>,
 ) {
+  await checkRateLimit(db, 'global:oauth_start', 300, 120)
+  const clientIp = extractClientIp(c)
+  if (clientIp) {
+    await checkRateLimit(db, `ip_oauth:${clientIp}`, 300, 30)
+  }
   const clientId = env.GOOGLE_CLIENT_ID?.trim()
   const secret = getStateSecret(env)
   const rawMode = c.req.query('mode')
@@ -393,6 +402,12 @@ export async function handleGoogleCallback(
     })
     if (!result.ok) {
       return c.redirect(result.redirectTo, 302)
+    }
+    const priorToken = extractSessionToken(c)
+    if (priorToken) {
+      await db
+        .execute({ sql: 'DELETE FROM sessions WHERE token_hash = ?', args: [hashToken(priorToken)] })
+        .catch(() => {})
     }
     c.header('Set-Cookie', buildSessionCookie(result.token, env), { append: true })
     return c.redirect('/', 302)

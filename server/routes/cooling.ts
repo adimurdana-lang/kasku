@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import type { Context } from 'hono'
+import type { InStatement } from '@libsql/client'
 import type { DbClient } from '../db.js'
 import { requireAuth } from '../auth.js'
 import { AppError } from '../error.js'
@@ -120,45 +121,44 @@ export async function updateCooling(c: Context, db: DbClient) {
   const [fxRate, baseAmt] = await convertToBaseForUser(db, user.id, amountMinor, currency, user.base_currency)
 
   let createdTxId: string | null = null
-  const tx = await db.transaction('write')
-  try {
-    const accountId = req?.account_id ? String(req.account_id).trim() : ''
-    if (status === 'bought' && accountId) {
-      const acctRes = await tx.execute({
-        sql: 'SELECT id FROM accounts WHERE id = ? AND user_id = ?',
-        args: [accountId, user.id],
-      })
-      if (acctRes.rows.length === 0) throw AppError.badRequest('Dompet tidak ditemukan')
-      const txId = crypto.randomUUID()
-      await tx.execute({
-        sql: `INSERT INTO transactions (id, user_id, type, account_id, category_id, amount_minor, currency, fx_rate_to_base, base_amount_minor, occurred_at, note, source, created_at)
-              VALUES (?, ?, 'expense', ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?)`,
-        args: [
-          txId,
-          user.id,
-          accountId,
-          categoryId,
-          amountMinor,
-          currency,
-          fxRate,
-          baseAmt,
-          todayIso(),
-          `${String(row.name)} (setelah 48 jam)`,
-          nowUnix(),
-        ],
-      })
-      createdTxId = txId
-    }
-    await tx.execute({
-      sql: 'UPDATE cooling_items SET status = ? WHERE id = ? AND user_id = ?',
-      args: [status, id, user.id],
+  const accountId = req?.account_id ? String(req.account_id).trim() : ''
+  if (status === 'bought' && accountId) {
+    const acctRes = await db.execute({
+      sql: 'SELECT id FROM accounts WHERE id = ? AND user_id = ?',
+      args: [accountId, user.id],
     })
-    await tx.commit()
-  } catch (err) {
-    await tx.rollback().catch(() => {})
-    throw err
-  } finally {
-    tx.close()
+    if (acctRes.rows.length === 0) throw AppError.badRequest('Dompet tidak ditemukan')
+  }
+  const stmts: InStatement[] = [
+    {
+      sql: "UPDATE cooling_items SET status = ? WHERE id = ? AND user_id = ? AND status = 'waiting'",
+      args: [status, id, user.id],
+    },
+  ]
+  if (status === 'bought' && accountId) {
+    createdTxId = crypto.randomUUID()
+    stmts.push({
+      sql: `INSERT INTO transactions (id, user_id, type, account_id, category_id, amount_minor, currency, fx_rate_to_base, base_amount_minor, occurred_at, note, source, created_at)
+            SELECT ?, ?, 'expense', ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?
+            WHERE changes() = 1`,
+      args: [
+        createdTxId,
+        user.id,
+        accountId,
+        categoryId,
+        amountMinor,
+        currency,
+        fxRate,
+        baseAmt,
+        todayIso(),
+        `${String(row.name)} (setelah 48 jam)`,
+        nowUnix(),
+      ],
+    })
+  }
+  const results = await db.batch(stmts, 'write')
+  if ((results[0]?.rowsAffected ?? 0) !== 1) {
+    throw AppError.conflict('Item ini sudah pernah diputuskan sebelumnya')
   }
 
   return c.json({ ok: true, transaction_id: createdTxId })

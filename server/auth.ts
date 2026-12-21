@@ -201,6 +201,77 @@ export function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex')
 }
 
+export function extractClientIp(c: Context): string | null {
+  const candidates = [
+    c.req.header('x-vercel-forwarded-for'),
+    c.req.header('cf-connecting-ip'),
+    c.req.header('x-real-ip'),
+    c.req.header('x-forwarded-for'),
+  ]
+  for (const raw of candidates) {
+    if (!raw) continue
+    const first = raw.split(',')[0]?.trim() || ''
+    if (/^[0-9a-fA-F:.]{3,64}$/.test(first)) {
+      return first
+    }
+  }
+  return null
+}
+
+function deriveSecretKey(env: Record<string, string | undefined>): Buffer | null {
+  const master = env.ENCRYPTION_KEY?.trim() || env.OAUTH_STATE_SECRET?.trim() || ''
+  if (!master) return null
+  return Buffer.from(
+    crypto.hkdfSync(
+      'sha256',
+      Buffer.from(master, 'utf8'),
+      Buffer.from('kasku-secret-v1', 'utf8'),
+      Buffer.from('gemini-api-key', 'utf8'),
+      32,
+    ),
+  )
+}
+
+export function encryptSecret(
+  plaintext: string,
+  env: Record<string, string | undefined>,
+): string {
+  const clean = plaintext.trim()
+  if (!clean) return ''
+  const key = deriveSecretKey(env)
+  if (!key) return clean
+  const iv = crypto.randomBytes(12)
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
+  const ct = Buffer.concat([cipher.update(clean, 'utf8'), cipher.final()])
+  const tag = cipher.getAuthTag()
+  return `enc:v1:${iv.toString('base64url')}:${tag.toString('base64url')}:${ct.toString('base64url')}`
+}
+
+export function decryptSecret(
+  stored: string,
+  env: Record<string, string | undefined>,
+): string {
+  const clean = stored.trim()
+  if (!clean) return ''
+  if (!clean.startsWith('enc:v1:')) return clean
+  const key = deriveSecretKey(env)
+  if (!key) return ''
+  const parts = clean.split(':')
+  if (parts.length !== 5) return ''
+  try {
+    const iv = Buffer.from(parts[2], 'base64url')
+    const tag = Buffer.from(parts[3], 'base64url')
+    const ct = Buffer.from(parts[4], 'base64url')
+    if (iv.length !== 12 || tag.length !== 16) return ''
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv)
+    decipher.setAuthTag(tag)
+    const pt = Buffer.concat([decipher.update(ct), decipher.final()])
+    return pt.toString('utf8').trim()
+  } catch {
+    return ''
+  }
+}
+
 export async function createSession(exec: DbExecutor, userId: string): Promise<string> {
   const token = crypto.randomBytes(32).toString('hex')
   const tokenHash = hashToken(token)

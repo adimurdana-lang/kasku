@@ -5,7 +5,7 @@ import { hashPassword, verifyPassword } from '../auth.js'
 import { completeGoogleLogin, verifySignedState } from '../routes/oauth.js'
 import { csvSafeCell } from '../routes/transactions.js'
 import { computeImportHash, parseAmountStr } from '../routes/imports.js'
-import { classifyIntent, detectTxType, extractAmount, extractCleanNote, formatMoneyInAiText, maskKey } from '../routes/ai.js'
+import { classifyIntent, detectTxType, extractAmount, extractCleanNote, formatMoneyInAiText, maskKey, resolveGeminiKey } from '../routes/ai.js'
 import { convertMinorWithRate } from '../money.js'
 
 async function makeTestApp(envOverrides: Record<string, string | undefined> = {}) {
@@ -330,6 +330,96 @@ describe('KasKu v2.0 security, auth, Google OAuth & audit sync', () => {
     expect(
       ov.json.audit_logs.some((l: any) => l.action === 'invite_used' && l.detail.includes('Google')),
     ).toBe(true)
+  })
+
+  it('encrypts Gemini API keys at rest, blocks ambiguous username login, prevents double-settlement races, and rejects future interest dates', async () => {
+    const { app, db, env } = await makeTestApp({
+      ENCRYPTION_KEY: 'unit-test-master-encryption-key-for-kasku-aes256gcm',
+    })
+    const u1 = await registerUser(app, 'Kembar', 'kembar1@x.test', 'KasKu#Pass1')
+    const u2 = await registerUser(app, 'Kembar', 'kembar2@x.test', 'KasKu#Pass2')
+
+    // 1. Gemini API key encrypted at rest using AES-256-GCM (enc:v1:...)
+    const fakeKey = 'AIzaSyUNITTESTKEY1234567890ABCDEF'
+    const saveAi = await reqJson(app, 'POST', '/api/ai/config', {
+      cookie: u1.cookie,
+      body: { api_key: fakeKey, validate: false },
+    })
+    expect(saveAi.status).toBe(200)
+    expect(saveAi.json.gemini_key_hint).toBe(maskKey(fakeKey))
+
+    const rawRow = await db.execute({
+      sql: 'SELECT gemini_api_key FROM user_ai_settings WHERE user_id = ?',
+      args: [u1.user.id],
+    })
+    const storedVal = String(rawRow.rows[0]?.gemini_api_key ?? '')
+    expect(storedVal.startsWith('enc:v1:')).toBe(true)
+    expect(storedVal).not.toContain('AIza')
+
+    const meRes = await reqJson(app, 'GET', '/api/auth/me', { cookie: u1.cookie })
+    expect(meRes.status).toBe(200)
+    expect(meRes.json.gemini_enabled).toBe(true)
+    expect(meRes.json.gemini_key_hint).toBe(maskKey(fakeKey))
+
+    const resolved = await resolveGeminiKey(db, env, u1.user.id)
+    expect(resolved?.key).toBe(fakeKey)
+    expect(resolved?.source).toBe('user')
+
+    // 2. Ambiguous duplicate username returns 401 while email login succeeds
+    const byDupName = await reqJson(app, 'POST', '/api/auth/login', {
+      body: { identifier: 'Kembar', password: 'KasKu#Pass1' },
+    })
+    expect(byDupName.status).toBe(401)
+
+    const byEmail1 = await reqJson(app, 'POST', '/api/auth/login', {
+      body: { identifier: 'kembar1@x.test', password: 'KasKu#Pass1' },
+    })
+    expect(byEmail1.status).toBe(200)
+    expect(byEmail1.json.user.id).toBe(u1.user.id)
+
+    const byEmail2 = await reqJson(app, 'POST', '/api/auth/login', {
+      body: { identifier: 'kembar2@x.test', password: 'KasKu#Pass2' },
+    })
+    expect(byEmail2.status).toBe(200)
+    expect(byEmail2.json.user.id).toBe(u2.user.id)
+
+    // 3. Concurrent double-settlement on receivable results in exactly one 200 and one 409
+    const accts1 = await reqJson(app, 'GET', '/api/accounts', { cookie: u1.cookie })
+    const acct1 = accts1.json.accounts[0].id
+    const rcv = await reqJson(app, 'POST', '/api/receivables', {
+      cookie: u1.cookie,
+      body: {
+        title: 'Race Test',
+        person_name: 'Tono',
+        amount_minor: 50_000,
+      },
+    })
+    expect(rcv.status).toBe(201)
+    const rcvId = rcv.json.ids[0]
+    const [sA, sB] = await Promise.all([
+      reqJson(app, 'POST', `/api/receivables/${rcvId}/settle`, {
+        cookie: u1.cookie,
+        body: { amount_minor: 50_000, account_id: acct1, record_income: true },
+      }),
+      reqJson(app, 'POST', `/api/receivables/${rcvId}/settle`, {
+        cookie: u1.cookie,
+        body: { amount_minor: 50_000, account_id: acct1, record_income: true },
+      }),
+    ])
+    const statuses = [sA.status, sB.status].sort()
+    expect(statuses).toEqual([200, 409])
+    const txCnt = await db.execute({
+      sql: 'SELECT COUNT(*) AS cnt FROM transactions WHERE user_id = ?',
+      args: [u1.user.id],
+    })
+    expect(Number(txCnt.rows[0]?.cnt ?? 0)).toBe(1)
+
+    // 4. Future as_of_date on interest accrual is rejected
+    const futAcc = await reqJson(app, 'POST', '/api/accounts/accrue-interest', {
+      cookie: u1.cookie,
+      body: { as_of_date: '2099-12-31' },
+    })
+    expect(futAcc.status).toBe(400)
   })
 
   it('bootstraps configured ADMIN_EMAIL via Google on fresh empty DB without hijack risk', async () => {

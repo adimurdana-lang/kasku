@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import type { Context } from 'hono'
+import type { InStatement } from '@libsql/client'
 import type { DbClient } from '../db.js'
 import { ensureNamedCategory } from '../db.js'
 import { requireAuth } from '../auth.js'
@@ -240,21 +241,26 @@ export async function settleReceivable(c: Context, db: DbClient) {
       ? String(req.note).trim()
       : `Pelunasan ${String(row.title)} dari ${String(row.person_name)}`
 
-  const stmts = []
   let txIdOut: string | null = null
+  const stmts: InStatement[] = [
+    {
+      sql: "UPDATE receivables SET paid_minor = ?, status = ? WHERE id = ? AND user_id = ? AND paid_minor = ? AND status != 'settled'",
+      args: [newPaid, newStatus, id, user.id, paid],
+    },
+  ]
   if (acctId) {
     txIdOut = crypto.randomUUID()
     stmts.push({
       sql: `INSERT INTO transactions (id, user_id, type, account_id, category_id, amount_minor, currency, fx_rate_to_base, base_amount_minor, occurred_at, note, source, created_at)
-            VALUES (?, ?, 'income', ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?)`,
+            SELECT ?, ?, 'income', ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?
+            WHERE changes() = 1`,
       args: [txIdOut, user.id, acctId, catId, applied, currency, fxRate, baseAmt, occurredAt, noteTxt, nowUnix()],
     })
   }
-  stmts.push({
-    sql: 'UPDATE receivables SET paid_minor = ?, status = ? WHERE id = ? AND user_id = ?',
-    args: [newPaid, newStatus, id, user.id],
-  })
-  await db.batch(stmts, 'write')
+  const results = await db.batch(stmts, 'write')
+  if ((results[0]?.rowsAffected ?? 0) !== 1) {
+    throw AppError.conflict('Status piutang berubah bersamaan, silakan muat ulang.')
+  }
 
   return c.json({
     ok: true,

@@ -13,6 +13,8 @@ import {
   checkAuthRateLimit,
   checkRateLimit,
   createSession,
+  decryptSecret,
+  extractClientIp,
   extractSessionToken,
   generateInviteCode,
   hashPassword,
@@ -201,10 +203,14 @@ export async function login(
 ) {
   const req = await c.req.json().catch(() => ({}))
   const rawId = String(req?.identifier ?? req?.email ?? req?.username ?? '').trim()
-  const identifier = rawId.toLowerCase()
+  const identifier = rawId.replace(/\s+/g, ' ').toLowerCase()
   const password = String(req?.password ?? '')
 
-  await checkRateLimit(db, 'global:login', 300, 120)
+  await checkRateLimit(db, 'global:login', 300, 300)
+  const clientIp = extractClientIp(c)
+  if (clientIp) {
+    await checkRateLimit(db, `ip_login:${clientIp}`, 300, 30)
+  }
   await checkAuthRateLimit(db, `login:${identifier || 'empty'}`)
 
   const priorToken = extractSessionToken(c)
@@ -231,21 +237,21 @@ export async function login(
       }
     }
   } else {
-    // 1) Try matching username (display name)
+    // 1) Try matching unique username (display name); refuse ambiguous names to prevent Argon2id amplification
     const nameRes = await db.execute({
-      sql: 'SELECT id, password_hash, is_disabled FROM users WHERE LOWER(TRIM(name)) = ?',
+      sql: 'SELECT id, password_hash, is_disabled FROM users WHERE LOWER(TRIM(name)) = ? LIMIT 2',
       args: [identifier],
     })
-    for (const row of nameRes.rows) {
+    if (nameRes.rows.length === 1) {
+      const row = nameRes.rows[0]
       checkedAny = true
       if (verifyPassword(password, String(row.password_hash))) {
         matchedRow = { id: String(row.id), isDisabled: Number(row.is_disabled ?? 0) !== 0 }
-        break
       }
     }
 
-    // 2) Fallback: check local-part as @gmail.com email
-    if (!matchedRow) {
+    // 2) Fallback: check local-part as @gmail.com email (skip if identifier contains whitespace)
+    if (!matchedRow && !identifier.includes(' ')) {
       const gmailRes = await db.execute({
         sql: 'SELECT id, password_hash, is_disabled FROM users WHERE LOWER(email) = ?',
         args: [`${identifier}@gmail.com`],
@@ -384,18 +390,20 @@ export async function me(
     sql: 'SELECT gemini_api_key FROM user_ai_settings WHERE user_id = ?',
     args: [user.id],
   })
-  const userKey = ukRes.rows[0]?.gemini_api_key ? String(ukRes.rows[0].gemini_api_key).trim() : ''
+  const rawUserKey = ukRes.rows[0]?.gemini_api_key ? String(ukRes.rows[0].gemini_api_key) : ''
+  const userKey = decryptSecret(rawUserKey, env)
   const envKey = env.GEMINI_API_KEY?.trim() || ''
 
   let sharedAdminKeyExists = false
   if (!userKey && (await isAdminGeminiShared(db))) {
     const skRes = await db.execute(
-      `SELECT 1 FROM user_ai_settings s
+      `SELECT s.gemini_api_key FROM user_ai_settings s
        JOIN users u ON u.id = s.user_id
        WHERE u.is_admin = 1 AND TRIM(s.gemini_api_key) != ''
        LIMIT 1`,
     )
-    sharedAdminKeyExists = skRes.rows.length > 0
+    const rawAdminKey = skRes.rows[0]?.gemini_api_key ? String(skRes.rows[0].gemini_api_key) : ''
+    sharedAdminKeyExists = Boolean(decryptSecret(rawAdminKey, env))
   }
 
   let geminiEnabled = false

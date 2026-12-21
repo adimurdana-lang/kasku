@@ -1,7 +1,7 @@
 import type { Context } from 'hono'
 import type { DbClient } from '../db.js'
 import { isAdminGeminiShared } from '../db.js'
-import { checkRateLimit, requireAuth } from '../auth.js'
+import { checkRateLimit, decryptSecret, encryptSecret, requireAuth } from '../auth.js'
 import { AppError } from '../error.js'
 import {
   computeAccountBalances,
@@ -113,7 +113,8 @@ export async function resolveGeminiKey(
     sql: 'SELECT gemini_api_key FROM user_ai_settings WHERE user_id = ?',
     args: [userId],
   })
-  const userKey = uk.rows[0]?.gemini_api_key ? String(uk.rows[0].gemini_api_key).trim() : ''
+  const rawUserKey = uk.rows[0]?.gemini_api_key ? String(uk.rows[0].gemini_api_key) : ''
+  const userKey = decryptSecret(rawUserKey, env)
   if (userKey) return { key: userKey, source: 'user' }
 
   const envKey = env.GEMINI_API_KEY?.trim() || ''
@@ -127,13 +128,18 @@ export async function resolveGeminiKey(
        WHERE u.is_admin = 1 AND TRIM(s.gemini_api_key) != ''
        LIMIT 1`,
     )
-    const adminKey = sk.rows[0]?.gemini_api_key ? String(sk.rows[0].gemini_api_key).trim() : ''
+    const rawAdminKey = sk.rows[0]?.gemini_api_key ? String(sk.rows[0].gemini_api_key) : ''
+    const adminKey = decryptSecret(rawAdminKey, env)
     if (adminKey) return { key: adminKey, source: 'shared' }
   }
   return null
 }
 
-export async function saveAiConfig(c: Context, db: DbClient) {
+export async function saveAiConfig(
+  c: Context,
+  db: DbClient,
+  env: Record<string, string | undefined>,
+) {
   const user = await requireAuth(c, db)
   await checkRateLimit(db, `ai_cfg:${user.id}`, 300, 10)
   const req = await c.req.json().catch(() => ({}))
@@ -188,11 +194,12 @@ export async function saveAiConfig(c: Context, db: DbClient) {
     }
   }
 
+  const storedKey = encryptSecret(key, env)
   await db.execute({
     sql: `INSERT INTO user_ai_settings (user_id, gemini_api_key, updated_at)
           VALUES (?, ?, ?)
           ON CONFLICT(user_id) DO UPDATE SET gemini_api_key = excluded.gemini_api_key, updated_at = excluded.updated_at`,
-    args: [user.id, key, nowUnix()],
+    args: [user.id, storedKey, nowUnix()],
   })
   return c.json({
     ok: true,

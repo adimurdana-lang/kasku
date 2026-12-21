@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type TouchEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type TouchEvent } from 'react'
 import { ChevronRight, Layers, LayoutGrid, Percent, ShieldCheck } from 'lucide-react'
 import type { Account } from '../../types'
 import { formatMoney, localizeAccountName, localizeAccountType } from '../../lib/format'
@@ -177,13 +177,172 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
   const [dragY, setDragY] = useState(0)
   const touchStartYRef = useRef<number | null>(null)
   const timersRef = useRef<number[]>([])
+  const stageWrapRef = useRef<HTMLDivElement | null>(null)
+  const outerCardRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const measureCardRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const flipSnapshotRef = useRef<{
+    rects: Map<string, DOMRect>
+    stageHeight: number
+    fromMode: 'stack' | 'grid'
+  } | null>(null)
+  const heightTimerRef = useRef<number | null>(null)
+  const isFirstRenderRef = useRef(true)
 
   const clearTimers = useCallback(() => {
     for (const id of timersRef.current) window.clearTimeout(id)
     timersRef.current = []
+    if (heightTimerRef.current !== null) {
+      window.clearTimeout(heightTimerRef.current)
+      heightTimerRef.current = null
+    }
   }, [])
 
   useEffect(() => clearTimers, [clearTimers])
+
+  const setOuterRef = useCallback(
+    (id: string) => (node: HTMLDivElement | null) => {
+      if (node) outerCardRefs.current.set(id, node)
+      else outerCardRefs.current.delete(id)
+    },
+    [],
+  )
+
+  const setMeasureRef = useCallback(
+    (id: string) => (node: HTMLDivElement | null) => {
+      if (node) measureCardRefs.current.set(id, node)
+      else measureCardRefs.current.delete(id)
+    },
+    [],
+  )
+
+  const setBothRef = useCallback(
+    (id: string) => (node: HTMLDivElement | null) => {
+      if (node) {
+        outerCardRefs.current.set(id, node)
+        measureCardRefs.current.set(id, node)
+      } else {
+        outerCardRefs.current.delete(id)
+        measureCardRefs.current.delete(id)
+      }
+    },
+    [],
+  )
+
+  const switchViewMode = useCallback(
+    (nextMode: 'stack' | 'grid') => {
+      if (nextMode === viewMode) return
+      clearTimers()
+      setTossingIdx(null)
+      setTossPhase('idle')
+      setDragY(0)
+
+      // Cancel any in-flight WAAPI animations so rapid toggling never fights itself
+      for (const el of outerCardRefs.current.values()) {
+        for (const anim of el.getAnimations()) anim.cancel()
+      }
+
+      const rects = new Map<string, DOMRect>()
+      for (const [id, el] of measureCardRefs.current.entries()) {
+        rects.set(id, el.getBoundingClientRect())
+      }
+      const stageHeight = stageWrapRef.current?.getBoundingClientRect().height ?? 0
+      flipSnapshotRef.current = { rects, stageHeight, fromMode: viewMode }
+      setViewMode(nextMode)
+    },
+    [viewMode, clearTimers],
+  )
+
+  useLayoutEffect(() => {
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false
+      return
+    }
+    const snap = flipSnapshotRef.current
+    flipSnapshotRef.current = null
+    if (!snap) return
+
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const lowPerf =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-perf') === 'low'
+    if (reduced || lowPerf) return
+
+    // Smooth container height transition between stack and grid
+    const wrap = stageWrapRef.current
+    if (wrap && snap.stageHeight > 0) {
+      const nextHeight = wrap.getBoundingClientRect().height
+      if (Math.abs(snap.stageHeight - nextHeight) > 2) {
+        if (heightTimerRef.current !== null) window.clearTimeout(heightTimerRef.current)
+        wrap.style.transition = 'none'
+        wrap.style.height = `${snap.stageHeight}px`
+        void wrap.offsetHeight
+        wrap.style.transition = 'height 320ms cubic-bezier(0.22, 1, 0.36, 1)'
+        wrap.style.height = `${nextHeight}px`
+        heightTimerRef.current = window.setTimeout(() => {
+          wrap.style.height = ''
+          wrap.style.transition = ''
+          heightTimerRef.current = null
+        }, 340)
+      }
+    }
+
+    // GPU-composited FLIP card morph via Web Animations API
+    accounts.forEach((acc, i) => {
+      const firstRect = snap.rects.get(acc.id)
+      const outerEl = outerCardRefs.current.get(acc.id)
+      const measureEl = measureCardRefs.current.get(acc.id)
+      if (!outerEl || !measureEl) return
+
+      outerEl.style.transformOrigin = 'center center'
+      const lastRect = measureEl.getBoundingClientRect()
+      if (firstRect && firstRect.width > 10 && lastRect.width > 10) {
+        const dx = firstRect.left + firstRect.width / 2 - (lastRect.left + lastRect.width / 2)
+        const dy = firstRect.top + firstRect.height / 2 - (lastRect.top + lastRect.height / 2)
+        const sx = Math.max(0.65, Math.min(1.45, firstRect.width / lastRect.width))
+        const sy = Math.max(0.65, Math.min(1.45, firstRect.height / lastRect.height))
+        const delay = Math.min(i, 4) * 26
+        outerEl.animate(
+          [
+            {
+              transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`,
+              opacity: 0.88,
+            },
+            {
+              transform: 'translate3d(0, 0, 0) scale(1, 1)',
+              opacity: 1,
+            },
+          ],
+          {
+            duration: 340,
+            delay,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'backwards',
+          },
+        )
+      } else {
+        outerEl.animate(
+          [
+            {
+              transform: 'translate3d(0, 12px, 0) scale(0.95)',
+              opacity: 0,
+            },
+            {
+              transform: 'translate3d(0, 0, 0) scale(1, 1)',
+              opacity: 1,
+            },
+          ],
+          {
+            duration: 280,
+            delay: Math.min(i, 4) * 30,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'backwards',
+          },
+        )
+      }
+    })
+  }, [viewMode, accounts])
 
   const safeIdx = accounts.length > 0 ? activeIdx % accounts.length : 0
 
@@ -256,7 +415,7 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
           <h3 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">
             {bi('Kartu Dompet Aktif', 'Active Wallet Deck')}
           </h3>
-          <p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5">
+          <p key={viewMode} className="text-xs text-[var(--ink-muted)] m-0 mt-0.5 kasku-deck-swap-lite">
             {accounts.length >= 2 && viewMode === 'stack'
               ? bi('Geser ke atas atau ketuk kartu untuk ganti.', 'Swipe up or tap a card to switch.')
               : bi('Arahkan kursor untuk efek kedalaman multi-lapis.', 'Hover cards for multi-layer 3D depth.')}
@@ -265,12 +424,17 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
 
         <div className="flex items-center gap-2 shrink-0">
           {accounts.length >= 2 && (
-            <div className="seg-group rounded-full p-[3px]" role="group" aria-label={bi('Tampilan dompet', 'Wallet deck view')}>
+            <div className="kasku-seg-slider" role="group" aria-label={bi('Tampilan dompet', 'Wallet deck view')}>
+              <span
+                aria-hidden="true"
+                className="kasku-seg-thumb"
+                data-pos={viewMode === 'grid' ? '1' : '0'}
+              />
               <button
                 type="button"
                 aria-pressed={viewMode === 'stack'}
-                onClick={() => setViewMode('stack')}
-                className="seg-btn rounded-full inline-flex items-center gap-1 px-2.5"
+                onClick={() => switchViewMode('stack')}
+                className="kasku-seg-opt"
               >
                 <Layers size={12} aria-hidden="true" />
                 <span>{bi('Tumpuk', 'Stack')}</span>
@@ -278,8 +442,8 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
               <button
                 type="button"
                 aria-pressed={viewMode === 'grid'}
-                onClick={() => setViewMode('grid')}
-                className="seg-btn rounded-full inline-flex items-center gap-1 px-2.5"
+                onClick={() => switchViewMode('grid')}
+                className="kasku-seg-opt"
               >
                 <LayoutGrid size={12} aria-hidden="true" />
                 <span>Grid</span>
@@ -296,12 +460,13 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
         </div>
       </div>
 
+      <div ref={stageWrapRef}>
       {accounts.length === 0 ? (
         <p className="text-xs text-[var(--ink-muted)] m-0 py-6 text-center">
           {bi('Belum ada dompet aktif.', 'No active wallets yet.')}
         </p>
       ) : viewMode === 'stack' && accounts.length >= 2 ? (
-        <div className="flex flex-col gap-4 pt-2">
+        <div key="stack" className="flex flex-col gap-4 pt-2">
           {/* Interactive 3D Swipe-Up Card Deck Stage */}
           <div
             className="relative mx-auto w-full max-w-[420px] h-[250px] sm:h-[262px] [perspective:1200px] pt-3"
@@ -362,14 +527,18 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
               return (
                 <div
                   key={acc.id}
-                  style={{
-                    transform: `translate3d(0, ${translateY}px, ${translateZ}px) scale(${scale}) rotateX(${rotateX}deg) rotateZ(${rotateZ}deg)`,
-                    zIndex,
-                    opacity,
-                    transition,
-                  }}
+                  ref={setOuterRef(acc.id)}
+                  style={{ zIndex }}
                   className="absolute inset-x-0 top-3"
                 >
+                  <div
+                    ref={setMeasureRef(acc.id)}
+                    style={{
+                      transform: `translate3d(0, ${translateY}px, ${translateZ}px) scale(${scale}) rotateX(${rotateX}deg) rotateZ(${rotateZ}deg)`,
+                      opacity,
+                      transition,
+                    }}
+                  >
                   {isFront ? (
                     <TiltCard3D maxTilt={7} className="rounded-[22px]">
                       <button
@@ -448,13 +617,14 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
                       </span>
                     </button>
                   )}
+                  </div>
                 </div>
               )
             })}
           </div>
 
           {/* Selector Pills synced to stack */}
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2 kasku-deck-pills-in">
             {accounts.map((acc, i) => {
               const active = i === safeIdx
               return (
@@ -476,12 +646,13 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div key="grid" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {accounts.map((acc, i) => {
             const st = getCardStyle(i)
             const hasInterest = Number(acc.interest_rate_pa || 0) > 0
             return (
-              <TiltCard3D key={acc.id} maxTilt={7} className="rounded-[20px]">
+              <div key={acc.id} ref={setBothRef(acc.id)}>
+              <TiltCard3D maxTilt={7} className="rounded-[20px]">
                 <button
                   type="button"
                   onClick={onManage}
@@ -525,10 +696,12 @@ export function WalletDeck3D({ accounts, onManage }: WalletDeck3DProps) {
                   </div>
                 </button>
               </TiltCard3D>
+              </div>
             )
           })}
         </div>
       )}
+      </div>
     </section>
   )
 }

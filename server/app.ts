@@ -234,7 +234,7 @@ export function createApp(opts: CreateAppOptions = {}) {
   app.patch('/api/auth/registration-mode', (c) => setRegistrationMode(c, db, env))
 
   // Google OAuth 2.0
-  app.get('/api/auth/google', (c) => startGoogleOAuth(c, env))
+  app.get('/api/auth/google', (c) => startGoogleOAuth(c, db, env))
   app.get('/api/auth/google/callback', (c) => handleGoogleCallback(c, db, env))
 
   // Single-Admin Privacy-Safe Console
@@ -312,7 +312,7 @@ export function createApp(opts: CreateAppOptions = {}) {
   app.post('/api/imports/csv', (c) => csvImport(c, db))
 
   // AI & Zero-Storage Vision Receipt Scan
-  app.post('/api/ai/config', (c) => saveAiConfig(c, db))
+  app.post('/api/ai/config', (c) => saveAiConfig(c, db, env))
   app.delete('/api/ai/config', (c) => deleteAiConfig(c, db, env))
   app.post('/api/ai/command', (c) => aiCommand(c, db, env))
   app.post('/api/ai/chat', (c) => aiChat(c, db, env))

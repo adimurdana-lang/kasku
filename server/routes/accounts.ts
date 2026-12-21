@@ -258,7 +258,13 @@ export async function accrueUserAccountInterest(
 export async function triggerAccrueInterest(c: Context, db: DbClient) {
   const user = await requireAuth(c, db)
   const req = await c.req.json().catch(() => ({}))
-  const asOfDate = req?.as_of_date ? String(req.as_of_date).trim() : undefined
+  let asOfDate: string | undefined
+  if (req?.as_of_date !== undefined && String(req.as_of_date).trim() !== '') {
+    asOfDate = validateIsoDate(String(req.as_of_date).trim())
+    if (asOfDate > todayIso()) {
+      throw AppError.badRequest('Tanggal hitung bunga tidak boleh di masa depan.')
+    }
+  }
   const result = await accrueUserAccountInterest(db, user, asOfDate)
   return c.json({ ok: true, ...result })
 }
