@@ -362,10 +362,18 @@ export async function handleGoogleCallback(
       signal: AbortSignal.timeout(10_000),
     })
     if (!tokenResp.ok) {
+      const errBody = await tokenResp.json().catch(() => ({})) as { error?: string; error_description?: string }
+      console.error('[oauth] token exchange failed', {
+        status: tokenResp.status,
+        error: errBody.error || 'unknown',
+        description: errBody.error_description || '',
+        redirectUri,
+      })
       return c.redirect(`${errorBase}?oauth_error=failed`, 302)
     }
     const tokenData = (await tokenResp.json()) as { access_token?: string }
     if (!tokenData.access_token) {
+      console.error('[oauth] token response missing access_token')
       return c.redirect(`${errorBase}?oauth_error=failed`, 302)
     }
 
@@ -374,6 +382,7 @@ export async function handleGoogleCallback(
       signal: AbortSignal.timeout(10_000),
     })
     if (!userResp.ok) {
+      console.error('[oauth] userinfo failed', { status: userResp.status })
       return c.redirect(`${errorBase}?oauth_error=failed`, 302)
     }
     const profile = (await userResp.json()) as GoogleProfile
@@ -387,7 +396,8 @@ export async function handleGoogleCallback(
     }
     c.header('Set-Cookie', buildSessionCookie(result.token, env), { append: true })
     return c.redirect('/', 302)
-  } catch {
+  } catch (err) {
+    console.error('[oauth] callback exception', err instanceof Error ? err.message : String(err))
     return c.redirect(`${errorBase}?oauth_error=failed`, 302)
   }
 }

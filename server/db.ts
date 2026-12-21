@@ -7,6 +7,7 @@ export type DbClient = Client
 
 export interface DbExecutor {
   execute(stmt: InStatement | { sql: string; args?: InArgs }): Promise<{ rows: Row[]; rowsAffected: number }>
+  batch?(stmts: Array<InStatement | [string, InArgs?]>): Promise<unknown>
 }
 
 export function resolveDbUrl(env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env): string {
@@ -342,12 +343,14 @@ export async function seedUserDefaults(
 ): Promise<void> {
   const now = Math.floor(Date.now() / 1000)
   const cur = baseCurrency.toUpperCase()
+  const stmts: InStatement[] = []
+
   const starterAccounts: [string, string][] = [
     ['Tunai', 'cash'],
     ['Bank Utama', 'bank'],
   ]
   for (const [name, acctType] of starterAccounts) {
-    await exec.execute({
+    stmts.push({
       sql: `INSERT INTO accounts (id, user_id, name, type, currency, initial_balance_minor, is_archived, created_at)
             VALUES (?, ?, ?, ?, ?, 0, 0, ?)`,
       args: [crypto.randomUUID(), userId, name, acctType, cur, now],
@@ -400,7 +403,7 @@ export async function seedUserDefaults(
   const d = new Date()
   const currentMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
   for (const [bucket, limitMinor] of bucketLimits) {
-    await exec.execute({
+    stmts.push({
       sql: `INSERT OR IGNORE INTO monthly_budgets (id, user_id, month, bucket, category_id, limit_minor)
             VALUES (?, ?, ?, ?, NULL, ?)`,
       args: [crypto.randomUUID(), userId, currentMonth, bucket, limitMinor],
@@ -423,11 +426,19 @@ export async function seedUserDefaults(
   ]
 
   for (const [name, kind, bucket, color, icon] of starterCategories) {
-    await exec.execute({
+    stmts.push({
       sql: `INSERT INTO categories (id, user_id, name, kind, bucket, color, icon, is_archived)
             VALUES (?, ?, ?, ?, ?, ?, ?, 0)`,
       args: [crypto.randomUUID(), userId, name, kind, bucket, color, icon],
     })
+  }
+
+  if (typeof exec.batch === 'function') {
+    await exec.batch(stmts)
+  } else {
+    for (const stmt of stmts) {
+      await exec.execute(stmt)
+    }
   }
 }
 
