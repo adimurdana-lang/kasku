@@ -488,7 +488,7 @@ export function TransactionsPage({
                                         ? 'bg-[var(--neg-bg)] text-[var(--neg-text)] border-[var(--neg-border)]'
                                         : w.id === 'worth'
                                         ? 'bg-[var(--pos-bg)] text-[var(--pos-text)] border-[var(--pos-border)]'
-                                        : 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)]'
+                                        : 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
                                       : 'bg-transparent text-[var(--ink-muted)] border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)]'
                                   }`}
                                 >

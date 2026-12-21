@@ -4,6 +4,7 @@ import {
   Send,
   RotateCcw,
   Camera,
+  Image as ImageIcon,
   Cpu,
   ArrowUpRight,
   Check,
@@ -25,7 +26,9 @@ import type {
   Transaction,
 } from '../types'
 import { api } from '../lib/api'
+import { prepareReceiptFile } from '../lib/compressReceipt'
 import {
+  formatAiNumbers,
   formatMoney,
   localizeAccountName,
 } from '../lib/format'
@@ -76,9 +79,21 @@ export function AiAssistantPage({
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [draftWallets, setDraftWallets] = useState<Record<string, string>>({})
+  const [scanMenuOpen, setScanMenuOpen] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const galleryRef = useRef<HTMLInputElement>(null)
+  const scanWrapRef = useRef<HTMLDivElement>(null)
   const consumedInitialRef = useRef<string>('')
+
+  useEffect(() => {
+    if (!scanMenuOpen) return
+    const onDocDown = (e: MouseEvent) => {
+      if (!scanWrapRef.current?.contains(e.target as Node)) setScanMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onDocDown)
+    return () => document.removeEventListener('mousedown', onDocDown)
+  }, [scanMenuOpen])
 
   const starters = useMemo(
     () => [
@@ -168,10 +183,12 @@ export function AiAssistantPage({
     sendMessage(input)
   }
 
-  const handleReceiptPick = async (file: File) => {
+  const handleReceiptPick = async (rawFile: File) => {
+    setScanMenuOpen(false)
     setBusy(true)
     setErr('')
     try {
+      const file = await prepareReceiptFile(rawFile)
       const fd = new FormData()
       fd.append('file', file)
       const res = await api<any>('/api/ai/scan-receipt', { method: 'POST', body: fd })
@@ -201,7 +218,8 @@ export function AiAssistantPage({
       setErr(e?.message || bi('Gagal membaca foto struk.', 'Receipt scan failed.'))
     } finally {
       setBusy(false)
-      if (fileRef.current) fileRef.current.value = ''
+      if (cameraRef.current) cameraRef.current.value = ''
+      if (galleryRef.current) galleryRef.current.value = ''
     }
   }
 
@@ -370,23 +388,31 @@ export function AiAssistantPage({
               >
                 {m.role === 'user' ? (
                   <div className="max-w-[85%] sm:max-w-[70%] rounded-[18px] rounded-br-[6px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] px-4 py-3 text-[13.5px] leading-relaxed shadow-sm">
-                    {m.content}
+                    <div>{m.content}</div>
+                    <div className="text-[10px] opacity-65 text-right mt-1 font-mono-num">
+                      {new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}
+                    </div>
                   </div>
                 ) : (
                   <article className="max-w-[95%] sm:max-w-[82%] surface-card p-5 flex flex-col gap-3.5">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--ink-muted)]">
-                      <Cpu size={12} className="text-[var(--accent-primary)]" aria-hidden="true" />
-                      <span>
-                        {m.engine === 'gemini'
-                          ? m.model === 'gemini-flash-lite-latest'
-                            ? 'Gemini Flash Lite'
-                            : 'Gemini 3.5 Flash Lite'
-                          : bi('Mode Lokal', 'Local Engine')}
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--ink-muted)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Cpu size={12} className="text-[var(--accent-primary)]" aria-hidden="true" />
+                        <span>
+                          {m.engine === 'gemini'
+                            ? m.model === 'gemini-flash-lite-latest'
+                              ? 'Gemini Flash Lite'
+                              : 'Gemini 3.5 Flash Lite'
+                            : bi('Mode Lokal', 'Local Engine')}
+                        </span>
+                      </span>
+                      <span className="font-mono-num opacity-75">
+                        {new Date(m.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}
                       </span>
                     </div>
 
                     <div className="text-[13.5px] text-[var(--ink-primary)] leading-relaxed whitespace-pre-line">
-                      {m.content}
+                      {formatAiNumbers(m.content)}
                     </div>
 
                     {m.highlights && m.highlights.length > 0 && (
@@ -403,7 +429,7 @@ export function AiAssistantPage({
                           return (
                             <div key={h.label} className={`px-3 py-1.5 rounded-[10px] text-xs ${cls}`}>
                               <span className="opacity-80">{h.label}: </span>
-                              <strong className="font-mono-num">{h.value}</strong>
+                              <strong className="font-mono-num">{formatAiNumbers(h.value)}</strong>
                             </div>
                           )
                         })}
@@ -432,7 +458,7 @@ export function AiAssistantPage({
                                   onClick={() => setDraftWallets((p) => ({ ...p, [m.id]: a.id }))}
                                   className={`text-[11.5px] font-semibold px-2.5 py-1 rounded-[8px] border cursor-pointer ${
                                     picked
-                                      ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)]'
+                                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
                                       : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-hairline)]'
                                   }`}
                                 >
@@ -543,26 +569,72 @@ export function AiAssistantPage({
           className="flex-1 min-w-0 bg-transparent border-0 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none py-2"
         />
 
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="sr-only"
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) handleReceiptPick(f)
-          }}
-        />
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          disabled={busy}
-          className="btn btn-ghost btn-icon shrink-0"
-          title={bi('Scan foto struk', 'Scan receipt photo')}
-          aria-label={bi('Scan foto struk', 'Scan receipt photo')}
-        >
-          <Camera size={17} />
-        </button>
+        <div ref={scanWrapRef} className="relative">
+          <input
+            ref={cameraRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) handleReceiptPick(f)
+            }}
+          />
+          <input
+            ref={galleryRef}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) handleReceiptPick(f)
+            }}
+          />
+          {scanMenuOpen && (
+            <div
+              role="menu"
+              aria-label={bi('Pilih sumber foto struk', 'Choose receipt photo source')}
+              className="kasku-popover-up absolute bottom-[calc(100%+10px)] right-0 z-50 w-[210px] surface-card p-1.5 shadow-[var(--shadow-float)] border-[var(--border-strong)] flex flex-col gap-1"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setScanMenuOpen(false)
+                  cameraRef.current?.click()
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-[12.5px] font-semibold text-[var(--ink-primary)] bg-transparent hover:bg-[var(--bg-subtle)] border-0 cursor-pointer text-left transition-colors"
+              >
+                <Camera size={15} className="text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
+                <span>{bi('Ambil Foto (Kamera)', 'Take Photo (Camera)')}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setScanMenuOpen(false)
+                  galleryRef.current?.click()
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-[12.5px] font-semibold text-[var(--ink-primary)] bg-transparent hover:bg-[var(--bg-subtle)] border-0 cursor-pointer text-left transition-colors"
+              >
+                <ImageIcon size={15} className="text-[var(--ink-secondary)] shrink-0" aria-hidden="true" />
+                <span>{bi('Pilih dari Galeri / File', 'Choose from Gallery')}</span>
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            aria-expanded={scanMenuOpen}
+            onClick={() => setScanMenuOpen((v) => !v)}
+            disabled={busy}
+            className="btn btn-ghost btn-icon shrink-0"
+            title={bi('Scan foto struk', 'Scan receipt photo')}
+            aria-label={bi('Scan foto struk', 'Scan receipt photo')}
+          >
+            <Camera size={17} />
+          </button>
+        </div>
         <button
           type="submit"
           disabled={busy || !input.trim()}

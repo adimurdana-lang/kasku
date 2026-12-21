@@ -546,7 +546,7 @@ export function AppShell({
                       >
                         <span>{bi('Anggaran', 'Budgets')}</span>
                         {overBudgetCount > 0 && (
-                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--neg-bar)] text-white leading-none">
+                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--neg-bar)] text-[var(--neg-bar-ink)] leading-none">
                             {overBudgetCount}
                           </span>
                         )}
@@ -575,7 +575,7 @@ export function AppShell({
                           <span>{bi('Utang & Piutang', 'Debts & Splits')}</span>
                         </span>
                         {debtsCount > 0 && (
-                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--warn-bar)] text-white leading-none">
+                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--warn-bar)] text-[var(--warn-bar-ink)] leading-none">
                             {debtsCount}
                           </span>
                         )}
@@ -591,7 +591,7 @@ export function AppShell({
                       >
                         <span>{bi('Tunggu 48 Jam', '48h Pause')}</span>
                         {coolingWaitingCount > 0 && (
-                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--accent-primary)] text-white leading-none">
+                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] leading-none">
                             {coolingWaitingCount}
                           </span>
                         )}
@@ -1159,7 +1159,7 @@ export function AppShell({
             data-tour="mob-plus-btn"
             onClick={onOpenQuickCapture}
             aria-label={bi('Catat cepat atau tanya AI', 'Quick add or ask AI')}
-            className="w-12 h-12 rounded-[12px] bg-[var(--accent-primary)] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(6,20,43,0.22)] border-0 cursor-pointer active:scale-95 transition-transform"
+            className="w-12 h-12 rounded-[12px] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] flex items-center justify-center shadow-[0_4px_12px_rgba(6,20,43,0.22)] border-0 cursor-pointer active:scale-95 transition-transform"
           >
             <Plus size={22} />
           </button>

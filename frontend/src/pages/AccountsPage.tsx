@@ -7,7 +7,6 @@ import {
   formatMoney,
   localizeAccountName,
   localizeAccountType,
-  localizeRateSource,
   toMajorString,
   toMinor,
 } from '../lib/format'
@@ -509,11 +508,17 @@ export function AccountsPage({ accounts, rates, baseCurrency, onRefresh }: Props
             .filter((r) => r.quote_currency === baseCurrency && r.base_currency !== baseCurrency)
             .map((r) => (
               <div key={`${r.base_currency}-${r.quote_currency}`} className="p-3.5 rounded-[11px] bg-[var(--bg-shell)] border border-[var(--border-hairline)]">
-                <div className="text-[11px] font-semibold text-[var(--ink-muted)]">1 {r.base_currency}</div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-semibold text-[var(--ink-muted)]">1 {r.base_currency}</span>
+                  {r.source === 'manual' && (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[5px] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] leading-none">
+                      {bi('Manual', 'Custom')}
+                    </span>
+                  )}
+                </div>
                 <div className="font-mono-num font-bold text-sm mt-1">
                   {baseCurrency} {r.rate >= 10 ? Math.round(r.rate).toLocaleString(lang === 'en' ? 'en-US' : 'id-ID') : r.rate.toFixed(4)}
                 </div>
-                <div className="text-[10.5px] text-[var(--ink-muted)] mt-0.5">{localizeRateSource(r.source, lang)}</div>
               </div>
             ))}
         </div>

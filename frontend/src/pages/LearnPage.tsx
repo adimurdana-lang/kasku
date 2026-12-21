@@ -714,8 +714,8 @@ export function LearnPage({
                       className={`w-7 h-7 rounded-full text-[12px] font-bold flex items-center justify-center shrink-0 mt-0.5 ${
                         selected
                           ? opt.isOptimal
-                            ? 'bg-[#22A055] text-white'
-                            : 'bg-[#D94E5A] text-white'
+                            ? 'bg-[var(--pos-bar)] text-[var(--pos-bar-ink)]'
+                            : 'bg-[var(--neg-bar)] text-[var(--neg-bar-ink)]'
                           : 'bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--ink-primary)]'
                       }`}
                     >
@@ -859,7 +859,7 @@ export function LearnPage({
                         isDone
                           ? isBest
                             ? 'bg-[#2EC37C] text-[#0E0F12]'
-                            : 'bg-[#E8960C] text-white'
+                            : 'bg-[#E8960C] text-[#0E0F12]'
                           : isAct
                           ? 'bg-white/15 text-white'
                           : 'bg-[var(--bg-surface)] text-[var(--ink-muted)] border border-[var(--border-hairline)]'

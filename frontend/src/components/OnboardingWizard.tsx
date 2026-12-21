@@ -610,7 +610,7 @@ export function OnboardingWizard({ user, isReplay = false, onDone, onCancelRepla
                             onClick={() => updateDebtMonths(m)}
                             className={`text-xs font-semibold px-2.5 py-1 rounded-full border cursor-pointer ${
                               debtMonths === m
-                                ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)]'
+                                ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
                                 : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-hairline)]'
                             }`}
                           >

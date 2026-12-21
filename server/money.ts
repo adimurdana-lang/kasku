@@ -238,6 +238,7 @@ export function formatMoneySimple(amountMinor: number, currency: string): string
     return neg ? `-${sym}${s}` : `${sym}${s}`
   }
   const major = Math.floor(abs / 100)
+  const majorFormatted = String(major).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   const cents = String(abs % 100).padStart(2, '0')
-  return neg ? `-${code} ${major}.${cents}` : `${code} ${major}.${cents}`
+  return neg ? `-${code} ${majorFormatted}.${cents}` : `${code} ${majorFormatted}.${cents}`
 }

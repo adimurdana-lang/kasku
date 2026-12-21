@@ -15,7 +15,7 @@ import { monthlyEquivalent } from './recurring.js'
 import { computeDebtCoverage } from './debts.js'
 
 function pctDelta(curr: number, prev: number): number {
-  if (prev === 0) return curr > 0 ? 100.0 : 0.0
+  if (prev === 0) return curr > 0 ? 100.0 : curr < 0 ? -100.0 : 0.0
   return ((curr - prev) / Math.abs(prev)) * 100.0
 }
 

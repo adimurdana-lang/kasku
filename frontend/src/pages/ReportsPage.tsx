@@ -824,7 +824,7 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
                               {formatCompact(h.previous_amount_minor, h.currency, lang)} → <strong>{formatCompact(h.current_amount_minor, h.currency, lang)}</strong>
                             </div>
                           </div>
-                          <span className="px-2.5 py-0.5 rounded-full bg-[var(--neg-bar)] text-white font-bold font-mono-num">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[var(--neg-bar)] text-[var(--neg-bar-ink)] font-bold font-mono-num">
                             +{h.change_pct.toFixed(1)}%
                           </span>
                         </li>

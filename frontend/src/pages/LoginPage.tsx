@@ -25,7 +25,7 @@ function GoogleIcon() {
 export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
   const { lang, setLang, bi } = usePreferences()
   const isDev = import.meta.env.DEV
-  const [email, setEmail] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -65,12 +65,14 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
     }
   }, [bi])
 
+  const trimmedId = identifier.trim()
+  const detectedMode = trimmedId ? (trimmedId.includes('@') ? 'email' : 'username') : null
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
-    const trimmedEmail = email.trim()
-    if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setError(bi('Masukkan alamat email yang valid.', 'Please enter a valid email address.'))
+    if (trimmedId.length < 2) {
+      setError(bi('Masukkan username atau alamat email yang valid.', 'Please enter a valid username or email address.'))
       return
     }
     if (!password) {
@@ -81,11 +83,11 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
     try {
       const res = await api<{ user: User }>('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email: trimmedEmail, password }),
+        body: JSON.stringify({ identifier: trimmedId, email: trimmedId, password }),
       })
       onAuth(res.user)
     } catch (err: any) {
-      setError(err?.message || bi('Email atau password tidak sesuai.', 'Invalid email or password.'))
+      setError(err?.message || bi('Username/email atau password tidak sesuai.', 'Invalid username/email or password.'))
     } finally {
       setLoading(false)
     }
@@ -93,7 +95,7 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
 
   const fillDemo = () => {
     if (!import.meta.env.DEV) return
-    setEmail('demo@kasku.local')
+    setIdentifier('demo@kasku.local')
     setPassword('kasku123')
     setError('')
   }
@@ -168,19 +170,32 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
 
             <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
               <div>
-                <label htmlFor="login-email" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-2">
-                  Email
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label htmlFor="login-identifier" className="block text-xs font-semibold text-[var(--ink-secondary)]">
+                    {bi('Username / Email', 'Username / Email')}
+                  </label>
+                  {detectedMode && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--bg-subtle)] text-[var(--ink-secondary)] leading-none">
+                      {detectedMode === 'email' ? 'Email' : 'Username'}
+                    </span>
+                  )}
+                </div>
                 <input
-                  id="login-email"
-                  type="email"
-                  autoComplete="email"
+                  id="login-identifier"
+                  type="text"
+                  autoComplete="username"
                   autoFocus
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={bi('nama@email.com', 'you@example.com')}
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder={bi('Adi atau nama@gmail.com', 'Adi or you@gmail.com')}
                   className="input-field"
                 />
+                <p className="text-[11px] text-[var(--ink-muted)] mt-1.5 leading-snug">
+                  {bi(
+                    'Bisa pakai username atau email (tanpa @ otomatis cek username lalu @gmail.com).',
+                    'Use your username or email (without @ checks username then @gmail.com).',
+                  )}
+                </p>
               </div>
 
               <div>

@@ -276,3 +276,38 @@ export function getBucketMeta(lang: 'id' | 'en' = 'id') {
 }
 
 export const CURRENCIES = ['IDR', 'USD', 'SGD', 'EUR', 'MYR', 'JPY']
+
+function addDotsId(intStr: string): string {
+  return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+}
+
+function addCommasEn(intStr: string): string {
+  return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+/**
+ * Formats raw money numbers inside AI reply prose so users always see
+ * clear thousand separators (Rp 1.160.000, USD 1,250.50).
+ */
+export function formatAiNumbers(text: string): string {
+  if (!text) return text
+  const protectedTokens: string[] = []
+  const masked = text.replace(/https?:\/\/\S+|\b\d{4}-\d{2}-\d{2}\b/g, (m) => {
+    const idx = protectedTokens.push(m) - 1
+    return `__KASKU_PROT_${idx}__`
+  })
+  const out = masked
+    .replace(/(-?)(Rp\.?|IDR)\s*(\d{4,})(?!\d|\.\d|,\d)/gi, (_m, sign, cur, digits) => {
+      const sym = /^idr$/i.test(cur) ? 'IDR' : 'Rp'
+      return `${sign}${sym} ${addDotsId(digits)}`
+    })
+    .replace(/(-?)(\$|USD|SGD|EUR|MYR|GBP|AUD)\s*(\d{4,})(\.\d{1,2})?(?!\d|\.\d|,\d)/gi, (_m, sign, cur, whole, dec = '') => {
+      const sym = cur === '$' ? '$' : `${cur.toUpperCase()} `
+      return `${sign}${sym}${addCommasEn(whole)}${dec}`
+    })
+    .replace(/(^|[^\w.,])(-?)(\d{5,})(?![\w]|\.\d|,\d)/g, (m, pre, sign, digits) => {
+      if (pre.endsWith('#') || pre.endsWith('/')) return m
+      return `${pre}${sign}${addDotsId(digits)}`
+    })
+  return out.replace(/__KASKU_PROT_(\d+)__/g, (_m, idx) => protectedTokens[Number(idx)] ?? '')
+}

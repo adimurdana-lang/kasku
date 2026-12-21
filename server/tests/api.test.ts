@@ -5,7 +5,7 @@ import { hashPassword, verifyPassword } from '../auth.js'
 import { completeGoogleLogin, verifySignedState } from '../routes/oauth.js'
 import { csvSafeCell } from '../routes/transactions.js'
 import { computeImportHash, parseAmountStr } from '../routes/imports.js'
-import { classifyIntent, detectTxType, extractAmount, extractCleanNote, maskKey } from '../routes/ai.js'
+import { classifyIntent, detectTxType, extractAmount, extractCleanNote, formatMoneyInAiText, maskKey } from '../routes/ai.js'
 import { convertMinorWithRate } from '../money.js'
 
 async function makeTestApp(envOverrides: Record<string, string | undefined> = {}) {
@@ -800,5 +800,66 @@ describe('KasKu v2.0 core finance, multi-tenant isolation, backup & in-memory AI
     })
     expect(aiWork.status).toBe(200)
     expect(aiWork.json.draft.category_name).toBe('Kerja & AI')
+
+    // 5. AI money text formatter inserts thousand separators and preserves dates/years
+    expect(formatMoneyInAiText('Tunai Rp1160000 dan minus -Rp1237037')).toBe('Tunai Rp 1.160.000 dan minus -Rp 1.237.037')
+    expect(formatMoneyInAiText('Sisa uang tunai 1160000, kopi Rp28000')).toBe('Sisa uang tunai 1.160.000, kopi Rp 28.000')
+    expect(formatMoneyInAiText('Saldo USD 1250.50 pada 2026-12-21 tahun 2026')).toBe('Saldo USD 1,250.50 pada 2026-12-21 tahun 2026')
+    expect(formatMoneyInAiText('Total IDR 2500000 dan $12500')).toBe('Total IDR 2.500.000 dan $12,500')
+  })
+
+  it('supports login by email, username, and @gmail.com fallback plus deficit net_delta_pct', async () => {
+    const { app } = await makeTestApp()
+    const u = await registerUser(app, 'Budi Santoso', 'buditest@gmail.com', 'KasKu#Pass1')
+
+    // 1. Login with full email
+    const byEmail = await reqJson(app, 'POST', '/api/auth/login', {
+      body: { identifier: 'buditest@gmail.com', password: 'KasKu#Pass1' },
+    })
+    expect(byEmail.status).toBe(200)
+    expect(byEmail.json.user.email).toBe('buditest@gmail.com')
+
+    // 2. Login with case-insensitive username (display name)
+    const byName = await reqJson(app, 'POST', '/api/auth/login', {
+      body: { identifier: '  budi santoso ', password: 'KasKu#Pass1' },
+    })
+    expect(byName.status).toBe(200)
+    expect(byName.json.user.id).toBe(u.user.id)
+
+    // 3. Login with Gmail local-part fallback (not a username, resolves to buditest@gmail.com)
+    const byGmailLocal = await reqJson(app, 'POST', '/api/auth/login', {
+      body: { identifier: 'buditest', password: 'KasKu#Pass1' },
+    })
+    expect(byGmailLocal.status).toBe(200)
+    expect(byGmailLocal.json.user.id).toBe(u.user.id)
+
+    // 4. Rejects wrong password
+    const badPw = await reqJson(app, 'POST', '/api/auth/login', {
+      body: { identifier: 'buditest', password: 'Wrong#Password1' },
+    })
+    expect(badPw.status).toBe(401)
+
+    // 5. Deficit net_delta_pct is -100 when previous month net is 0 and current month net is negative
+    const accts = await reqJson(app, 'GET', '/api/accounts', { cookie: u.cookie })
+    const cash = accts.json.accounts[0]
+    const now = new Date()
+    const month = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
+    const txRes = await reqJson(app, 'POST', '/api/transactions', {
+      cookie: u.cookie,
+      body: {
+        account_id: cash.id,
+        type: 'expense',
+        amount_minor: 50_000,
+        currency: 'IDR',
+        occurred_at: `${month}-15`,
+        note: 'Deficit test expense',
+      },
+    })
+    expect(txRes.status).toBe(201)
+
+    const sumRes = await reqJson(app, 'GET', `/api/summary?month=${month}`, { cookie: u.cookie })
+    expect(sumRes.status).toBe(200)
+    expect(sumRes.json.net_savings_minor).toBeLessThan(0)
+    expect(sumRes.json.net_delta_pct).toBe(-100)
   })
 })

@@ -573,7 +573,7 @@ export function DashboardPage({
           className="kasku-popover-enter rounded-[18px] border border-[var(--neg-border)] bg-[var(--neg-bg)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div className="flex items-start gap-3 min-w-0">
-            <span className="w-9 h-9 rounded-full bg-[var(--neg-bar)] text-white flex items-center justify-center shrink-0 mt-0.5">
+            <span className="w-9 h-9 rounded-full bg-[var(--neg-bar)] text-[var(--neg-bar-ink)] flex items-center justify-center shrink-0 mt-0.5">
               <AlertTriangle size={17} aria-hidden="true" />
             </span>
             <div className="min-w-0">
@@ -724,26 +724,54 @@ export function DashboardPage({
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
-                    <span
-                      className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px] font-bold ${
-                        netDelta >= 0 ? 'bg-[#30D086] text-[#0E0F12]' : 'bg-[#D94E5A] text-white'
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {netDelta >= 0 ? '↗' : '↘'}
-                    </span>
-                    <span className={`font-mono-num ${netDelta >= 0 ? 'text-[var(--pos-text)]' : 'text-[var(--neg-text)]'}`}>
-                      {netDelta >= 0 ? '+' : '-'}{Math.abs(netDelta).toFixed(1)}%
-                    </span>
-                  </span>
-                  <span className="text-[var(--ink-muted)]">
-                    {netDelta >= 0
-                      ? bi('arus kas bersih membaik dibanding bulan lalu', 'net cashflow improved vs last month')
-                      : bi('turun dibanding bulan lalu, cek pos terbesar', 'down vs last month, check top bucket')}
-                  </span>
-                </div>
+                {(() => {
+                  const netWorthMinor = summary?.net_worth_minor || 0
+                  const netSavingsMinor = summary?.net_savings_minor || 0
+                  const cashflowWorse = netDelta < 0 || (netDelta === 0 && (netSavingsMinor < 0 || netWorthMinor < 0))
+                  const cashflowFlat = !cashflowWorse && netDelta === 0 && netSavingsMinor === 0 && netWorthMinor >= 0
+                  return (
+                    <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
+                        <span
+                          className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px] font-bold ${
+                            cashflowWorse
+                              ? 'bg-[var(--neg-bar)] text-[var(--neg-bar-ink)]'
+                              : cashflowFlat
+                              ? 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                              : 'bg-[#30D086] text-[#0E0F12]'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {cashflowWorse ? '↘' : cashflowFlat ? '→' : '↗'}
+                        </span>
+                        <span
+                          className={`font-mono-num ${
+                            cashflowWorse
+                              ? 'text-[var(--neg-text)]'
+                              : cashflowFlat
+                              ? 'text-[var(--ink-secondary)]'
+                              : 'text-[var(--pos-text)]'
+                          }`}
+                        >
+                          {cashflowWorse
+                            ? netDelta < 0
+                              ? `-${Math.abs(netDelta).toFixed(1)}%`
+                              : bi('Defisit', 'Deficit')
+                            : cashflowFlat
+                            ? '0.0%'
+                            : `+${Math.abs(netDelta).toFixed(1)}%`}
+                        </span>
+                      </span>
+                      <span className="text-[var(--ink-muted)]">
+                        {cashflowWorse
+                          ? bi('arus kas bersih memburuk dibanding bulan lalu', 'net cashflow worsened vs last month')
+                          : cashflowFlat
+                          ? bi('arus kas bersih stabil dibanding bulan lalu', 'net cashflow steady vs last month')
+                          : bi('arus kas bersih membaik dibanding bulan lalu', 'net cashflow improved vs last month')}
+                      </span>
+                    </div>
+                  )
+                })()}
               </div>
 
               {/* Finstack 3-Pill Inline Action Strip */}
@@ -896,7 +924,7 @@ export function DashboardPage({
                   <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-[12px]">
                     <span
                       className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[9.5px] font-bold shrink-0 ${
-                        expDelta > 0 ? 'bg-[#D94E5A] text-white' : 'bg-[#30D086] text-[#0E0F12]'
+                        expDelta > 0 ? 'bg-[var(--neg-bar)] text-[var(--neg-bar-ink)]' : 'bg-[#30D086] text-[#0E0F12]'
                       }`}
                       aria-hidden="true"
                     >
@@ -1236,7 +1264,7 @@ export function DashboardPage({
                         aria-label={bi(`Tandai selesai: ${item.title}`, `Toggle done: ${item.title}`)}
                         className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 border cursor-pointer transition-colors ${
                           item.done
-                            ? 'bg-[var(--pos-bar)] border-[var(--pos-bar)] text-white'
+                            ? 'bg-[var(--pos-bar)] border-[var(--pos-bar)] text-[var(--pos-bar-ink)]'
                             : `${toneRing} border-transparent`
                         }`}
                       >

@@ -58,6 +58,7 @@
   /* Finstack Mint Emerald Primary Accent (WCAG AA text >= #117A47, vibrant icon/dot #2EC37C/#30D086) */
   --accent-primary: #15804D;
   --accent-primary-hover: #116A3F;
+  --accent-primary-ink: #FFFFFF;
   --accent-primary-soft: #E8F8EF;
   --accent-primary-border: #B7E8CD;
   --accent-mint-vivid: #2EC37C;
@@ -93,14 +94,17 @@
   --pos-text: #15804D;
   --pos-bg: #E6F8EE;
   --pos-bar: #22A055;
+  --pos-bar-ink: #0E0F12;
 
   --warn-text: #8F4A04;
   --warn-bg: #FEF2DA;
   --warn-bar: #E8960C;
+  --warn-bar-ink: #0E0F12;
 
   --neg-text: #B82E3B;
   --neg-bg: #FEEFF1;
-  --neg-bar: #D94E5A;
+  --neg-bar: #C93A47;
+  --neg-bar-ink: #FFFFFF;
 
   /* Radii — Finstack airy rounded cards */
   --radius-shell: 24px;
@@ -178,6 +182,7 @@
 
   --accent-primary: #30D086;
   --accent-primary-hover: #24B873;
+  --accent-primary-ink: #0E0F12;
   --accent-primary-soft: rgba(48, 208, 134, 0.16);
   --accent-primary-border: rgba(48, 208, 134, 0.36);
   --accent-mint-vivid: #2EC37C;
@@ -210,14 +215,17 @@
   --pos-text: #4ADE93;
   --pos-bg: rgba(46, 195, 124, 0.15);
   --pos-bar: #2EC37C;
+  --pos-bar-ink: #0E0F12;
 
   --warn-text: #FBBF24;
   --warn-bg: rgba(245, 158, 11, 0.16);
   --warn-bar: #F59E0B;
+  --warn-bar-ink: #0E0F12;
 
   --neg-text: #F9858F;
   --neg-bg: rgba(217, 78, 90, 0.18);
   --neg-bar: #E55A66;
+  --neg-bar-ink: #0E0F12;
 
   --shadow-card: 0 4px 22px rgba(0, 0, 0, 0.38), 0 1px 2px rgba(0, 0, 0, 0.28);
   --shadow-active: 0 4px 14px rgba(0, 0, 0, 0.48);

@@ -98,7 +98,7 @@ export function VaultCard3D({
             <EmvChipSvg tone="gold" />
             <ContactlessSvg />
           </div>
-          <span className="text-[11px] font-mono-num font-semibold tracking-[0.16em] text-white/45">
+          <span className="text-[11px] font-mono-num font-semibold tracking-[0.16em] text-white/65">
             •••• {String(activeAccountsCount).padStart(2, '0')} {currency}
           </span>
         </div>

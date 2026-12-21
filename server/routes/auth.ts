@@ -200,37 +200,77 @@ export async function login(
   env: Record<string, string | undefined>,
 ) {
   const req = await c.req.json().catch(() => ({}))
-  const email = String(req?.email ?? '').trim().toLowerCase()
+  const rawId = String(req?.identifier ?? req?.email ?? req?.username ?? '').trim()
+  const identifier = rawId.toLowerCase()
   const password = String(req?.password ?? '')
 
   await checkRateLimit(db, 'global:login', 300, 120)
-  await checkAuthRateLimit(db, `login:${email}`)
+  await checkAuthRateLimit(db, `login:${identifier || 'empty'}`)
 
   const priorToken = extractSessionToken(c)
   const priorHash = priorToken ? hashToken(priorToken) : null
 
-  const res = await db.execute({
-    sql: 'SELECT id, password_hash, is_disabled FROM users WHERE email = ?',
-    args: [email],
-  })
-  const row = res.rows[0]
-  if (!row) {
+  if (!identifier || !password) {
     verifyDummyPassword(password)
-    throw AppError.unauthorized('Email atau password salah')
+    throw AppError.unauthorized('Username/email atau password salah')
   }
 
-  const id = String(row.id)
-  const hash = String(row.password_hash)
-  const isDisabled = Number(row.is_disabled ?? 0) !== 0
+  let matchedRow: { id: string; isDisabled: boolean } | null = null
+  let checkedAny = false
 
-  const ok = verifyPassword(password, hash)
-  if (!ok) {
-    throw AppError.unauthorized('Email atau password salah')
+  if (identifier.includes('@')) {
+    const res = await db.execute({
+      sql: 'SELECT id, password_hash, is_disabled FROM users WHERE LOWER(email) = ?',
+      args: [identifier],
+    })
+    const row = res.rows[0]
+    if (row) {
+      checkedAny = true
+      if (verifyPassword(password, String(row.password_hash))) {
+        matchedRow = { id: String(row.id), isDisabled: Number(row.is_disabled ?? 0) !== 0 }
+      }
+    }
+  } else {
+    // 1) Try matching username (display name)
+    const nameRes = await db.execute({
+      sql: 'SELECT id, password_hash, is_disabled FROM users WHERE LOWER(TRIM(name)) = ?',
+      args: [identifier],
+    })
+    for (const row of nameRes.rows) {
+      checkedAny = true
+      if (verifyPassword(password, String(row.password_hash))) {
+        matchedRow = { id: String(row.id), isDisabled: Number(row.is_disabled ?? 0) !== 0 }
+        break
+      }
+    }
+
+    // 2) Fallback: check local-part as @gmail.com email
+    if (!matchedRow) {
+      const gmailRes = await db.execute({
+        sql: 'SELECT id, password_hash, is_disabled FROM users WHERE LOWER(email) = ?',
+        args: [`${identifier}@gmail.com`],
+      })
+      const gRow = gmailRes.rows[0]
+      if (gRow) {
+        checkedAny = true
+        if (verifyPassword(password, String(gRow.password_hash))) {
+          matchedRow = { id: String(gRow.id), isDisabled: Number(gRow.is_disabled ?? 0) !== 0 }
+        }
+      }
+    }
   }
-  if (isDisabled) {
+
+  if (!checkedAny) {
+    verifyDummyPassword(password)
+  }
+  if (!matchedRow) {
+    throw AppError.unauthorized('Username/email atau password salah')
+  }
+  if (matchedRow.isDisabled) {
     throw AppError.forbidden('Akun ini sedang dinonaktifkan oleh admin.')
   }
 
+  const id = matchedRow.id
   if (priorHash) {
     await db.execute({ sql: 'DELETE FROM sessions WHERE token_hash = ?', args: [priorHash] })
   }

@@ -63,6 +63,47 @@ export function maskKey(key: string): string {
   return '••••'
 }
 
+function addDotsId(intStr: string): string {
+  return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+}
+
+function addCommasEn(intStr: string): string {
+  return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+/**
+ * Normalizes raw unformatted money numbers in AI text so users always see
+ * readable thousand separators (e.g. Rp1160000 -> Rp 1.160.000, USD 1250.50 -> USD 1,250.50).
+ */
+export function formatMoneyInAiText(text: string): string {
+  if (!text) return text
+  // Protect URLs and ISO dates from touching digits inside them
+  const protectedTokens: string[] = []
+  const masked = text.replace(/https?:\/\/\S+|\b\d{4}-\d{2}-\d{2}\b/g, (m) => {
+    const idx = protectedTokens.push(m) - 1
+    return `__KASKU_PROT_${idx}__`
+  })
+
+  let out = masked
+    // Rp / IDR prefixed raw integers (e.g. Rp1160000, -Rp 1237037, IDR 2500000)
+    .replace(/(-?)(Rp\.?|IDR)\s*(\d{4,})(?!\d|\.\d|,\d)/gi, (_m, sign, cur, digits) => {
+      const sym = /^idr$/i.test(cur) ? 'IDR' : 'Rp'
+      return `${sign}${sym} ${addDotsId(digits)}`
+    })
+    // $ / USD / SGD / EUR / MYR / GBP / AUD prefixed raw numbers
+    .replace(/(-?)(\$|USD|SGD|EUR|MYR|GBP|AUD)\s*(\d{4,})(\.\d{1,2})?(?!\d|\.\d|,\d)/gi, (_m, sign, cur, whole, dec = '') => {
+      const sym = cur === '$' ? '$' : `${cur.toUpperCase()} `
+      return `${sign}${sym}${addCommasEn(whole)}${dec}`
+    })
+    // Standalone 5+ digit integers in prose (e.g. "uang tunai 1160000," -> "uang tunai 1.160.000,")
+    .replace(/(^|[^\w.,])(-?)(\d{5,})(?![\w]|\.\d|,\d)/g, (m, pre, sign, digits) => {
+      if (pre.endsWith('#') || pre.endsWith('/')) return m
+      return `${pre}${sign}${addDotsId(digits)}`
+    })
+
+  return out.replace(/__KASKU_PROT_(\d+)__/g, (_m, idx) => protectedTokens[Number(idx)] ?? '')
+}
+
 export async function resolveGeminiKey(
   db: DbClient,
   env: Record<string, string | undefined>,
@@ -558,7 +599,7 @@ async function loadUserSnapshot(db: DbClient, userId: string, baseCurrency: stri
   const month = currentMonthIso()
   const start = `${month}-01`
   const end = `${month}-31`
-  const [balMap, acctsRes, catsRes, blRes, bsRes, recRes, expRes, incRes, topRes, regRes, coolWaitRes, coolSkipRes] =
+  const [balMap, acctsRes, catsRes, blRes, bsRes, recRes, expRes, incRes, topRes, regRes, coolWaitRes, coolSkipRes, debtsRes, recentTxRes] =
     await Promise.all([
       computeAccountBalances(db, userId),
       db.execute({
@@ -612,6 +653,14 @@ async function loadUserSnapshot(db: DbClient, userId: string, baseCurrency: stri
         sql: "SELECT amount_minor, currency FROM cooling_items WHERE user_id = ? AND status = 'skipped'",
         args: [userId],
       }),
+      db.execute({
+        sql: "SELECT name, remaining_minor, monthly_payment_minor, currency FROM debts WHERE user_id = ? AND status = 'active' LIMIT 10",
+        args: [userId],
+      }).catch(() => ({ rows: [] as any[] })),
+      db.execute({
+        sql: "SELECT occurred_at, type, amount_minor, currency, note FROM transactions WHERE user_id = ? ORDER BY occurred_at DESC, created_at DESC LIMIT 6",
+        args: [userId],
+      }).catch(() => ({ rows: [] as any[] })),
     ])
 
   const accounts = acctsRes.rows.map((r) => {
@@ -664,6 +713,26 @@ async function loadUserSnapshot(db: DbClient, userId: string, baseCurrency: stri
     coolingSaved += b
   }
 
+  let debtsTotal = 0
+  let debtsMonthly = 0
+  for (const r of debtsRes.rows) {
+    const cur = String(r.currency || baseCurrency)
+    const [, remBase] = await convertToBaseForUser(db, userId, Number(r.remaining_minor ?? 0), cur, baseCurrency)
+    const [, moBase] = await convertToBaseForUser(db, userId, Number(r.monthly_payment_minor ?? 0), cur, baseCurrency)
+    debtsTotal += remBase
+    debtsMonthly += moBase
+  }
+  const recentTxs = recentTxRes.rows.map((r) => {
+    const cur = String(r.currency || baseCurrency)
+    const amt = Number(r.amount_minor ?? 0)
+    return {
+      date: String(r.occurred_at),
+      type: String(r.type),
+      amount_formatted: formatMoneySimple(amt, cur),
+      note: String(r.note || ''),
+    }
+  })
+
   return {
     month,
     today: todayIso(),
@@ -682,6 +751,9 @@ async function loadUserSnapshot(db: DbClient, userId: string, baseCurrency: stri
     regretTotal: Number(regRes.rows[0]?.total ?? 0),
     coolingWaiting: Number(coolWaitRes.rows[0]?.cnt ?? 0),
     coolingSaved,
+    debtsTotal,
+    debtsMonthly,
+    recentTxs,
   }
 }
 
@@ -711,17 +783,33 @@ export async function aiCommand(
     const langDir = en
       ? 'Respond strictly in crisp, natural English for Gen Z. Zero em-dashes, zero AI filler.'
       : 'Jawab dalam Bahasa Indonesia santai-cerdas untuk Gen Z. Dilarang pakai em-dash, hindari bahasa template, langsung ke angka asli user.'
+    const cur = user.base_currency
+    const walletsCtx = snap.accounts.map((a) => ({
+      ...a,
+      balance_formatted: formatMoneySimple(a.balance_minor, a.currency),
+    }))
     const bucketsCtx = VALID_BUCKETS.map((b) => {
       const lim = snap.bucketLimits.get(b) ?? 0
       const sp = snap.bucketSpent.get(b) ?? 0
-      return { bucket: b, limit_minor: lim, spent_minor: sp, remaining_minor: lim - sp }
+      return {
+        bucket: b,
+        limit_minor: lim,
+        spent_minor: sp,
+        remaining_minor: lim - sp,
+        limit_formatted: formatMoneySimple(lim, cur),
+        spent_formatted: formatMoneySimple(sp, cur),
+        remaining_formatted: formatMoneySimple(lim - sp, cur),
+      }
     })
     const sysPrompt = `You are KasKu's smart personal finance advisor. ${langDir}
-Today: ${snap.today} (month: ${snap.month}). Base currency: ${user.base_currency}. 48h threshold: ${user.cooling_threshold_minor}.
-Wallets: ${JSON.stringify(snap.accounts)}
+CRITICAL FORMATTING: ALWAYS format every money number with thousand separators (IDR: "Rp 1.160.000" using dots; USD/SGD/EUR: "$1,250.00" or "USD 1,250.00"). NEVER output raw unformatted digits like "1160000" or "Rp1160000".
+Today: ${snap.today} (month: ${snap.month}). Base currency: ${cur}. 48h threshold: ${formatMoneySimple(user.cooling_threshold_minor, cur)}.
+Wallets: ${JSON.stringify(walletsCtx)}
 Categories: ${JSON.stringify(snap.cats)}
 4-Bucket Budgets: ${JSON.stringify(bucketsCtx)}
-Month Summary: income=${snap.monthIncome}, expense=${snap.monthExpense}, unpaid_recurring=${snap.unpaidRec}, cuttable=${snap.cuttableTotal}, regret=${snap.regretTotal}, cooling_saved=${snap.coolingSaved}, top=${JSON.stringify(snap.topCats)}
+Debts: total_remaining=${formatMoneySimple(snap.debtsTotal, cur)}, monthly_installments=${formatMoneySimple(snap.debtsMonthly, cur)}
+Month Summary: income=${formatMoneySimple(snap.monthIncome, cur)}, expense=${formatMoneySimple(snap.monthExpense, cur)}, unpaid_recurring=${formatMoneySimple(snap.unpaidRec, cur)}, cuttable=${formatMoneySimple(snap.cuttableTotal, cur)}, regret=${formatMoneySimple(snap.regretTotal, cur)}, cooling_saved=${formatMoneySimple(snap.coolingSaved, cur)}, top=${JSON.stringify(snap.topCats.map((t) => ({ name: t.name, total_formatted: formatMoneySimple(t.total_minor, cur) })))}
+Recent Transactions: ${JSON.stringify(snap.recentTxs)}
 Return STRICT JSON only (no markdown):
 {
   "intent": "draft_transaction" | "pre_spend_check" | "insight" | "education" | "navigate",
@@ -771,7 +859,7 @@ User input: ${prompt}`
         const txt = extractGeminiText(await resp.json())
         if (!txt) continue
         const g = JSON.parse(txt)
-        const answerText = String(g?.answer ?? '').trim()
+        const answerText = formatMoneyInAiText(String(g?.answer ?? '').trim())
         if (!answerText) continue
         const gIntent = ['draft_transaction', 'pre_spend_check', 'insight', 'education', 'navigate'].includes(g?.intent)
           ? String(g.intent)
@@ -1110,17 +1198,33 @@ export async function aiChat(
     const langDir = en
       ? 'Respond in crisp, friendly English for Gen Z. Zero em-dashes, zero academic citations.'
       : 'Jawab dalam Bahasa Indonesia santai-cerdas untuk Gen Z. Dilarang pakai em-dash, langsung ke inti berdasarkan angka asli user.'
+    const cur = user.base_currency
+    const walletsCtx = snap.accounts.map((a) => ({
+      ...a,
+      balance_formatted: formatMoneySimple(a.balance_minor, a.currency),
+    }))
     const bucketsCtx = VALID_BUCKETS.map((b) => {
       const lim = snap.bucketLimits.get(b) ?? 0
       const sp = snap.bucketSpent.get(b) ?? 0
-      return { bucket: b, limit_minor: lim, spent_minor: sp, remaining_minor: lim - sp }
+      return {
+        bucket: b,
+        limit_minor: lim,
+        spent_minor: sp,
+        remaining_minor: lim - sp,
+        limit_formatted: formatMoneySimple(lim, cur),
+        spent_formatted: formatMoneySimple(sp, cur),
+        remaining_formatted: formatMoneySimple(lim - sp, cur),
+      }
     })
     const sysText = `You are KasKu's full AI financial assistant. ${langDir}
-Today: ${snap.today} (month ${snap.month}). Base currency: ${user.base_currency}.
-Wallets: ${JSON.stringify(snap.accounts)}
+CRITICAL FORMATTING: ALWAYS format every money number with thousand separators (IDR: "Rp 1.160.000" using dots; USD/SGD/EUR: "$1,250.00" or "USD 1,250.00"). NEVER output raw unformatted digits like "1160000" or "Rp1160000".
+Today: ${snap.today} (month ${snap.month}). Base currency: ${cur}.
+Wallets: ${JSON.stringify(walletsCtx)}
 Categories: ${JSON.stringify(snap.cats)}
 4-Bucket Budgets: ${JSON.stringify(bucketsCtx)}
-Totals: income=${snap.monthIncome}, expense=${snap.monthExpense}, top=${JSON.stringify(snap.topCats)}, recurring=${JSON.stringify(snap.recItems)}, cooling_saved=${snap.coolingSaved}.
+Debts: total_remaining=${formatMoneySimple(snap.debtsTotal, cur)}, monthly_installments=${formatMoneySimple(snap.debtsMonthly, cur)}
+Totals: income=${formatMoneySimple(snap.monthIncome, cur)}, expense=${formatMoneySimple(snap.monthExpense, cur)}, top=${JSON.stringify(snap.topCats.map((t) => ({ name: t.name, total_formatted: formatMoneySimple(t.total_minor, cur) })))}, recurring=${JSON.stringify(snap.recItems)}, cooling_saved=${formatMoneySimple(snap.coolingSaved, cur)}.
+Recent Transactions: ${JSON.stringify(snap.recentTxs)}
 Return STRICT JSON only:
 {"reply":"string","highlights":[{"label":"string","value":"string","tone":"neutral"|"pos"|"warn"|"neg"}],"actions":[{"label":"string","route":"valid","bucket":"optional"}],"suggested_followups":["q1","q2"],"draft":null}`
     for (const model of GEMINI_MODELS) {
@@ -1146,7 +1250,7 @@ Return STRICT JSON only:
         const txt = extractGeminiText(await resp.json())
         if (!txt) continue
         const parsed = JSON.parse(txt)
-        const reply = String(parsed?.reply ?? '').trim()
+        const reply = formatMoneyInAiText(String(parsed?.reply ?? '').trim())
         if (!reply) continue
         const actions = sanitizeActions(parsed?.actions, en)
         const highlights = Array.isArray(parsed?.highlights)
@@ -1155,7 +1259,7 @@ Return STRICT JSON only:
               .filter((h: any) => h?.label && h?.value)
               .map((h: any) => ({
                 label: String(h.label).trim(),
-                value: String(h.value).trim(),
+                value: formatMoneyInAiText(String(h.value).trim()),
                 tone: ['pos', 'warn', 'neg'].includes(h.tone) ? h.tone : 'neutral',
               }))
           : []

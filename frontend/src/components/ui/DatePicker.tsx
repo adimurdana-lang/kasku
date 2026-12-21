@@ -258,7 +258,7 @@ export function DatePicker({
                   aria-pressed={isSelected}
                   className={`h-8 rounded-[8px] text-[12.5px] font-mono-num border cursor-pointer transition-colors ${
                     isSelected
-                      ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)] font-bold'
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)] font-bold'
                       : isToday
                       ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] border-[var(--accent-primary-border)] font-bold'
                       : c.inMonth

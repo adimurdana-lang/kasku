@@ -153,15 +153,15 @@ export function CategoriesPage({ categories, onRefresh }: Props) {
       <div data-tour="cat-list" className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div className="surface-card p-6 flex flex-col gap-4 overflow-visible">
           <h2 className="text-base font-bold">{bi('Pengeluaran', 'Expenses')}</h2>
-          <ul className="list-none p-0 divide-y divide-[var(--border-hairline)]">
+          <ul className="list-none p-0 m-0 divide-y divide-[var(--border-hairline)]">
             {active
               .filter((c) => c.kind === 'expense')
               .map((c) => {
                 const label = localizeCategoryName(c.name, lang)
                 return (
-                  <li key={c.id} className="py-3 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-6 shrink-0">
+                  <li key={c.id} className="py-3 min-h-[52px] flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="flex items-center justify-center shrink-0">
                         <ColorSwatchPicker
                           compact
                           value={c.color}
@@ -169,14 +169,14 @@ export function CategoriesPage({ categories, onRefresh }: Props) {
                           ariaLabel={bi(`Ubah warna ${label}`, `Change color for ${label}`)}
                         />
                       </div>
-                      <span className="font-medium text-sm truncate">{label}</span>
+                      <span className="font-medium text-sm leading-5 truncate">{label}</span>
                       {c.bucket && (
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-[7px] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] shrink-0">
+                        <span className="inline-flex items-center leading-none text-[11px] font-semibold px-2 py-1 rounded-[7px] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] shrink-0">
                           {bucketMeta[c.bucket].short}
                         </span>
                       )}
                     </div>
-                    <button type="button" className="btn btn-ghost btn-icon md:min-h-[34px] md:w-[34px]" onClick={() => setConfirmCat(c)} aria-label={bi(`Hapus kategori ${label}`, `Delete category ${label}`)}>
+                    <button type="button" className="btn btn-ghost btn-icon shrink-0 md:min-h-[34px] md:w-[34px]" onClick={() => setConfirmCat(c)} aria-label={bi(`Hapus kategori ${label}`, `Delete category ${label}`)}>
                       <Trash2 size={14} />
                     </button>
                   </li>
@@ -187,15 +187,15 @@ export function CategoriesPage({ categories, onRefresh }: Props) {
 
         <div className="surface-card p-6 flex flex-col gap-4 overflow-visible">
           <h2 className="text-base font-bold">{bi('Pemasukan', 'Income')}</h2>
-          <ul className="list-none p-0 divide-y divide-[var(--border-hairline)]">
+          <ul className="list-none p-0 m-0 divide-y divide-[var(--border-hairline)]">
             {active
               .filter((c) => c.kind === 'income')
               .map((c) => {
                 const label = localizeCategoryName(c.name, lang)
                 return (
-                  <li key={c.id} className="py-3 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-6 shrink-0">
+                  <li key={c.id} className="py-3 min-h-[52px] flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="flex items-center justify-center shrink-0">
                         <ColorSwatchPicker
                           compact
                           value={c.color}
@@ -203,9 +203,9 @@ export function CategoriesPage({ categories, onRefresh }: Props) {
                           ariaLabel={bi(`Ubah warna ${label}`, `Change color for ${label}`)}
                         />
                       </div>
-                      <span className="font-medium text-sm truncate">{label}</span>
+                      <span className="font-medium text-sm leading-5 truncate">{label}</span>
                     </div>
-                    <button type="button" className="btn btn-ghost btn-icon md:min-h-[34px] md:w-[34px]" onClick={() => setConfirmCat(c)} aria-label={bi(`Hapus kategori ${label}`, `Delete category ${label}`)}>
+                    <button type="button" className="btn btn-ghost btn-icon shrink-0 md:min-h-[34px] md:w-[34px]" onClick={() => setConfirmCat(c)} aria-label={bi(`Hapus kategori ${label}`, `Delete category ${label}`)}>
                       <Trash2 size={14} />
                     </button>
                   </li>

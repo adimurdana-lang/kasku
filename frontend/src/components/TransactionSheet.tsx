@@ -520,7 +520,7 @@ export function TransactionSheet({
                       onClick={() => setAdminFee(p.val)}
                       className={`text-[11.5px] font-semibold font-mono-num px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
                         active
-                          ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)]'
+                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
                           : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
@@ -795,7 +795,7 @@ export function TransactionSheet({
                   onClick={() => setWorthIt((prev) => (prev === opt.id ? '' : opt.id))}
                   className={`min-h-[38px] rounded-[10px] border text-xs font-semibold cursor-pointer transition-colors ${
                     worthIt === opt.id
-                      ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)]'
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
                       : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
                   }`}
                 >

@@ -999,7 +999,7 @@ export function SettingsPage({
                   value={geminiInput}
                   onChange={(e) => setGeminiInput(e.target.value)}
                   placeholder="AIza..."
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[10px] bg-white/10 border border-white/20 text-white text-sm font-mono-num placeholder:text-white/45 focus:outline-none focus:border-[#93B4FF]"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[10px] bg-white/10 border border-white/20 text-white text-sm font-mono-num placeholder:text-white/60 focus:outline-none focus:border-[#93B4FF]"
                 />
               </div>
 

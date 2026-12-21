@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { Sparkles, X, ArrowUpRight, Cpu } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Sparkles, X, ArrowUpRight, Cpu, Maximize2, Minimize2 } from 'lucide-react'
 import type { Account, BucketKey, Category, PageRoute, SummaryResponse, Transaction } from '../types'
 import { usePreferences } from '../lib/preferences'
 import { AiPromptBar } from './AiPromptBar'
@@ -42,6 +42,7 @@ export function FloatingAiWidget({
   const { bi } = usePreferences()
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
     if (!registerHotkey) return
@@ -86,87 +87,107 @@ export function FloatingAiWidget({
         <section
           role="dialog"
           aria-label={bi('Asisten AI mengambang', 'Floating AI assistant')}
-          className="kasku-popover-up fixed right-3.5 sm:right-5 bottom-[132px] md:bottom-[70px] z-40 w-[min(430px,calc(100vw-1.75rem))] max-h-[min(78dvh,600px)] overflow-y-auto surface-card p-4 sm:p-5 shadow-[var(--shadow-float)] border-[var(--border-strong)]"
+          className={`kasku-popover-up fixed right-3 sm:right-5 bottom-[132px] md:bottom-[70px] z-40 flex flex-col overflow-hidden surface-card shadow-[var(--shadow-float)] border-[var(--border-strong)] max-w-[calc(100vw-1.5rem)] transition-[width,height] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            expanded
+              ? 'w-[min(520px,calc(100vw-1.5rem))] h-[min(86dvh,820px)] max-h-[calc(100dvh-144px)] md:max-h-[calc(100dvh-86px)]'
+              : 'w-[min(440px,calc(100vw-1.5rem))] h-[min(78dvh,640px)] max-h-[calc(100dvh-144px)] md:max-h-[calc(100dvh-86px)]'
+          }`}
           style={{ transformOrigin: 'bottom right' }}
         >
-          <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border-hairline)]">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <KasKuMascot mood={geminiEnabled ? 'happy' : 'calm'} size={28} />
-              <div className="min-w-0">
-                <div className="text-[13.5px] font-bold text-[var(--ink-primary)] leading-tight truncate">
-                  {bi('Asisten AI KasKu', 'KasKu AI Assistant')}
+          {/* Sticky Top Header */}
+          <div className="shrink-0 px-4 pt-4 pb-3 border-b border-[var(--border-hairline)] flex flex-col gap-3 bg-[var(--bg-surface)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <KasKuMascot mood={geminiEnabled ? 'happy' : 'calm'} size={28} />
+                <div className="min-w-0">
+                  <div className="text-[13.5px] font-bold text-[var(--ink-primary)] leading-tight truncate">
+                    {bi('Asisten AI KasKu', 'KasKu AI Assistant')}
+                  </div>
+                  <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-muted)] mt-0.5">
+                    <Cpu size={11} className={geminiEnabled ? 'text-[var(--accent-primary)]' : ''} aria-hidden="true" />
+                    <span>{geminiEnabled ? 'Gemini 3.5 Flash Lite' : bi('Mode Lokal Offline', 'Local Offline Engine')}</span>
+                  </div>
                 </div>
-                <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-muted)] mt-0.5">
-                  <Cpu size={11} className={geminiEnabled ? 'text-[var(--accent-primary)]' : ''} aria-hidden="true" />
-                  <span>{geminiEnabled ? 'Gemini 3.5 Flash Lite' : bi('Mode Lokal Offline', 'Local Offline Engine')}</span>
-                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setExpanded((v) => !v)}
+                  title={expanded ? bi('Perkecil jendela AI', 'Compact AI window') : bi('Perbesar sampai 86% layar', 'Expand up to 86% height')}
+                  aria-label={expanded ? bi('Perkecil jendela AI', 'Compact AI window') : bi('Perbesar jendela AI', 'Expand AI window')}
+                  className="w-8 h-8 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-secondary)] border-0 flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  {expanded ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenChange(false)}
+                  aria-label={bi('Tutup Asisten AI', 'Close AI Assistant')}
+                  className="w-8 h-8 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-secondary)] border-0 flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div
+              role="tablist"
+              aria-label={bi('Mode Asisten AI', 'AI Assistant Mode')}
+              className="grid grid-cols-2 gap-1.5 p-1 rounded-[12px] bg-[var(--bg-seg-track)]"
+            >
               <button
                 type="button"
-                onClick={() => onOpenChange(false)}
-                aria-label={bi('Tutup Asisten AI', 'Close AI Assistant')}
-                className="w-8 h-8 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-secondary)] border-0 flex items-center justify-center cursor-pointer transition-colors"
+                role="tab"
+                aria-selected="true"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[34px] rounded-[9px] text-[11.5px] font-semibold bg-[var(--seg-active-bg)] text-[var(--seg-active-text)] shadow-[var(--shadow-card)] border-0 cursor-default"
               >
-                <X size={15} aria-hidden="true" />
+                <Sparkles size={12} aria-hidden="true" />
+                <span>{bi('Mode Sat-Set', 'Quick Mode')}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+                onClick={() => {
+                  onOpenChange(false)
+                  onOpenFullChat()
+                }}
+                className="inline-flex items-center justify-center gap-1 min-h-[34px] rounded-[9px] text-[11.5px] font-semibold text-[var(--seg-text)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-surface)]/70 border-0 cursor-pointer transition-colors"
+              >
+                <span className="truncate">{bi('Chat Lengkap', 'Full Chat')}</span>
+                <ArrowUpRight size={12} className="shrink-0" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div
-            role="tablist"
-            aria-label={bi('Mode Asisten AI', 'AI Assistant Mode')}
-            className="grid grid-cols-2 gap-1.5 p-1 rounded-[12px] bg-[var(--bg-seg-track)] mb-3.5"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected="true"
-              className="inline-flex items-center justify-center gap-1.5 min-h-[34px] rounded-[9px] text-[11.5px] font-semibold bg-[var(--seg-active-bg)] text-[var(--seg-active-text)] shadow-[var(--shadow-card)] border-0 cursor-default"
-            >
-              <Sparkles size={12} aria-hidden="true" />
-              <span>{bi('Mode Sat-Set', 'Quick Mode')}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected="false"
-              onClick={() => {
+          {/* Scrollable Chat Thread + Pinned Bottom Composer */}
+          <div className="flex-1 min-h-0 flex flex-col p-3.5 sm:p-4">
+            <AiPromptBar
+              accounts={accounts}
+              categories={categories}
+              transactions={transactions}
+              summary={summary}
+              baseCurrency={baseCurrency}
+              geminiEnabled={geminiEnabled}
+              onRefreshAll={onRefreshAll}
+              onEditDraft={(d) => {
                 onOpenChange(false)
-                onOpenFullChat()
+                onEditDraft(d)
               }}
-              className="inline-flex items-center justify-center gap-1 min-h-[34px] rounded-[9px] text-[11.5px] font-semibold text-[var(--seg-text)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-surface)]/70 border-0 cursor-pointer transition-colors"
-            >
-              <span className="truncate">{bi('Chat Lengkap', 'Full Chat')}</span>
-              <ArrowUpRight size={12} className="shrink-0" aria-hidden="true" />
-            </button>
+              onNavigate={(r, b) => {
+                onOpenChange(false)
+                onNavigate(r, b)
+              }}
+              onOpenFullChat={(p) => {
+                onOpenChange(false)
+                onOpenFullChat(p)
+              }}
+              variant="inline"
+              fillHeight
+              onDone={() => onOpenChange(false)}
+            />
           </div>
-
-          <AiPromptBar
-            accounts={accounts}
-            categories={categories}
-            transactions={transactions}
-            summary={summary}
-            baseCurrency={baseCurrency}
-            geminiEnabled={geminiEnabled}
-            onRefreshAll={onRefreshAll}
-            onEditDraft={(d) => {
-              onOpenChange(false)
-              onEditDraft(d)
-            }}
-            onNavigate={(r, b) => {
-              onOpenChange(false)
-              onNavigate(r, b)
-            }}
-            onOpenFullChat={(p) => {
-              onOpenChange(false)
-              onOpenFullChat(p)
-            }}
-            variant="inline"
-            onDone={() => onOpenChange(false)}
-          />
         </section>
       )}
 
