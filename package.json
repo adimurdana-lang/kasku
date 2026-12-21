@@ -1,0 +1,29 @@
+{
+  "name": "kasku",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev:server": "tsx watch server/dev.ts",
+    "dev:frontend": "npm --prefix frontend run dev -- --host localhost --port 5173",
+    "build": "npm --prefix frontend run build",
+    "typecheck": "tsc --noEmit && npm --prefix frontend run build",
+    "test": "vitest run",
+    "db:init": "tsx server/scripts/init-db.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@libsql/client": "^0.18.0",
+    "dotenv": "^16.4.7",
+    "hono": "^4.13.27"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.7.2",
+    "vitest": "^3.1.4"
+  }
+}

@@ -1,0 +1,1239 @@
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  LayoutDashboard,
+  ArrowLeftRight,
+  Wallet,
+  Tags,
+  Target,
+  Repeat,
+  Clock,
+  ChevronRight,
+  Plus,
+  LogOut,
+  Menu,
+  X,
+  Eye,
+  EyeOff,
+  Settings,
+  Search,
+  Bell,
+  Sun,
+  Moon,
+  BookOpen,
+  BookMarked,
+  Sparkles,
+  CreditCard,
+  ShieldCheck,
+  ArrowUp,
+  HelpCircle,
+  BarChart3,
+  Languages,
+} from 'lucide-react'
+import type { PageRoute, User } from '../types'
+import { usePreferences, type Lang } from '../lib/preferences'
+import { MonthPicker } from './ui/MonthPicker'
+import { KasKuLogo } from './KasKuLogo'
+
+export interface ShellAlertItem {
+  id: string
+  title: string
+  detail: string
+  tone: 'warn' | 'info' | 'neg'
+  target: PageRoute
+}
+
+interface AppShellProps {
+  user: User
+  route: PageRoute
+  pageTitle: string
+  month: string
+  onMonthChange: (m: string) => void
+  onNavigate: (r: PageRoute) => void
+  onOpenNewTx: () => void
+  onOpenQuickCapture: () => void
+  onSearchSubmit: (q: string) => void
+  onLogout: () => void
+  privacyMode: boolean
+  onTogglePrivacy: () => void
+  txCount?: number
+  overBudgetCount?: number
+  coolingWaitingCount?: number
+  debtsCount?: number
+  alerts?: ShellAlertItem[]
+  onStartTour?: () => void
+  footerSlot?: ReactNode
+  children: ReactNode
+}
+
+const FIN_ROUTES: PageRoute[] = ['transactions', 'accounts', 'categories', 'reports']
+const PLAN_ROUTES: PageRoute[] = ['budgets', 'recurring', 'debts', 'cooling']
+
+function formatLiveTimestamp(d: Date, lang: Lang): string {
+  const locale = lang === 'en' ? 'en-US' : 'id-ID'
+  const timeStr = d.toLocaleTimeString(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+  const dateStr = d.toLocaleDateString(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+  return lang === 'en' ? `${timeStr} on ${dateStr}` : `${timeStr} pada ${dateStr}`
+}
+
+export function AppShell({
+  user,
+  route,
+  pageTitle,
+  month,
+  onMonthChange,
+  onNavigate,
+  onOpenNewTx,
+  onOpenQuickCapture,
+  onSearchSubmit,
+  onLogout,
+  privacyMode,
+  onTogglePrivacy,
+  txCount = 0,
+  overBudgetCount = 0,
+  coolingWaitingCount = 0,
+  debtsCount = 0,
+  alerts = [],
+  onStartTour,
+  footerSlot,
+  children,
+}: AppShellProps) {
+  const { lang, theme, toggleLang, isDark, toggleTheme, bi } = usePreferences()
+  const [finOpen, setFinOpen] = useState(true)
+  const [planOpen, setPlanOpen] = useState(true)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [bellOpen, setBellOpen] = useState(false)
+  const [searchText, setSearchText] = useState('')
+  const [nowText, setNowText] = useState(() => formatLiveTimestamp(new Date(), lang))
+  const mainRef = useRef<HTMLElement>(null)
+  const bellRef = useRef<HTMLDivElement>(null)
+  const navRef = useRef<HTMLElement>(null)
+  const navItemRefs = useRef<Partial<Record<PageRoute, HTMLButtonElement | null>>>({})
+  const topBarRef = useRef<HTMLDivElement>(null)
+  const railWrapRef = useRef<HTMLDivElement>(null)
+  const railTrackRef = useRef<HTMLDivElement>(null)
+  const railFillRef = useRef<HTMLDivElement>(null)
+  const pctTextRef = useRef<HTMLSpanElement>(null)
+  const pillRef = useRef<HTMLSpanElement>(null)
+  const prevGroupRef = useRef({ finOpen, planOpen })
+  const draggingRailRef = useRef(false)
+  const finCollapseRef = useRef<HTMLDivElement>(null)
+  const planCollapseRef = useRef<HTMLDivElement>(null)
+  const inFin = FIN_ROUTES.includes(route)
+  const inPlan = PLAN_ROUTES.includes(route)
+  const activeHiddenInGroup = (inFin && !finOpen) || (inPlan && !planOpen)
+  const [showScrollTop, setShowScrollTop] = useState(false)
+  const [nearBottom, setNearBottom] = useState(false)
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 })
+    if (window.scrollY > 0) window.scrollTo({ top: 0 })
+    if (topBarRef.current) {
+      topBarRef.current.style.transform = 'scaleX(0)'
+      topBarRef.current.style.opacity = '0'
+    }
+    if (railFillRef.current) railFillRef.current.style.transform = 'scaleY(0)'
+    if (pctTextRef.current) {
+      pctTextRef.current.textContent = '0%'
+      pctTextRef.current.style.color = 'var(--ink-muted)'
+    }
+    setShowScrollTop(false)
+    setNearBottom(false)
+  }, [route])
+
+  useLayoutEffect(() => {
+    let rafId = 0
+    let stopTimer = 0
+    const groupChanged =
+      prevGroupRef.current.finOpen !== finOpen ||
+      prevGroupRef.current.planOpen !== planOpen
+    prevGroupRef.current = { finOpen, planOpen }
+
+    const placePill = (liveRect = false) => {
+      const pillEl = pillRef.current
+      const navEl = navRef.current
+      const btnEl = navItemRefs.current[route]
+      if (!pillEl) return
+      if (!navEl || !btnEl || !sidebarOpen || activeHiddenInGroup) {
+        pillEl.style.opacity = '0'
+        return
+      }
+      let left = 0
+      let top = 0
+      if (liveRect) {
+        const navRect = navEl.getBoundingClientRect()
+        const btnRect = btnEl.getBoundingClientRect()
+        left = btnRect.left - navRect.left + navEl.scrollLeft
+        top = btnRect.top - navRect.top + navEl.scrollTop
+      } else {
+        let node: HTMLElement | null = btnEl
+        while (node && node !== navEl) {
+          left += node.offsetLeft
+          top += node.offsetTop
+          node = node.offsetParent as HTMLElement | null
+        }
+      }
+      const width = btnEl.offsetWidth
+      const height = btnEl.offsetHeight
+      if (height === 0 || width === 0) {
+        pillEl.style.opacity = '0'
+        return
+      }
+      pillEl.style.transform = `translate3d(${left}px, ${top}px, 0)`
+      pillEl.style.width = `${width}px`
+      pillEl.style.height = `${height}px`
+      pillEl.style.opacity = '1'
+    }
+
+    const stopSync = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId)
+        rafId = 0
+      }
+      if (stopTimer) {
+        window.clearTimeout(stopTimer)
+        stopTimer = 0
+      }
+      pillRef.current?.removeAttribute('data-syncing')
+    }
+
+    if (groupChanged && !activeHiddenInGroup) {
+      pillRef.current?.setAttribute('data-syncing', 'true')
+      const tick = () => {
+        placePill(true)
+        rafId = window.requestAnimationFrame(tick)
+      }
+      tick()
+      stopTimer = window.setTimeout(() => {
+        stopSync()
+        placePill(false)
+      }, 210)
+    } else {
+      pillRef.current?.removeAttribute('data-syncing')
+      placePill(false)
+    }
+
+    const onTransitionEnd = (e: TransitionEvent) => {
+      if (e.propertyName === 'grid-template-rows') {
+        stopSync()
+        placePill(false)
+      }
+    }
+    const onResize = () => placePill(false)
+    const finEl = finCollapseRef.current
+    const planEl = planCollapseRef.current
+    finEl?.addEventListener('transitionend', onTransitionEnd)
+    planEl?.addEventListener('transitionend', onTransitionEnd)
+    window.addEventListener('resize', onResize)
+    return () => {
+      stopSync()
+      finEl?.removeEventListener('transitionend', onTransitionEnd)
+      planEl?.removeEventListener('transitionend', onTransitionEnd)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [route, finOpen, planOpen, sidebarOpen, activeHiddenInGroup, user.is_admin])
+
+  useEffect(() => {
+    const mainEl = mainRef.current
+    let raf = 0
+    const syncScroll = () => {
+      raf = 0
+      const useWindow = window.innerWidth < 768
+      const top = useWindow ? window.scrollY : (mainEl?.scrollTop || 0)
+      const max = useWindow
+        ? Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+        : Math.max(0, (mainEl?.scrollHeight || 0) - (mainEl?.clientHeight || 0))
+      const scrollable = max > 12
+      const ratio = scrollable ? Math.min(1, Math.max(0, top / max)) : 0
+      const pct = Math.round(ratio * 100)
+
+      if (topBarRef.current) {
+        topBarRef.current.style.transform = `scaleX(${ratio})`
+        topBarRef.current.style.opacity = ratio > 0.01 ? '1' : '0'
+      }
+      if (railFillRef.current) {
+        railFillRef.current.style.transform = `scaleY(${ratio})`
+      }
+      if (railWrapRef.current) {
+        railWrapRef.current.style.opacity = scrollable ? (ratio > 0.01 || draggingRailRef.current ? '1' : '0.62') : '0'
+        railWrapRef.current.style.pointerEvents = scrollable ? 'auto' : 'none'
+      }
+      if (pctTextRef.current) {
+        pctTextRef.current.textContent = `${pct}%`
+        pctTextRef.current.style.color = pct >= 98 ? 'var(--pos-text)' : 'var(--ink-muted)'
+      }
+
+      const nextTop = top > 180
+      setShowScrollTop((prev) => (prev === nextTop ? prev : nextTop))
+      const nextNear = max > 140 && top >= max - 48
+      setNearBottom((prev) => (prev === nextNear ? prev : nextNear))
+    }
+
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(syncScroll)
+    }
+
+    mainEl?.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    const settleId = window.setTimeout(syncScroll, 180)
+    syncScroll()
+    return () => {
+      mainEl?.removeEventListener('scroll', onScroll)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      window.clearTimeout(settleId)
+      if (raf) window.cancelAnimationFrame(raf)
+    }
+  }, [route])
+
+  const scrollToRailClientY = (clientY: number) => {
+    const track = railTrackRef.current
+    const mainEl = mainRef.current
+    if (!track || !mainEl) return
+    const rect = track.getBoundingClientRect()
+    if (rect.height <= 0) return
+    const ratio = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height))
+    const max = Math.max(0, mainEl.scrollHeight - mainEl.clientHeight)
+    mainEl.scrollTop = ratio * max
+  }
+
+  const scrollToTop = () => {
+    mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const bindNavRef = (id: PageRoute) => (el: HTMLButtonElement | null) => {
+    navItemRefs.current[id] = el
+  }
+
+  useEffect(() => {
+    setNowText(formatLiveTimestamp(new Date(), lang))
+    const id = window.setInterval(() => setNowText(formatLiveTimestamp(new Date(), lang)), 60_000)
+    return () => window.clearInterval(id)
+  }, [lang])
+
+  useEffect(() => {
+    if (!drawerOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawerOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [drawerOpen])
+
+  useEffect(() => {
+    if (!bellOpen) return
+    const onClick = (e: MouseEvent) => {
+      if (bellRef.current && !bellRef.current.contains(e.target as Node)) {
+        setBellOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBellOpen(false)
+    }
+    document.addEventListener('mousedown', onClick)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onClick)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [bellOpen])
+
+  const navigate = (r: PageRoute) => {
+    onNavigate(r)
+    setDrawerOpen(false)
+    setBellOpen(false)
+  }
+
+  const handleSearch = (e: FormEvent) => {
+    e.preventDefault()
+    onSearchSubmit(searchText.trim())
+  }
+
+  return (
+    <div
+      className={`min-h-dvh md:h-dvh md:overflow-hidden flex flex-col md:flex-row bg-[var(--bg-canvas)] ${
+        privacyMode ? 'privacy-on' : ''
+      }`}
+    >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn btn-primary"
+      >
+        {bi('Langsung ke konten utama', 'Skip to main content')}
+      </a>
+
+      {/* Core 2.0 Left Sidebar on theme-aware shell surface (smooth desktop collapse, drawer < lg) */}
+      <aside
+        aria-label={bi('Sidebar navigasi', 'Navigation sidebar')}
+        aria-hidden={!sidebarOpen}
+        {...(!sidebarOpen ? ({ inert: '' } as Record<string, string>) : {})}
+        className={`sidebar-shell hidden lg:flex lg:flex-col lg:shrink-0 lg:h-full bg-[var(--bg-shell)] overflow-hidden ${
+          sidebarOpen
+            ? 'lg:w-[248px] opacity-100 border-r border-[var(--border-hairline)]'
+            : 'lg:w-0 opacity-0 border-r border-transparent pointer-events-none'
+        }`}
+      >
+        <div
+          className={`sidebar-inner w-[248px] h-full flex flex-col px-4 py-5 ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-3'
+          }`}
+        >
+          {/* Brand lockup (aligned vertically with top header) */}
+          <div className="flex items-center justify-between gap-2 px-1.5 min-h-[38px] mb-6 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate('overview')}
+              className="flex items-center gap-2.5 min-w-0 bg-transparent border-0 p-0 cursor-pointer text-left group"
+            >
+              <KasKuLogo size={32} className="transition-transform duration-150 group-hover:scale-105" />
+              <div className="font-bold text-[19px] leading-none tracking-[-0.03em] text-[var(--ink-primary)]">
+                KasKu
+              </div>
+            </button>
+          </div>
+
+          {/* Core 2.0 Collapsible Navigation Tree with zero-rerender gliding active pill */}
+          <nav ref={navRef} aria-label={bi('Navigasi utama', 'Main navigation')} className="sidebar-pill-nav relative flex-1 overflow-y-auto space-y-2 pr-1">
+            <span
+              ref={pillRef}
+              aria-hidden="true"
+              className="sidebar-active-pill"
+              style={{ opacity: 0 }}
+            />
+            <div>
+              <div className="sidebar-section-label">{bi('Utama', 'Main')}</div>
+              <button
+                ref={bindNavRef('overview')}
+                type="button"
+                className="nav-link relative z-10"
+                aria-current={route === 'overview' ? 'page' : undefined}
+                onClick={() => navigate('overview')}
+              >
+                <span className="flex items-center gap-2.5">
+                  <LayoutDashboard size={17} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Overview</span>
+                </span>
+              </button>
+            </div>
+
+            {/* Group: Keuangan / Finance */}
+            <div className="pt-2">
+              <div className="sidebar-section-label">{bi('Keuangan', 'Finance')}</div>
+              <button
+                type="button"
+                className={`nav-link relative z-10 font-semibold ${
+                  inFin && !finOpen
+                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                    : 'text-[var(--ink-primary)]'
+                }`}
+                aria-expanded={finOpen}
+                aria-controls="nav-group-finance"
+                onClick={() => setFinOpen((v) => !v)}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Wallet size={17} strokeWidth={1.85} aria-hidden="true" />
+                  <span>{bi('Keuangan', 'Finance')}</span>
+                  {inFin && !finOpen && (
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)] shrink-0"
+                    />
+                  )}
+                </span>
+                <ChevronRight
+                  size={15}
+                  aria-hidden="true"
+                  className={`transition-transform duration-180 ease-out ${
+                    finOpen
+                      ? 'rotate-90 text-[var(--ink-primary)]'
+                      : inFin
+                      ? 'text-[var(--accent-primary)]'
+                      : 'text-[var(--ink-muted)]'
+                  }`}
+                />
+              </button>
+              <div id="nav-group-finance" ref={finCollapseRef} className="tree-collapse relative z-10" data-open={finOpen}>
+                <div className="tree-collapse-inner">
+                  <ul className="tree-list mt-1.5 mb-1 space-y-1.5 list-none py-0 pr-0 pl-4">
+                    <li className="tree-item">
+                      <button
+                        ref={bindNavRef('transactions')}
+                        type="button"
+                        className="nav-link relative z-10"
+                        aria-current={route === 'transactions' ? 'page' : undefined}
+                        onClick={() => navigate('transactions')}
+                      >
+                        <span>{bi('Transaksi', 'Transactions')}</span>
+                        {txCount > 0 && (
+                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] leading-none">
+                            {txCount}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                    <li className="tree-item">
+                      <button
+                        ref={bindNavRef('accounts')}
+                        type="button"
+                        className="nav-link relative z-10"
+                        aria-current={route === 'accounts' ? 'page' : undefined}
+                        onClick={() => navigate('accounts')}
+                      >
+                        <span>{bi('Dompet & Kurs', 'Wallets & FX')}</span>
+                      </button>
+                    </li>
+                    <li className="tree-item">
+                      <button
+                        ref={bindNavRef('categories')}
+                        type="button"
+                        className="nav-link relative z-10"
+                        aria-current={route === 'categories' ? 'page' : undefined}
+                        onClick={() => navigate('categories')}
+                      >
+                        <span>{bi('Kategori', 'Categories')}</span>
+                      </button>
+                    </li>
+                    <li className="tree-item">
+                      <button
+                        ref={bindNavRef('reports')}
+                        type="button"
+                        className="nav-link relative z-10"
+                        aria-current={route === 'reports' ? 'page' : undefined}
+                        onClick={() => navigate('reports')}
+                      >
+                        <span>{bi('Laporan', 'Reports')}</span>
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            {/* Group: Perencanaan / Planning */}
+            <div className="pt-2">
+              <div className="sidebar-section-label">{bi('Perencanaan', 'Planning')}</div>
+              <button
+                type="button"
+                className={`nav-link relative z-10 font-semibold ${
+                  inPlan && !planOpen
+                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                    : 'text-[var(--ink-primary)]'
+                }`}
+                aria-expanded={planOpen}
+                aria-controls="nav-group-plan"
+                onClick={() => setPlanOpen((v) => !v)}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Target size={17} strokeWidth={1.85} aria-hidden="true" />
+                  <span>{bi('Perencanaan', 'Planning')}</span>
+                  {inPlan && !planOpen && (
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)] shrink-0"
+                    />
+                  )}
+                </span>
+                <ChevronRight
+                  size={15}
+                  aria-hidden="true"
+                  className={`transition-transform duration-180 ease-out ${
+                    planOpen
+                      ? 'rotate-90 text-[var(--ink-primary)]'
+                      : inPlan
+                      ? 'text-[var(--accent-primary)]'
+                      : 'text-[var(--ink-muted)]'
+                  }`}
+                />
+              </button>
+              <div id="nav-group-plan" ref={planCollapseRef} className="tree-collapse relative z-10" data-open={planOpen}>
+                <div className="tree-collapse-inner">
+                  <ul className="tree-list mt-1.5 mb-1 space-y-1.5 list-none py-0 pr-0 pl-4">
+                    <li className="tree-item">
+                      <button
+                        ref={bindNavRef('budgets')}
+                        type="button"
+                        className="nav-link relative z-10"
+                        aria-current={route === 'budgets' ? 'page' : undefined}
+                        onClick={() => navigate('budgets')}
+                      >
+                        <span>{bi('Anggaran', 'Budgets')}</span>
+                        {overBudgetCount > 0 && (
+                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--neg-bar)] text-white leading-none">
+                            {overBudgetCount}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                    <li className="tree-item">
+                      <button
+                        ref={bindNavRef('recurring')}
+                        type="button"
+                        className="nav-link relative z-10"
+                        aria-current={route === 'recurring' ? 'page' : undefined}
+                        onClick={() => navigate('recurring')}
+                      >
+                        <span>{bi('Tagihan Rutin', 'Recurring')}</span>
+                      </button>
+                    </li>
+                    <li className="tree-item">
+                      <button
+                        ref={bindNavRef('debts')}
+                        type="button"
+                        className="nav-link relative z-10"
+                        aria-current={route === 'debts' ? 'page' : undefined}
+                        onClick={() => navigate('debts')}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span>{bi('Utang & Piutang', 'Debts & Splits')}</span>
+                        </span>
+                        {debtsCount > 0 && (
+                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--warn-bar)] text-white leading-none">
+                            {debtsCount}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                    <li className="tree-item">
+                      <button
+                        ref={bindNavRef('cooling')}
+                        type="button"
+                        className="nav-link relative z-10"
+                        aria-current={route === 'cooling' ? 'page' : undefined}
+                        onClick={() => navigate('cooling')}
+                      >
+                        <span>{bi('Tunggu 48 Jam', '48h Pause')}</span>
+                        {coolingWaitingCount > 0 && (
+                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--accent-primary)] text-white leading-none">
+                            {coolingWaitingCount}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            {/* Asisten AI & Lab Praktik */}
+            <div className="pt-2 space-y-1.5">
+              <div className="sidebar-section-label">{bi('Alat', 'Tools')}</div>
+              <button
+                ref={bindNavRef('ai')}
+                type="button"
+                className="nav-link relative z-10"
+                aria-current={route === 'ai' ? 'page' : undefined}
+                onClick={() => navigate('ai')}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Sparkles size={17} strokeWidth={1.85} aria-hidden="true" />
+                  <span>{bi('Asisten AI', 'AI Assistant')}</span>
+                </span>
+              </button>
+              <button
+                ref={bindNavRef('learn')}
+                type="button"
+                className="nav-link relative z-10"
+                aria-current={route === 'learn' ? 'page' : undefined}
+                onClick={() => navigate('learn')}
+              >
+                <span className="flex items-center gap-2.5">
+                  <BookOpen size={17} strokeWidth={1.85} aria-hidden="true" />
+                  <span>{bi('Lab Praktik', 'Practice Lab')}</span>
+                </span>
+              </button>
+              <button
+                ref={bindNavRef('manual')}
+                type="button"
+                className="nav-link relative z-10"
+                aria-current={route === 'manual' ? 'page' : undefined}
+                onClick={() => navigate('manual')}
+              >
+                <span className="flex items-center gap-2.5">
+                  <BookMarked size={17} strokeWidth={1.85} aria-hidden="true" />
+                  <span>{bi('Manual Book', 'Manual Book')}</span>
+                </span>
+              </button>
+            </div>
+
+            {/* Dedicated top-level Portal Admin (admin-only) & Pengaturan / Settings */}
+            <div className="pt-3 mt-3 border-t border-[var(--border-hairline)] space-y-1">
+              {user.is_admin && (
+                <button
+                  ref={bindNavRef('admin')}
+                  type="button"
+                  className="nav-link relative z-10"
+                  aria-current={route === 'admin' ? 'page' : undefined}
+                  onClick={() => navigate('admin')}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <ShieldCheck size={17} strokeWidth={1.85} aria-hidden="true" />
+                    <span>{bi('Portal Admin', 'Admin Portal')}</span>
+                  </span>
+                </button>
+              )}
+              <button
+                ref={bindNavRef('settings')}
+                type="button"
+                className="nav-link relative z-10"
+                aria-current={route === 'settings' ? 'page' : undefined}
+                onClick={() => navigate('settings')}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Settings size={17} strokeWidth={1.85} aria-hidden="true" />
+                  <span>{bi('Pengaturan', 'Settings')}</span>
+                </span>
+              </button>
+            </div>
+          </nav>
+
+          {/* Clean bottom user footer */}
+          <div className="pt-4 mt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 px-1 shrink-0">
+            <div className="min-w-0">
+              <div className="text-[12px] font-bold truncate text-[var(--ink-primary)]">
+                {user.name}
+              </div>
+              <div className="text-[11px] text-[var(--ink-muted)] truncate">
+                © 2026 KasKu • {user.base_currency}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon min-h-[34px] w-[34px]"
+              onClick={onLogout}
+              title={bi('Keluar', 'Sign out')}
+              aria-label={bi('Keluar', 'Sign out')}
+            >
+              <LogOut size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Panel — Top Navbar + Lightweigh ice-blue canvas */}
+      <div className="flex-1 min-w-0 md:h-full flex flex-col md:overflow-hidden" style={{ background: 'var(--bg-canvas-gradient)' }}>
+        {/* Top Navbar matching clean crisp opaque surface (zero GPU blur lag) */}
+        <header className="sticky top-0 z-20 shrink-0 bg-[var(--header-bg)] border-b border-[var(--border-hairline)] px-4 sm:px-7 py-3.5 flex items-center justify-between gap-3 relative">
+          {/* Left: Hamburger + Single page h1 (sm+) or compact brand mark (< sm) */}
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            {/* Desktop sidebar collapse hamburger (lg+) */}
+            <button
+              type="button"
+              className="hidden lg:inline-flex icon-square-btn"
+              onClick={() => setSidebarOpen((v) => !v)}
+              aria-expanded={sidebarOpen}
+              aria-label={sidebarOpen ? bi('Sembunyikan sidebar', 'Hide sidebar') : bi('Tampilkan sidebar', 'Show sidebar')}
+              title={sidebarOpen ? bi('Sembunyikan sidebar', 'Hide sidebar') : bi('Tampilkan sidebar', 'Show sidebar')}
+            >
+              <Menu size={18} aria-hidden="true" />
+            </button>
+
+            {/* Mobile & tablet portrait drawer hamburger (< lg) */}
+            <button
+              type="button"
+              data-tour="mob-menu-btn"
+              className="lg:hidden icon-square-btn"
+              onClick={() => setDrawerOpen((v) => !v)}
+              aria-expanded={drawerOpen}
+              aria-label={drawerOpen ? bi('Tutup menu navigasi', 'Close navigation menu') : bi('Buka menu navigasi', 'Open navigation menu')}
+            >
+              {drawerOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+            </button>
+
+            {/* Compact mobile brand mark (< sm); wordmark hidden on narrow phones (< 410px) so Des 26 never overlaps */}
+            <button
+              type="button"
+              onClick={() => navigate('overview')}
+              className="sm:hidden flex items-center gap-2 bg-transparent border-0 p-0 cursor-pointer shrink-0"
+              aria-label="KasKu Home"
+            >
+              <KasKuLogo size={32} />
+              <span className="hidden min-[410px]:inline font-bold text-[16px] leading-none tracking-[-0.03em] text-[var(--ink-primary)]">
+                KasKu
+              </span>
+            </button>
+
+            <div className="hidden sm:block min-w-0">
+              <h1 className="text-[18px] sm:text-[20px] font-bold leading-tight text-[var(--ink-primary)] m-0 truncate">
+                {pageTitle}
+              </h1>
+              <p className="text-[11px] sm:text-[12px] text-[var(--ink-muted)] m-0 mt-0.5 truncate">
+                {nowText}
+              </p>
+            </div>
+          </div>
+
+          {/* Right: Search, Period Pill, Lang, Theme, Bell (dot), Privacy Square, + Catat, Avatar */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Search Input */}
+            <form onSubmit={handleSearch} noValidate className="hidden xl:flex items-center relative w-[200px] focus-within:w-[244px] transition-[width] duration-200 ease-out">
+              <label htmlFor="top-nav-search" className="sr-only">
+                {bi('Cari transaksi', 'Search transactions')}
+              </label>
+              <input
+                id="top-nav-search"
+                type="search"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder={bi('Cari transaksi', 'Search transactions')}
+                className="w-full h-[38px] rounded-[8px] bg-[var(--bg-surface)] border border-[var(--border-strong)] pl-3 pr-9 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:outline-none focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-primary)]/15"
+              />
+              <button
+                type="submit"
+                aria-label={bi('Jalankan pencarian', 'Run search')}
+                className="absolute right-1.5 w-7 h-7 flex items-center justify-center bg-transparent border-0 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+              >
+                <Search size={15} aria-hidden="true" />
+              </button>
+            </form>
+
+            {/* Custom Branded Month Selector Pill (also compact on mobile) */}
+            <div>
+              <MonthPicker
+                id="top-nav-month"
+                value={month}
+                onChange={onMonthChange}
+                variant="pill"
+                align="right"
+                compactMobile
+                ariaLabel={bi('Pilih bulan laporan', 'Select report month')}
+              />
+            </div>
+
+            {/* Language Toggle Button (ID / EN) */}
+            <button
+              type="button"
+              onClick={(e) => toggleLang(e)}
+              className="hidden sm:inline-flex icon-square-btn w-auto px-2.5 text-[12px] font-bold tracking-wide overflow-hidden"
+              title={bi('Ganti bahasa ke English', 'Switch language to Bahasa Indonesia')}
+              aria-label={bi('Ganti bahasa ke English', 'Switch language to Bahasa Indonesia')}
+            >
+              <span key={lang} className="kasku-icon-swap">
+                {lang.toUpperCase()}
+              </span>
+            </button>
+
+            {/* Dark / Light Mode Toggle */}
+            <button
+              type="button"
+              className="icon-square-btn overflow-hidden"
+              onClick={(e) => toggleTheme(e)}
+              aria-pressed={isDark}
+              title={isDark ? bi('Mode terang', 'Light mode') : bi('Mode gelap', 'Dark mode')}
+              aria-label={isDark ? bi('Aktifkan mode terang', 'Switch to light mode') : bi('Aktifkan mode gelap', 'Switch to dark mode')}
+            >
+              <span key={theme} className="kasku-icon-swap">
+                {isDark ? <Sun size={17} strokeWidth={1.8} aria-hidden="true" /> : <Moon size={17} strokeWidth={1.8} aria-hidden="true" />}
+              </span>
+            </button>
+
+            {/* Guided Tour button */}
+            {onStartTour && (
+              <button
+                type="button"
+                className="hidden sm:inline-flex icon-square-btn"
+                onClick={onStartTour}
+                aria-label={bi('Mulai tur panduan', 'Start quick tour')}
+                title={bi('Tur panduan', 'Quick tour')}
+              >
+                <HelpCircle size={17} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+            )}
+
+            {/* Notification Bell Square Button with unread dot */}
+            <div className="relative" ref={bellRef}>
+              <button
+                type="button"
+                className="icon-square-btn"
+                onClick={() => setBellOpen((v) => !v)}
+                aria-expanded={bellOpen}
+                aria-label={bi('Notifikasi & pengingat', 'Notifications & alerts')}
+                title={bi('Notifikasi & pengingat', 'Notifications & alerts')}
+              >
+                <Bell size={17} strokeWidth={1.8} aria-hidden="true" />
+                {alerts.length > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-[7px] right-[8px] w-2 h-2 rounded-full bg-[var(--neg-bar)] ring-2 ring-[var(--bg-surface)]"
+                  />
+                )}
+              </button>
+
+              {bellOpen && (
+                <div
+                  role="dialog"
+                  aria-label={bi('Daftar notifikasi', 'Notifications list')}
+                  className="kasku-popover-enter absolute right-0 mt-2 w-[300px] sm:w-[320px] surface-card p-3.5 shadow-[var(--shadow-float)] border-[var(--border-strong)] z-40"
+                >
+                  <div className="flex items-center justify-between px-1 pb-2 mb-2 border-b border-[var(--border-hairline)]">
+                    <span className="text-[13px] font-bold text-[var(--ink-primary)]">
+                      {bi('Pengingat', 'Alerts')} ({alerts.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setBellOpen(false)}
+                      className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] bg-transparent border-0 cursor-pointer"
+                    >
+                      {bi('Tutup', 'Close')}
+                    </button>
+                  </div>
+                  {alerts.length === 0 ? (
+                    <p className="text-xs text-[var(--ink-muted)] px-1 py-3 m-0">
+                      {bi('Aman, belum ada pengingat baru.', 'All clear, no new alerts.')}
+                    </p>
+                  ) : (
+                    <ul className="list-none p-0 m-0 space-y-1.5 max-h-[260px] overflow-y-auto">
+                      {alerts.map((al) => (
+                        <li key={al.id}>
+                          <button
+                            type="button"
+                            onClick={() => navigate(al.target)}
+                            className="w-full text-left p-2.5 rounded-[8px] bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] border-0 cursor-pointer transition-colors"
+                          >
+                            <div
+                              className={`text-xs font-bold ${
+                                al.tone === 'neg'
+                                  ? 'text-[var(--neg-text)]'
+                                  : al.tone === 'warn'
+                                  ? 'text-[var(--warn-text)]'
+                                  : 'text-[var(--accent-primary)]'
+                              }`}
+                            >
+                              {al.title}
+                            </div>
+                            <div className="text-[11px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
+                              {al.detail}
+                            </div>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Privacy Eye Square Button */}
+            <button
+              type="button"
+              className="hidden sm:inline-flex icon-square-btn"
+              onClick={onTogglePrivacy}
+              aria-pressed={privacyMode}
+              title={privacyMode ? bi('Tampilkan nominal', 'Show amounts') : bi('Sembunyikan nominal', 'Hide amounts')}
+              aria-label={privacyMode ? bi('Tampilkan nominal', 'Show amounts') : bi('Sembunyikan nominal', 'Hide amounts')}
+            >
+              {privacyMode ? <EyeOff size={17} strokeWidth={1.8} aria-hidden="true" /> : <Eye size={17} strokeWidth={1.8} aria-hidden="true" />}
+            </button>
+
+            {/* Primary + Catat button (desktop) */}
+            <button
+              type="button"
+              className="hidden sm:inline-flex btn btn-primary"
+              onClick={onOpenNewTx}
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span>{bi('Catat', 'Add')}</span>
+            </button>
+
+            {/* Circular Avatar (desktop/tablet; mobile accesses Settings via bottom dock) */}
+            <button
+              type="button"
+              onClick={() => navigate('settings')}
+              title={bi('Pengaturan profil', 'Profile settings')}
+              aria-label={bi('Pengaturan profil', 'Profile settings')}
+              className="hidden sm:flex w-[38px] h-[38px] rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] font-bold text-[13px] items-center justify-center border border-[var(--border-hairline)] hover:opacity-90 cursor-pointer shrink-0 transition-opacity"
+            >
+              {user.name.slice(0, 1).toUpperCase()}
+            </button>
+          </div>
+          {/* Slim top scroll progress bar (GPU scaleX, zero React rerenders) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-transparent overflow-hidden"
+          >
+            <div
+              ref={topBarRef}
+              className="h-full w-full bg-[var(--accent-primary)] origin-left transition-opacity duration-150"
+              style={{ transform: 'scaleX(0)', opacity: 0 }}
+            />
+          </div>
+        </header>
+
+        {/* Mobile & Tablet Portrait Menu Drawer (< lg) */}
+        {drawerOpen && (
+          <div
+            className="kasku-backdrop-enter lg:hidden fixed inset-0 top-[68px] z-30 bg-[#101921]/45"
+            onClick={() => setDrawerOpen(false)}
+          >
+            <nav
+              aria-label={bi('Menu mobile', 'Mobile menu')}
+              className="kasku-drawer-enter bg-[var(--bg-shell)] border-b border-[var(--border-hairline)] p-4 space-y-1 shadow-lg max-h-[calc(100dvh-4.25rem)] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <form onSubmit={(e) => { handleSearch(e); setDrawerOpen(false) }} noValidate className="mb-3 relative">
+                <label htmlFor="mobile-nav-search" className="sr-only">{bi('Cari transaksi', 'Search transactions')}</label>
+                <input
+                  id="mobile-nav-search"
+                  type="search"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  placeholder={bi('Cari transaksi', 'Search transactions')}
+                  className="input-field pr-9"
+                />
+                <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none" aria-hidden="true" />
+              </form>
+
+              {/* Mobile Quick Toggles: Language, Theme, Privacy */}
+              <div className={`grid ${onStartTour ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'} gap-2 pb-3 mb-2 border-b border-[var(--border-hairline)]`}>
+                <button
+                  type="button"
+                  className="btn btn-secondary text-xs px-2"
+                  aria-label={bi('Ganti bahasa ke English', 'Switch language to Bahasa Indonesia')}
+                  onClick={(e) => toggleLang(e)}
+                >
+                  <Languages size={14} aria-hidden="true" />
+                  <span key={lang} className="kasku-icon-swap font-bold">
+                    {lang.toUpperCase()}
+                  </span>
+                </button>
+                <button type="button" className="btn btn-secondary text-xs px-2" onClick={(e) => toggleTheme(e)}>
+                  <span key={theme} className="kasku-icon-swap">
+                    {isDark ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
+                  </span>
+                  <span>{isDark ? bi('Terang', 'Light') : bi('Gelap', 'Dark')}</span>
+                </button>
+                <button type="button" className="btn btn-secondary text-xs px-2" onClick={onTogglePrivacy}>
+                  {privacyMode ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                  <span>{privacyMode ? bi('Tampil', 'Show') : bi('Privasi', 'Hide')}</span>
+                </button>
+                {onStartTour && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary text-xs px-2"
+                    onClick={() => {
+                      setDrawerOpen(false)
+                      onStartTour()
+                    }}
+                  >
+                    <HelpCircle size={14} aria-hidden="true" />
+                    <span>{bi('Tur', 'Tour')}</span>
+                  </button>
+                )}
+              </div>
+
+              {[
+                { id: 'overview' as PageRoute, label: 'Overview', Icon: LayoutDashboard },
+                { id: 'transactions' as PageRoute, label: bi('Transaksi', 'Transactions'), Icon: ArrowLeftRight },
+                { id: 'accounts' as PageRoute, label: bi('Dompet & Kurs', 'Wallets & FX'), Icon: Wallet },
+                { id: 'categories' as PageRoute, label: bi('Kategori', 'Categories'), Icon: Tags },
+                { id: 'reports' as PageRoute, label: bi('Laporan', 'Reports'), Icon: BarChart3 },
+                { id: 'budgets' as PageRoute, label: bi('Anggaran', 'Budgets'), Icon: Target },
+                { id: 'recurring' as PageRoute, label: bi('Tagihan Rutin', 'Recurring'), Icon: Repeat },
+                { id: 'debts' as PageRoute, label: bi('Utang & Piutang', 'Debts & Splits'), Icon: CreditCard },
+                { id: 'cooling' as PageRoute, label: bi('Tunggu 48 Jam', '48h Pause'), Icon: Clock },
+                { id: 'ai' as PageRoute, label: bi('Asisten AI', 'AI Assistant'), Icon: Sparkles },
+                { id: 'learn' as PageRoute, label: bi('Lab Praktik', 'Practice Lab'), Icon: BookOpen },
+                { id: 'manual' as PageRoute, label: bi('Manual Book', 'Manual Book'), Icon: BookMarked },
+                ...(user.is_admin
+                  ? [{ id: 'admin' as PageRoute, label: bi('Portal Admin', 'Admin Portal'), Icon: ShieldCheck }]
+                  : []),
+                { id: 'settings' as PageRoute, label: bi('Pengaturan', 'Settings'), Icon: Settings },
+              ].map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="nav-link"
+                  aria-current={route === id ? 'page' : undefined}
+                  onClick={() => navigate(id)}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon size={18} aria-hidden="true" />
+                    <span>{label}</span>
+                  </span>
+                </button>
+              ))}
+              <div className="pt-3 mt-2 border-t border-[var(--border-hairline)] flex items-center justify-between px-2">
+                <span className="text-xs text-[var(--ink-secondary)] truncate">{user.email}</span>
+                <button type="button" className="btn btn-secondary" onClick={onLogout}>
+                  <LogOut size={15} /> {bi('Keluar', 'Sign out')}
+                </button>
+              </div>
+            </nav>
+          </div>
+        )}
+
+        {/* Scrollable Main Area */}
+        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 md:overflow-y-auto pb-28 md:pb-8 focus:outline-none relative">
+          <div
+            key={route}
+            className="kasku-page-enter max-w-[1360px] mx-auto px-4 sm:px-7 py-4 sm:py-6"
+          >
+            {/* Full-width page title on mobile (< sm) so header toolbar stays airy */}
+            <div className="sm:hidden mb-4">
+              <h1 className="text-[22px] font-bold leading-tight text-[var(--ink-primary)] m-0">
+                {pageTitle}
+              </h1>
+              <p className="text-[12px] text-[var(--ink-muted)] m-0 mt-0.5">
+                {nowText}
+              </p>
+            </div>
+            {children}
+          </div>
+
+          {/* Interactive KasKu custom right-edge scroll rail (replaces native browser scrollbar) */}
+          <div
+            ref={railWrapRef}
+            title={bi('Geser untuk scroll halaman', 'Drag to scroll page')}
+            className="hidden md:flex fixed right-2.5 top-1/2 -translate-y-1/2 flex-col items-center gap-2 z-20 select-none hover:!opacity-100 transition-opacity duration-180"
+            style={{ opacity: 0, pointerEvents: 'none' }}
+          >
+            <span
+              ref={pctTextRef}
+              className="text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-xs text-[var(--ink-muted)] transition-colors duration-150 pointer-events-none"
+            >
+              0%
+            </span>
+            <div
+              ref={railTrackRef}
+              role="presentation"
+              onPointerDown={(e) => {
+                draggingRailRef.current = true
+                e.currentTarget.setPointerCapture(e.pointerId)
+                scrollToRailClientY(e.clientY)
+                if (railWrapRef.current) railWrapRef.current.style.opacity = '1'
+              }}
+              onPointerMove={(e) => {
+                if (!draggingRailRef.current) return
+                scrollToRailClientY(e.clientY)
+              }}
+              onPointerUp={(e) => {
+                if (draggingRailRef.current) {
+                  draggingRailRef.current = false
+                  e.currentTarget.releasePointerCapture(e.pointerId)
+                }
+              }}
+              onPointerCancel={() => {
+                draggingRailRef.current = false
+              }}
+              className="w-[16px] h-[124px] flex justify-center items-stretch cursor-ns-resize py-0"
+            >
+              <div className="w-[7px] h-full rounded-full bg-[var(--border-strong)]/70 p-[1px] overflow-hidden hover:bg-[var(--border-strong)] transition-colors">
+                <div
+                  ref={railFillRef}
+                  className="w-full h-full rounded-full bg-[var(--accent-primary)] origin-top"
+                  style={{ transform: 'scaleY(0)' }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop Scroll-to-top button */}
+          {showScrollTop && (
+            <button
+              type="button"
+              onClick={scrollToTop}
+              aria-label={bi('Kembali ke atas', 'Scroll to top')}
+              title={bi('Ke atas', 'Back to top')}
+              className="kasku-popover-up hidden md:inline-flex fixed right-5 bottom-24 z-30 w-9 h-9 rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] items-center justify-center border border-[var(--border-hairline)] shadow-[var(--shadow-float)] cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+            >
+              <ArrowUp size={15} aria-hidden="true" />
+            </button>
+          )}
+
+          {/* Mobile Scroll-to-top pill with bottom bounce cue */}
+          {showScrollTop && (
+            <button
+              type="button"
+              onClick={scrollToTop}
+              aria-label={bi('Naik ke atas', 'Scroll to top')}
+              className={`md:hidden fixed right-4 bottom-[82px] z-30 h-9 rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] inline-flex items-center justify-center gap-1.5 border border-[var(--border-hairline)] shadow-[var(--shadow-float)] cursor-pointer active:scale-95 transition-[transform,opacity] duration-150 ${
+                nearBottom ? 'px-3.5 kasku-bottom-bounce' : 'w-9'
+              }`}
+            >
+              {nearBottom && (
+                <span className="text-[11.5px] font-semibold whitespace-nowrap">
+                  {bi('Naik ke atas', 'Back to top')}
+                </span>
+              )}
+              <ArrowUp size={15} aria-hidden="true" />
+            </button>
+          )}
+        </main>
+
+        {/* Non-overlapping desktop bottom dock for AI prompt bar */}
+        {footerSlot && (
+          <div className="hidden md:block shrink-0 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-7 py-2.5">
+            {footerSlot}
+          </div>
+        )}
+      </div>
+
+      {/* Mobile Bottom Dock — clean 5-slot layout */}
+      <nav
+        aria-label={bi('Navigasi bawah', 'Bottom navigation')}
+        className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-[var(--dock-bg)] border-t border-[var(--border-hairline)] px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-5 items-center gap-1"
+      >
+        {[
+          { id: 'overview' as PageRoute, label: 'Home', Icon: LayoutDashboard },
+          { id: 'transactions' as PageRoute, label: bi('Transaksi', 'Tx'), Icon: ArrowLeftRight },
+        ].map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => navigate(id)}
+            aria-current={route === id ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center min-h-[48px] rounded-[8px] text-[11px] font-semibold gap-0.5 cursor-pointer border-0 active:scale-[0.94] transition-transform duration-120 ${
+              route === id
+                ? 'text-[var(--accent-primary)] bg-[var(--bg-shell)]'
+                : 'text-[var(--ink-muted)] bg-transparent'
+            }`}
+          >
+            <Icon size={18} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
+
+        <div className="flex items-center justify-center">
+          <button
+            type="button"
+            data-tour="mob-plus-btn"
+            onClick={onOpenQuickCapture}
+            aria-label={bi('Catat cepat atau tanya AI', 'Quick add or ask AI')}
+            className="w-12 h-12 rounded-[12px] bg-[var(--accent-primary)] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(6,20,43,0.22)] border-0 cursor-pointer active:scale-95 transition-transform"
+          >
+            <Plus size={22} />
+          </button>
+        </div>
+
+        {[
+          { id: 'budgets' as PageRoute, label: bi('Anggaran', 'Budgets'), Icon: Target },
+          { id: 'settings' as PageRoute, label: bi('Setelan', 'Settings'), Icon: Settings },
+        ].map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => navigate(id)}
+            aria-current={route === id ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center min-h-[48px] rounded-[8px] text-[11px] font-semibold gap-0.5 cursor-pointer border-0 active:scale-[0.94] transition-transform duration-120 ${
+              route === id
+                ? 'text-[var(--accent-primary)] bg-[var(--bg-shell)]'
+                : 'text-[var(--ink-muted)] bg-transparent'
+            }`}
+          >
+            <Icon size={18} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+}

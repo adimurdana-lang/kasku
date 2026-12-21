@@ -1,0 +1,33 @@
+# Secrets & local environment (NEVER commit!)
+.env
+.env.*
+!.env.example
+
+# Local SQLite database files (NEVER commit user data or Gemini API keys!)
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Dependencies & build output
+node_modules/
+frontend/node_modules/
+frontend/dist/
+dist/
+.vercel/
+frontend/.impeccable/
+frontend/tsconfig.tsbuildinfo
+*.tsbuildinfo
+
+# Logs & temp files
+*.log
+*.tmp
+npm-debug.log*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

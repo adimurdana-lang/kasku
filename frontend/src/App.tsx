@@ -1,0 +1,957 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { X, MessageSquare, PencilLine } from 'lucide-react'
+import { ApiError, api } from './lib/api'
+import { currentMonth, getBucketMeta } from './lib/format'
+import { getRouteTitles, usePreferences } from './lib/preferences'
+import type {
+  Account,
+  BucketKey,
+  BudgetItem,
+  Category,
+  CoolingItem,
+  DebtItem,
+  DebtSummary,
+  ExchangeRate,
+  InsightsResponse,
+  PageRoute,
+  ReceivableItem,
+  ReceivableSummary,
+  RecurringRule,
+  SummaryResponse,
+  Transaction,
+  User,
+} from './types'
+import { AppShell, type ShellAlertItem } from './components/AppShell'
+import { TransactionSheet, type TxDraftInitial } from './components/TransactionSheet'
+import { AiPromptBar } from './components/AiPromptBar'
+import { WeeklyCheckinDialog } from './components/WeeklyCheckinDialog'
+import { OnboardingWizard } from './components/OnboardingWizard'
+import { GuidedTour } from './components/GuidedTour'
+import { PasswordStrengthMeter } from './components/ui/PasswordStrengthMeter'
+import { LandingPage } from './pages/LandingPage'
+import { LoginPage } from './pages/LoginPage'
+import { RegisterPage } from './pages/RegisterPage'
+import { AdminLoginPage } from './pages/AdminLoginPage'
+import { DashboardPage } from './pages/DashboardPage'
+import { TransactionsPage } from './pages/TransactionsPage'
+import { AccountsPage } from './pages/AccountsPage'
+import { BudgetsPage } from './pages/BudgetsPage'
+import { RecurringPage } from './pages/RecurringPage'
+import { DebtsPage } from './pages/DebtsPage'
+import { CoolingPage } from './pages/CoolingPage'
+import { CategoriesPage } from './pages/CategoriesPage'
+import { ReportsPage } from './pages/ReportsPage'
+import { AiAssistantPage } from './pages/AiAssistantPage'
+import { LearnPage } from './pages/LearnPage'
+import { ManualPage } from './pages/ManualPage'
+import { AdminPage } from './pages/AdminPage'
+import { SettingsPage } from './pages/SettingsPage'
+
+type PublicView = 'landing' | 'login' | 'register' | 'admin-login'
+
+function readPublicViewFromPath(): PublicView {
+  const p = window.location.pathname.toLowerCase()
+  if (p === '/admin') return 'admin-login'
+  if (p === '/login' || p === '/masuk') return 'login'
+  if (p === '/register' || p === '/daftar') return 'register'
+  return 'landing'
+}
+
+export function App() {
+  const { lang, bi } = usePreferences()
+  const routeTitles = useMemo(() => getRouteTitles(lang), [lang])
+  const [user, setUser] = useState<User | null>(null)
+  const [geminiEnabled, setGeminiEnabled] = useState(false)
+  const [geminiSource, setGeminiSource] = useState<'user' | 'env' | 'shared' | 'none'>('none')
+  const [geminiKeyHint, setGeminiKeyHint] = useState<string | null>(null)
+  const [authChecked, setAuthChecked] = useState(false)
+  const [publicView, setPublicView] = useState<PublicView>(readPublicViewFromPath)
+  const [prefillEmail, setPrefillEmail] = useState('')
+  const [replayOnboarding, setReplayOnboarding] = useState(false)
+  const [aiInitialPrompt, setAiInitialPrompt] = useState('')
+  const [route, setRoute] = useState<PageRoute>('overview')
+  const [bucketFilter, setBucketFilter] = useState<BucketKey | ''>('')
+  const [navSearchQuery, setNavSearchQuery] = useState('')
+  const [month, setMonth] = useState(currentMonth())
+  const [privacyMode, setPrivacyMode] = useState(() => {
+    try {
+      return localStorage.getItem('kasku_privacy') === '1'
+    } catch {
+      return false
+    }
+  })
+  const [checkinStreak, setCheckinStreak] = useState(0)
+  const [loadError, setLoadError] = useState('')
+
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [txTotal, setTxTotal] = useState(0)
+  const [summary, setSummary] = useState<SummaryResponse | null>(null)
+  const [bucketBudgets, setBucketBudgets] = useState<BudgetItem[]>([])
+  const [categoryCaps, setCategoryCaps] = useState<BudgetItem[]>([])
+  const [recurringRules, setRecurringRules] = useState<RecurringRule[]>([])
+  const [recEssential, setRecEssential] = useState(0)
+  const [recCuttable, setRecCuttable] = useState(0)
+  const [coolingItems, setCoolingItems] = useState<CoolingItem[]>([])
+  const [coolingSaved, setCoolingSaved] = useState(0)
+  const [rates, setRates] = useState<ExchangeRate[]>([])
+  const [debts, setDebts] = useState<DebtItem[]>([])
+  const [debtSummary, setDebtSummary] = useState<DebtSummary | null>(null)
+  const [receivables, setReceivables] = useState<ReceivableItem[]>([])
+  const [receivableSummary, setReceivableSummary] = useState<ReceivableSummary | null>(null)
+  const [avgNeeds3mMinor, setAvgNeeds3mMinor] = useState(0)
+  const [prefillDebtMinor, setPrefillDebtMinor] = useState<number | null>(null)
+  const [tourOpen, setTourOpen] = useState(false)
+
+  // Forced password-change gate state (after admin reset)
+  const [curPwReset, setCurPwReset] = useState('')
+  const [newPwReset, setNewPwReset] = useState('')
+  const [pwResetBusy, setPwResetBusy] = useState(false)
+  const [pwResetErr, setPwResetErr] = useState('')
+
+  const [txSheetOpen, setTxSheetOpen] = useState(false)
+  const [txDraft, setTxDraft] = useState<TxDraftInitial | null>(null)
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null)
+  const [checkinOpen, setCheckinOpen] = useState(false)
+  const [mobileCaptureOpen, setMobileCaptureOpen] = useState(false)
+  const mobileCaptureRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const onPop = () => {
+      if (!user) setPublicView(readPublicViewFromPath())
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [user])
+
+  const goPublic = useCallback((view: PublicView, email?: string) => {
+    if (email !== undefined) setPrefillEmail(email)
+    setPublicView(view)
+    const targetPath =
+      view === 'admin-login'
+        ? '/admin'
+        : view === 'login'
+        ? '/login'
+        : view === 'register'
+        ? '/register'
+        : '/'
+    if (window.location.pathname !== targetPath || window.location.hash) {
+      window.history.pushState(null, '', targetPath)
+    }
+    window.scrollTo({ top: 0 })
+  }, [])
+
+  useEffect(() => {
+    document.title = user
+      ? `KasKu | ${routeTitles[route]}`
+      : publicView === 'admin-login'
+      ? 'KasKu | Admin Portal'
+      : publicView === 'login'
+      ? lang === 'en' ? 'KasKu | Sign In' : 'KasKu | Masuk'
+      : publicView === 'register'
+      ? lang === 'en' ? 'KasKu | Create Account' : 'KasKu | Daftar'
+      : lang === 'en'
+      ? 'KasKu | Spend Smarter, Not Harder'
+      : 'KasKu | Atur Uang Tanpa Ribet'
+  }, [route, user, routeTitles, lang, publicView])
+
+  useEffect(() => {
+    const dlg = mobileCaptureRef.current
+    if (!dlg) return
+    if (mobileCaptureOpen) {
+      if (!dlg.open) dlg.showModal()
+    } else if (dlg.open) {
+      dlg.close()
+    }
+  }, [mobileCaptureOpen])
+
+  const togglePrivacy = () => {
+    setPrivacyMode((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('kasku_privacy', next ? '1' : '0')
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
+
+  const checkAuth = useCallback(async () => {
+    try {
+      const res = await api<{
+        user: User
+        gemini_enabled?: boolean
+        gemini_source?: 'user' | 'env' | 'shared' | 'none'
+        gemini_key_hint?: string | null
+      }>('/api/auth/me')
+      setUser(res.user)
+      setGeminiEnabled(Boolean(res.gemini_enabled))
+      setGeminiSource(res.gemini_source || 'none')
+      setGeminiKeyHint(res.gemini_key_hint || null)
+    } catch {
+      setUser(null)
+    } finally {
+      setAuthChecked(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+    checkAuth()
+  }, [checkAuth])
+
+  useEffect(() => {
+    if (!user) {
+      setCheckinStreak(0)
+      return
+    }
+    try {
+      setCheckinStreak(Number(localStorage.getItem(`kasku_checkin_streak_${user.id}`) || '0'))
+    } catch {
+      setCheckinStreak(0)
+    }
+  }, [user?.id])
+
+  const loadAll = useCallback(async () => {
+    if (!user || user.must_change_password) return
+    setLoadError('')
+    try {
+      const [acRes, catRes, txRes, sumRes, budRes, recRes, coolRes, rateRes, debtRes, recvRes, insRes] = await Promise.all([
+        api<{ accounts: Account[] }>('/api/accounts'),
+        api<{ categories: Category[] }>('/api/categories'),
+        api<{ transactions: Transaction[]; total_count: number }>('/api/transactions?limit=150'),
+        api<SummaryResponse>(`/api/summary?month=${month}`),
+        api<{ buckets: BudgetItem[]; category_caps: BudgetItem[] }>(`/api/budgets?month=${month}`),
+        api<{ rules: RecurringRule[]; total_essential_monthly_minor: number; total_cuttable_monthly_minor: number }>('/api/recurring'),
+        api<{ items: CoolingItem[]; total_saved_minor: number }>('/api/cooling'),
+        api<{ rates: ExchangeRate[] }>('/api/rates'),
+        api<{ debts: DebtItem[]; summary: DebtSummary }>('/api/debts'),
+        api<{ receivables: ReceivableItem[]; summary: ReceivableSummary }>('/api/receivables'),
+        api<InsightsResponse>(`/api/summary/insights?month=${month}`).catch(() => null),
+      ])
+      setAccounts(acRes.accounts)
+      setCategories(catRes.categories)
+      setTransactions(txRes.transactions)
+      setTxTotal(txRes.total_count)
+      setSummary(sumRes)
+      setBucketBudgets(budRes.buckets)
+      setCategoryCaps(budRes.category_caps)
+      setRecurringRules(recRes.rules)
+      setRecEssential(recRes.total_essential_monthly_minor)
+      setRecCuttable(recRes.total_cuttable_monthly_minor)
+      setCoolingItems(coolRes.items)
+      setCoolingSaved(coolRes.total_saved_minor)
+      setRates(rateRes.rates)
+      setDebts(debtRes.debts)
+      setDebtSummary(debtRes.summary)
+      setReceivables(recvRes.receivables)
+      setReceivableSummary(recvRes.summary)
+      if (insRes) setAvgNeeds3mMinor(insRes.inflation.avg_needs_3m_minor || 0)
+    } catch (err: any) {
+      if (err instanceof ApiError && err.status === 401) {
+        setUser(null)
+        return
+      }
+      setLoadError(err?.message || bi('Gagal memuat data terbaru. Coba muat ulang.', 'Failed to load latest data. Please retry.'))
+    }
+  }, [user, month, bi])
+
+  useEffect(() => {
+    if (user && !user.must_change_password) {
+      loadAll()
+    }
+  }, [user, month, loadAll])
+
+  // Auto-open 5-step Guided Tour once per user on first Overview load
+  useEffect(() => {
+    if (!user || user.onboarding_completed === false || replayOnboarding || user.must_change_password) return
+    if (route !== 'overview') return
+    try {
+      const key = `kasku_tour_seen_${user.id}`
+      if (!localStorage.getItem(key)) {
+        const t = window.setTimeout(() => setTourOpen(true), 450)
+        return () => window.clearTimeout(t)
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [user?.id, user?.onboarding_completed, user?.must_change_password, replayOnboarding, route])
+
+  const markTourSeen = useCallback(() => {
+    setTourOpen(false)
+    if (!user) return
+    try {
+      localStorage.setItem(`kasku_tour_seen_${user.id}`, '1')
+    } catch {
+      /* ignore */
+    }
+  }, [user])
+
+  const startTour = useCallback(() => {
+    setTourOpen(true)
+  }, [])
+
+  const startPageTour = useCallback((target: PageRoute) => {
+    setRoute(target)
+    window.setTimeout(() => setTourOpen(true), 220)
+  }, [])
+
+  const handleLogout = async () => {
+    await api('/api/auth/logout', { method: 'POST' }).catch(() => {})
+    setUser(null)
+    setAccounts([])
+    setCategories([])
+    setTransactions([])
+    setTxTotal(0)
+    setSummary(null)
+    setBucketBudgets([])
+    setCategoryCaps([])
+    setRecurringRules([])
+    setRecEssential(0)
+    setRecCuttable(0)
+    setCoolingItems([])
+    setCoolingSaved(0)
+    setRates([])
+    setDebts([])
+    setDebtSummary(null)
+    setReceivables([])
+    setReceivableSummary(null)
+    setAvgNeeds3mMinor(0)
+    setPrefillDebtMinor(null)
+    setTourOpen(false)
+    setCheckinStreak(0)
+    setLoadError('')
+    setRoute('overview')
+    setBucketFilter('')
+    setNavSearchQuery('')
+    setReplayOnboarding(false)
+    setAiInitialPrompt('')
+    goPublic('landing')
+  }
+
+  const navigate = (r: PageRoute) => {
+    if (window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+    if (r !== 'transactions') {
+      setBucketFilter('')
+      setNavSearchQuery('')
+    }
+    setRoute(r)
+  }
+
+  const inspectDuplicate = useCallback((target: PageRoute, searchHint?: string) => {
+    if (target === 'transactions') {
+      setBucketFilter('')
+      setNavSearchQuery(searchHint || '')
+    }
+    setRoute(target)
+  }, [])
+
+  const openNewTx = (draft?: TxDraftInitial) => {
+    setEditingTx(null)
+    setTxDraft(draft || null)
+    setTxSheetOpen(true)
+  }
+
+  const openEditTx = (tx: Transaction) => {
+    setTxDraft(null)
+    setEditingTx(tx)
+    setTxSheetOpen(true)
+  }
+
+  const alerts = useMemo<ShellAlertItem[]>(() => {
+    const list: ShellAlertItem[] = []
+    const bucketMeta = getBucketMeta(lang)
+    for (const al of summary?.radar.burn_rate_alerts || []) {
+      const bLabel = bucketMeta[al.bucket as BucketKey]?.short || al.label
+      list.push({
+        id: `burn-${al.bucket}`,
+        title: bi(`${bLabel} melaju cepat`, `${bLabel} moving fast`),
+        detail:
+          lang === 'en'
+            ? `Used ${Math.round(al.percent_spent)}% while only ${Math.round(al.month_elapsed_pct)}% through the month.`
+            : al.message,
+        tone: 'warn',
+        target: 'budgets',
+      })
+    }
+    const waiting = coolingItems.filter((c) => c.status === 'waiting')
+    if (waiting.length > 0) {
+      list.push({
+        id: 'cooling-wait',
+        title: bi(`${waiting.length} barang di daftar tunggu`, `${waiting.length} on 48h pause`),
+        detail: bi('Cek lagi sebelum waktunya habis.', 'Decide before the timer ends.'),
+        tone: 'info',
+        target: 'cooling',
+      })
+    }
+    const cuttable = summary?.radar.recurring_burden.cuttable_items || []
+    if (cuttable.length > 0) {
+      list.push({
+        id: 'rec-cut',
+        title: bi(`${cuttable.length} langganan bisa di-cut`, `${cuttable.length} cuttable bills`),
+        detail: bi('Cek tagihan rutin yang jarang dipakai.', 'Review bills you barely use.'),
+        tone: 'neg',
+        target: 'recurring',
+      })
+    }
+    return list
+  }, [summary, coolingItems, lang, bi])
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-[var(--bg-shell)] text-sm text-[var(--ink-secondary)]">
+        {bi('Memuat KasKu...', 'Loading KasKu...')}
+      </div>
+    )
+  }
+
+  if (!user) {
+    const handleAuthed = (u: User) => {
+      window.history.replaceState(null, '', '/')
+      setUser(u)
+      setPublicView('landing')
+      checkAuth()
+    }
+    if (publicView === 'admin-login') {
+      return (
+        <AdminLoginPage
+          onAdminAuth={(u) => {
+            window.history.replaceState(null, '', '/')
+            setUser(u)
+            setRoute('admin')
+            setPublicView('landing')
+            checkAuth()
+          }}
+          onBackLanding={() => goPublic('landing')}
+        />
+      )
+    }
+    if (publicView === 'login') {
+      return (
+        <LoginPage
+          onAuth={handleAuthed}
+          onGoLanding={() => goPublic('landing')}
+          onGoRegister={() => goPublic('register')}
+        />
+      )
+    }
+    if (publicView === 'register') {
+      return (
+        <RegisterPage
+          initialEmail={prefillEmail}
+          onAuth={handleAuthed}
+          onGoLanding={() => goPublic('landing')}
+          onGoLogin={() => goPublic('login')}
+        />
+      )
+    }
+    return (
+      <LandingPage
+        onGoLogin={() => goPublic('login')}
+        onGoRegister={(email) => goPublic('register', email)}
+        onGoAdmin={() => goPublic('admin-login')}
+      />
+    )
+  }
+
+  if (user.must_change_password) {
+    const submitResetPw = async (e: React.FormEvent) => {
+      e.preventDefault()
+      setPwResetErr('')
+      if (!curPwReset || !newPwReset) {
+        setPwResetErr(bi('Isi password sementara dan password baru.', 'Enter your temporary and new passwords.'))
+        return
+      }
+      setPwResetBusy(true)
+      try {
+        await api('/api/auth/change-password', {
+          method: 'POST',
+          body: JSON.stringify({ current_password: curPwReset, new_password: newPwReset }),
+        })
+        setCurPwReset('')
+        setNewPwReset('')
+        await checkAuth()
+      } catch (err: any) {
+        setPwResetErr(err?.message || bi('Gagal mengganti password.', 'Failed to change password.'))
+      } finally {
+        setPwResetBusy(false)
+      }
+    }
+    return (
+      <div className="min-h-dvh flex items-center justify-center p-4" style={{ background: 'var(--bg-canvas-gradient)' }}>
+        <form onSubmit={submitResetPw} noValidate className="surface-card p-7 w-full max-w-[420px] flex flex-col gap-4">
+          <div>
+            <h1 className="text-[20px] font-bold text-[var(--ink-primary)] m-0">
+              {bi('Wajib Ganti Password', 'Password Change Required')}
+            </h1>
+            <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
+              {bi(
+                'Password akunmu baru di-reset admin. Buat password baru yang kuat sebelum masuk ke dashboard.',
+                'Your password was reset by the admin. Set a strong new password to continue.',
+              )}
+            </p>
+          </div>
+          <div>
+            <label htmlFor="force-cur-pw" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+              {bi('Password sementara', 'Temporary password')}
+            </label>
+            <input
+              id="force-cur-pw"
+              type="password"
+              value={curPwReset}
+              onChange={(e) => setCurPwReset(e.target.value)}
+              className="input-field"
+            />
+          </div>
+          <div>
+            <label htmlFor="force-new-pw" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+              {bi('Password baru', 'New password')}
+            </label>
+            <input
+              id="force-new-pw"
+              type="password"
+              value={newPwReset}
+              onChange={(e) => setNewPwReset(e.target.value)}
+              className="input-field"
+            />
+            <div className="mt-2">
+              <PasswordStrengthMeter password={newPwReset} />
+            </div>
+          </div>
+          {pwResetErr && (
+            <div role="alert" className="text-xs font-medium text-[var(--neg-text)] bg-[var(--neg-bg)] px-3.5 py-2.5 rounded-[10px]">
+              {pwResetErr}
+            </div>
+          )}
+          <div className="flex gap-2.5 pt-1">
+            <button type="button" onClick={handleLogout} className="btn btn-secondary flex-1">
+              {bi('Keluar', 'Sign out')}
+            </button>
+            <button type="submit" disabled={pwResetBusy} className="btn btn-primary flex-1">
+              {pwResetBusy ? bi('Menyimpan...', 'Saving...') : bi('Simpan & Masuk', 'Save & Continue')}
+            </button>
+          </div>
+        </form>
+      </div>
+    )
+  }
+
+  if (user.onboarding_completed === false || replayOnboarding) {
+    return (
+      <OnboardingWizard
+        user={user}
+        isReplay={replayOnboarding}
+        onCancelReplay={() => setReplayOnboarding(false)}
+        onDone={(updatedUser) => {
+          setUser(updatedUser)
+          setReplayOnboarding(false)
+          setRoute('overview')
+          loadAll()
+        }}
+      />
+    )
+  }
+
+  const overBudgetCount = bucketBudgets.filter((b) => b.status === 'warn' || b.status === 'over').length
+  const coolingWaitingCount = coolingItems.filter((c) => c.status === 'waiting').length
+  const activeDebtsCount =
+    debts.filter((d) => d.status === 'active').length +
+    receivables.filter((r) => r.status !== 'settled').length
+  const liquidCashMinor = accounts
+    .filter((a) => !a.is_archived && a.base_balance_minor > 0)
+    .reduce((acc, a) => acc + a.base_balance_minor, 0)
+  const monthlyIncomeBasis = user.monthly_income_minor || summary?.income_minor || 0
+  const plannedExpenseMinor =
+    (summary?.safe_to_spend.unpaid_recurring_minor || 0) +
+    bucketBudgets
+      .filter((b) => b.bucket !== 'savings')
+      .reduce((acc, b) => acc + b.limit_minor, 0)
+
+  return (
+    <>
+      <AppShell
+        user={user}
+        route={route}
+        pageTitle={routeTitles[route]}
+        month={month}
+        onMonthChange={setMonth}
+        onNavigate={navigate}
+        onOpenNewTx={() => openNewTx()}
+        onOpenQuickCapture={() => setMobileCaptureOpen(true)}
+        onSearchSubmit={(q) => {
+          setNavSearchQuery(q)
+          setRoute('transactions')
+        }}
+        onLogout={handleLogout}
+        privacyMode={privacyMode}
+        onTogglePrivacy={togglePrivacy}
+        txCount={txTotal}
+        overBudgetCount={overBudgetCount}
+        coolingWaitingCount={coolingWaitingCount}
+        debtsCount={activeDebtsCount}
+        alerts={alerts}
+        onStartTour={startTour}
+        footerSlot={
+          route === 'ai' ? undefined : (
+            <div data-tour="ai-dock">
+              <AiPromptBar
+                accounts={accounts}
+                categories={categories}
+                transactions={transactions}
+                summary={summary}
+                baseCurrency={user.base_currency}
+                geminiEnabled={geminiEnabled}
+                onRefreshAll={loadAll}
+                onEditDraft={(d) => openNewTx(d)}
+                onOpenFullChat={(prefill) => {
+                  if (prefill) setAiInitialPrompt(prefill)
+                  setRoute('ai')
+                }}
+                onNavigate={(r, b) => {
+                  if (b) {
+                    setBucketFilter(b)
+                  } else if (r !== 'transactions') {
+                    setBucketFilter('')
+                  }
+                  setRoute(r)
+                }}
+                variant="dock"
+              />
+            </div>
+          )
+        }
+      >
+        {loadError && (
+          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-[10px] bg-[var(--neg-bg)] text-[var(--neg-text)] text-sm font-medium">
+            <span>{loadError}</span>
+            <button type="button" className="btn btn-secondary min-h-[34px] text-xs" onClick={loadAll}>
+              {bi('Muat ulang', 'Retry')}
+            </button>
+          </div>
+        )}
+        {route === 'overview' && (
+          <DashboardPage
+            accounts={accounts}
+            summary={summary}
+            recentTx={transactions}
+            month={month}
+            privacyMode={privacyMode}
+            onTogglePrivacy={togglePrivacy}
+            onMonthChange={setMonth}
+            onOpenNewTx={(d) => openNewTx(d)}
+            onOpenQuickCapture={() => setMobileCaptureOpen(true)}
+            onOpenCheckin={() => setCheckinOpen(true)}
+            onNavigate={navigate}
+            onFilterBucket={(b) => {
+              setBucketFilter(b)
+              setRoute('transactions')
+            }}
+            checkinStreak={checkinStreak}
+            recurringRules={recurringRules}
+            coolingItems={coolingItems}
+            debtSummary={debtSummary}
+            userId={user.id}
+            monthlyIncomeMinor={monthlyIncomeBasis}
+            plannedExpenseMinor={plannedExpenseMinor}
+            liquidCashMinor={liquidCashMinor}
+            onStartTour={startTour}
+            onRecordDebtDeficit={(amt) => {
+              setPrefillDebtMinor(amt)
+              setRoute('debts')
+            }}
+          />
+        )}
+        {route === 'transactions' && (
+          <TransactionsPage
+            month={month}
+            transactions={transactions}
+            accounts={accounts}
+            categories={categories}
+            initialBucketFilter={bucketFilter}
+            initialSearchQuery={navSearchQuery}
+            onClearBucketFilter={() => setBucketFilter('')}
+            onOpenNewTx={() => openNewTx()}
+            onEditTx={openEditTx}
+            onRefresh={loadAll}
+          />
+        )}
+        {route === 'accounts' && (
+          <AccountsPage
+            accounts={accounts}
+            rates={rates}
+            baseCurrency={user.base_currency}
+            onRefresh={loadAll}
+          />
+        )}
+        {route === 'budgets' && (
+          <BudgetsPage
+            user={user}
+            month={month}
+            onMonthChange={setMonth}
+            buckets={bucketBudgets}
+            categoryCaps={categoryCaps}
+            categories={categories}
+            baseCurrency={user.base_currency}
+            avgNeeds3mMinor={avgNeeds3mMinor}
+            monthlyIncomeMinor={monthlyIncomeBasis}
+            onRefresh={loadAll}
+            onUserUpdated={(u) => setUser(u)}
+            onNavigate={navigate}
+            onLogWindfall={(amtMinor) =>
+              openNewTx({
+                type: 'income',
+                amount_minor: amtMinor,
+                note: bi('Bonus / Pemasukan Ekstra', 'Bonus / Windfall'),
+              })
+            }
+          />
+        )}
+        {route === 'recurring' && (
+          <RecurringPage
+            rules={recurringRules}
+            totalEssential={recEssential}
+            totalCuttable={recCuttable}
+            accounts={accounts}
+            categories={categories}
+            baseCurrency={user.base_currency}
+            onRefresh={loadAll}
+          />
+        )}
+        {route === 'debts' && (
+          <DebtsPage
+            debts={debts}
+            summary={debtSummary}
+            receivables={receivables}
+            receivableSummary={receivableSummary}
+            recurringRules={recurringRules}
+            accounts={accounts}
+            categories={categories}
+            baseCurrency={user.base_currency}
+            liquidCashMinor={liquidCashMinor}
+            monthlyIncomeMinor={monthlyIncomeBasis}
+            safeDailyMinor={summary?.safe_to_spend.daily_minor || 0}
+            remainingDays={summary?.safe_to_spend.remaining_days || 30}
+            prefillAmountMinor={prefillDebtMinor}
+            onClearPrefill={() => setPrefillDebtMinor(null)}
+            onNavigate={navigate}
+            onRefresh={loadAll}
+          />
+        )}
+        {route === 'admin' && (
+          <AdminPage
+            user={user}
+            onGeminiUpdated={checkAuth}
+          />
+        )}
+        {route === 'cooling' && (
+          <CoolingPage
+            items={coolingItems}
+            totalSaved={coolingSaved}
+            thresholdMinor={user.cooling_threshold_minor}
+            accounts={accounts}
+            categories={categories}
+            baseCurrency={user.base_currency}
+            monthlyIncomeMinor={monthlyIncomeBasis}
+            onRefresh={loadAll}
+          />
+        )}
+        {route === 'categories' && (
+          <CategoriesPage categories={categories} onRefresh={loadAll} />
+        )}
+        {route === 'reports' && (
+          <ReportsPage
+            month={month}
+            baseCurrency={user.base_currency}
+            onNavigate={navigate}
+          />
+        )}
+        {route === 'ai' && (
+          <AiAssistantPage
+            accounts={accounts}
+            categories={categories}
+            transactions={transactions}
+            summary={summary}
+            baseCurrency={user.base_currency}
+            geminiEnabled={geminiEnabled}
+            initialPrompt={aiInitialPrompt}
+            onClearInitialPrompt={() => setAiInitialPrompt('')}
+            onRefreshAll={loadAll}
+            onEditDraft={(d) => openNewTx(d)}
+            onNavigate={(r, b) => {
+              if (b) {
+                setBucketFilter(b)
+              } else if (r !== 'transactions') {
+                setBucketFilter('')
+              }
+              setRoute(r)
+            }}
+          />
+        )}
+        {route === 'learn' && (
+          <LearnPage
+            user={user}
+            accounts={accounts}
+            categories={categories}
+            summary={summary}
+            coolingItems={coolingItems}
+            checkinStreak={checkinStreak}
+            baseCurrency={user.base_currency}
+            onRefresh={loadAll}
+            onUserUpdated={(u) => setUser(u)}
+            onNavigate={navigate}
+            onOpenCheckin={() => setCheckinOpen(true)}
+          />
+        )}
+        {route === 'manual' && (
+          <ManualPage
+            isAdmin={Boolean(user.is_admin)}
+            onNavigate={navigate}
+            onStartPageTour={startPageTour}
+          />
+        )}
+        {route === 'settings' && (
+          <SettingsPage
+            user={user}
+            geminiEnabled={geminiEnabled}
+            geminiSource={geminiSource}
+            geminiKeyHint={geminiKeyHint}
+            privacyMode={privacyMode}
+            onTogglePrivacy={togglePrivacy}
+            onUserUpdated={(u) => {
+              setUser(u)
+              loadAll()
+            }}
+            onGeminiUpdated={checkAuth}
+            onReplayOnboarding={() => setReplayOnboarding(true)}
+            onStartTour={startTour}
+            onNavigate={navigate}
+          />
+        )}
+      </AppShell>
+
+      {/* Mobile Tabbed Quick Capture Dialog */}
+      <dialog
+        ref={mobileCaptureRef}
+        className="modal-dialog"
+        aria-labelledby="mobile-capture-title"
+        onCancel={(e) => {
+          e.preventDefault()
+          setMobileCaptureOpen(false)
+        }}
+        onClick={(e) => {
+          if (e.target === mobileCaptureRef.current) setMobileCaptureOpen(false)
+        }}
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-hairline)]">
+          <h2 id="mobile-capture-title" className="text-base font-bold m-0">
+            {bi('Catat Cepat', 'Quick Add')}
+          </h2>
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon"
+            onClick={() => setMobileCaptureOpen(false)}
+            aria-label={bi('Tutup', 'Close')}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-5 overflow-y-auto">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent-primary)]">
+              <MessageSquare size={14} aria-hidden="true" />
+              <span>{bi('AI Cepat & Scan Struk', 'Quick AI & Receipt Scan')}</span>
+            </div>
+            <AiPromptBar
+              accounts={accounts}
+              categories={categories}
+              baseCurrency={user.base_currency}
+              geminiEnabled={geminiEnabled}
+              onRefreshAll={loadAll}
+              onEditDraft={(d) => {
+                setMobileCaptureOpen(false)
+                openNewTx(d)
+              }}
+              onOpenFullChat={(prefill) => {
+                setMobileCaptureOpen(false)
+                if (prefill) setAiInitialPrompt(prefill)
+                setRoute('ai')
+              }}
+              onNavigate={(r, b) => {
+                setMobileCaptureOpen(false)
+                if (b) {
+                  setBucketFilter(b)
+                } else if (r !== 'transactions') {
+                  setBucketFilter('')
+                }
+                setRoute(r)
+              }}
+              variant="inline"
+              onDone={() => setMobileCaptureOpen(false)}
+            />
+          </div>
+
+          <div className="pt-4 border-t border-[var(--border-hairline)]">
+            <button
+              type="button"
+              className="btn btn-obsidian w-full"
+              onClick={() => {
+                setMobileCaptureOpen(false)
+                openNewTx()
+              }}
+            >
+              <PencilLine size={16} /> {bi('Buka Form Manual Lengkap', 'Open Full Manual Form')}
+            </button>
+          </div>
+        </div>
+      </dialog>
+
+      <TransactionSheet
+        open={txSheetOpen}
+        onClose={() => {
+          setTxSheetOpen(false)
+          setEditingTx(null)
+        }}
+        onSaved={loadAll}
+        accounts={accounts}
+        categories={categories}
+        transactions={transactions}
+        debts={debts}
+        initial={txDraft}
+        editingTx={editingTx}
+        coolingThresholdMinor={user.cooling_threshold_minor}
+        summary={summary}
+        debtSummary={debtSummary}
+        onInspectDuplicate={inspectDuplicate}
+      />
+
+      <WeeklyCheckinDialog
+        open={checkinOpen}
+        userId={user.id}
+        onClose={() => setCheckinOpen(false)}
+        accounts={accounts}
+        recurringRules={recurringRules}
+        coolingItems={coolingItems}
+        summary={summary}
+        baseCurrency={user.base_currency}
+        onRefreshAll={loadAll}
+        onCompleted={(streak) => setCheckinStreak(streak)}
+      />
+
+      <GuidedTour
+        open={tourOpen}
+        route={route}
+        onClose={markTourSeen}
+        onComplete={markTourSeen}
+      />
+    </>
+  )
+}
+
+export default App
