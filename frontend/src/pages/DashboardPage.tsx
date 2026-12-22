@@ -52,6 +52,7 @@ import { FutureSelfSimulator } from '../components/FutureSelfSimulator'
 import { KasKuMascot } from '../components/KasKuMascot'
 import { KasKuLogo } from '../components/KasKuLogo'
 import { VaultCard3D, WalletDeck3D } from '../components/ui/WalletStack3D'
+import { AnimatedMoney } from '../components/ui/AnimatedMoney'
 import type { DashSection } from '../lib/routing'
 import { DASH_SECTIONS } from '../lib/routing'
 import type { TxDraftInitial } from '../components/TransactionSheet'
@@ -357,7 +358,7 @@ export function DashboardPage({
       title: bi('Check-in saldo 2 menit', '2-min balance check-in'),
       detail: checkinStreak > 0
         ? bi(`Streak aktif ${checkinStreak} minggu.`, `${checkinStreak}-week streak active.`)
-        : bi('Cek sisa 4 pos tanpa ribet hitung receh.', 'Glance at your 4 buckets quickly.'),
+        : bi('Cek sisa pos anggaran tanpa ribet hitung receh.', 'Glance at your budget envelopes quickly.'),
       cta: 'Check-in',
       done: checkinStreak > 0 || manualDailyDone.includes('checkin-today'),
       Icon: CheckCircle2,
@@ -453,7 +454,7 @@ export function DashboardPage({
             {(
               [
                 { id: 'overview' as DashSection, label: bi('Ringkasan', 'Overview'), short: bi('Ringkas', 'Home') },
-                { id: 'buckets' as DashSection, label: bi('4 Pos & Dompet', 'Buckets & Wallets'), short: bi('4 Pos', 'Buckets') },
+                { id: 'buckets' as DashSection, label: bi('Pos & Dompet', 'Envelopes & Wallets'), short: bi('Pos', 'Envelopes') },
                 { id: 'analytics' as DashSection, label: bi('Analitik & Simulasi', 'Analytics & Sim'), short: bi('Analitik', 'Charts') },
                 {
                   id: 'focus' as DashSection,
@@ -519,7 +520,10 @@ export function DashboardPage({
                 (summary?.safe_to_spend.daily_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
               }`}
             >
-              {formatMoney(summary?.safe_to_spend.daily_minor || 0, cur, lang)}
+              <AnimatedMoney
+                value={summary?.safe_to_spend.daily_minor || 0}
+                format={(n) => formatMoney(n, cur, lang)}
+              />
             </span>
             {showCalc ? (
               <ChevronUp size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
@@ -662,8 +666,8 @@ export function DashboardPage({
             </h3>
             <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed m-0">
               {bi(
-                'Batas 4 pos sudah siap pakai. Catat pemasukan atau pengeluaran pertamamu buat mulai lihat grafik.',
-                'Your 4 buckets are ready. Log your first transaction to bring the charts alive.',
+                'Pos anggaran sudah siap pakai. Catat pemasukan atau pengeluaran pertamamu buat mulai lihat grafik.',
+                'Your budget envelopes are ready. Log your first transaction to bring the charts alive.',
               )}
             </p>
           </div>
@@ -712,7 +716,10 @@ export function DashboardPage({
                       (summary?.net_worth_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
                     }`}
                   >
-                    {formatMoney(summary?.net_worth_minor || 0, cur, lang)}
+                    <AnimatedMoney
+                      value={summary?.net_worth_minor || 0}
+                      format={(n) => formatMoney(n, cur, lang)}
+                    />
                   </span>
                   <button
                     type="button"
@@ -859,7 +866,10 @@ export function DashboardPage({
 
                 <div className="relative z-10 flex flex-col gap-1">
                   <div className="text-[18px] sm:text-[24px] font-bold font-mono-num tracking-[-0.025em] text-[var(--ink-primary)] leading-tight truncate money-val">
-                    {formatCompact(inc, cur, lang)}
+                    <AnimatedMoney
+                      value={inc}
+                      format={(n) => formatCompact(n, cur, lang)}
+                    />
                   </div>
                   <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-[12px]">
                     <span className="w-4 h-4 rounded-full bg-[#30D086] text-[#0E0F12] inline-flex items-center justify-center text-[9.5px] font-bold shrink-0" aria-hidden="true">
@@ -919,7 +929,10 @@ export function DashboardPage({
 
                 <div className="relative z-10 flex flex-col gap-1">
                   <div className="text-[18px] sm:text-[24px] font-bold font-mono-num tracking-[-0.025em] text-[var(--ink-primary)] leading-tight truncate money-val">
-                    {formatCompact(exp, cur, lang)}
+                    <AnimatedMoney
+                      value={exp}
+                      format={(n) => formatCompact(n, cur, lang)}
+                    />
                   </div>
                   <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-[12px]">
                     <span
@@ -1022,6 +1035,7 @@ export function DashboardPage({
                   liquidCashMinor={liquidCashMinor || Math.max(0, summary?.net_worth_minor || 0)}
                   activeAccountsCount={activeAccounts.length}
                   paylaterPct={paylaterPct}
+                  paylaterMonthlyMinor={debtSummary?.paylater_monthly_base_minor || 0}
                   dailyPendingCount={dailyPendingCount}
                   currency={cur}
                   onClick={() => setDashSection('buckets')}
@@ -1036,7 +1050,7 @@ export function DashboardPage({
                       <Target size={16} aria-hidden="true" />
                     </span>
                     <h3 className="text-[15.5px] font-bold text-[var(--ink-primary)] m-0">
-                      {bi('4 Pos Bulan Ini', 'Monthly Buckets')}
+                      {bi('Pos Anggaran', 'Monthly Envelopes')}
                     </h3>
                   </div>
                   <button

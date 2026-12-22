@@ -19,7 +19,7 @@ const TOUR_BY_ROUTE: Record<PageRoute, TourStep[]> = {
       titleId: 'Bagian Dashboard Terpisah',
       titleEn: 'Sectioned Dashboard Tabs',
       bodyId:
-        'Tampilan utama dibuat ringkas. Pindah tab di atas untuk buka 4 Pos & Dompet (kartu 3D), Analitik & Simulasi, atau Fokus & Radar.',
+        'Tampilan utama dibuat ringkas. Pindah tab di atas untuk buka Pos & Dompet (kartu 3D), Analitik & Simulasi, atau Fokus & Radar.',
       bodyEn:
         'The home screen stays calm and uncluttered. Switch tabs above for Buckets & Wallets (3D cards), Analytics & Sim, or Focus & Radar.',
     },
@@ -79,7 +79,7 @@ const TOUR_BY_ROUTE: Record<PageRoute, TourStep[]> = {
     },
     {
       selector: '[data-tour="buckets-card"]',
-      titleId: '4 Pos Amplop',
+      titleId: 'Pos Anggaran',
       titleEn: '4 Budget Envelopes',
       bodyId:
         'Uangmu dipecah ke Kebutuhan, Pendidikan, Hedon, dan Tabungan. Klik salah satu pos untuk langsung memfilter transaksi.',
@@ -215,7 +215,7 @@ const TOUR_BY_ROUTE: Record<PageRoute, TourStep[]> = {
   budgets: [
     {
       selector: '[data-tour="budgets-buckets"]',
-      titleId: 'Batas 4 Pos Bulanan',
+      titleId: 'Batas Anggaran Bulanan',
       titleEn: '4 Monthly Envelopes',
       bodyId:
         'Atur nominal batas untuk Kebutuhan, Pendidikan, Hedon, dan Tabungan. Semua input otomatis format titik ribuan.',
@@ -298,9 +298,9 @@ const TOUR_BY_ROUTE: Record<PageRoute, TourStep[]> = {
       titleId: 'Status Mesin AI',
       titleEn: 'AI Engine Status',
       bodyId:
-        'Cek apakah Gemini 3.5 Flash Lite lagi aktif (key pribadi atau key server admin) atau masih pakai Mode Lokal.',
+        'Cek apakah Asisten AI lagi aktif (key pribadi atau key server admin) atau masih pakai Mode Lokal.',
       bodyEn:
-        'Shows whether Gemini 3.5 Flash Lite is active (personal or shared admin key) or running locally.',
+        'Shows whether AI Assistant is active (personal or shared admin key) or running locally.',
     },
     {
       selector: '[data-tour="ai-workspace-input"]',
@@ -427,7 +427,7 @@ const TOUR_MOBILE_OVERVIEW: TourStep[] = [
     titleId: 'Tab Ringkasan & Bagian',
     titleEn: 'Overview Section Tabs',
     bodyId:
-      'Geser tab di atas untuk pindah antara Ringkasan, 4 Pos & Dompet, Analitik & Simulasi, dan Fokus & Radar.',
+      'Geser tab di atas untuk pindah antara Ringkasan, Pos & Dompet, Analitik & Simulasi, dan Fokus & Radar.',
     bodyEn:
       'Swipe the top pill bar to move between Overview, Buckets & Wallets, Analytics & Sim, and Focus & Radar.',
   },
@@ -488,9 +488,9 @@ const TOUR_MOBILE_OVERRIDES: Partial<Record<PageRoute, TourStep[]>> = {
       titleId: 'Status Mesin AI',
       titleEn: 'AI Engine Status',
       bodyId:
-        'Pastikan Gemini 3.5 Flash Lite aktif (key pribadi atau key server admin). Kalau belum aktif, kas tetap jalan di Mode Lokal.',
+        'Pastikan Asisten AI aktif (key pribadi atau key server admin). Kalau belum aktif, kas tetap jalan di Mode Lokal.',
       bodyEn:
-        'Shows whether Gemini 3.5 Flash Lite is active (personal or shared admin key) or using Local Mode.',
+        'Shows whether AI Assistant is active (personal or shared admin key) or using Local Mode.',
     },
     {
       selector: '[data-tour="ai-workspace-input"]',

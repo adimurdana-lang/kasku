@@ -345,7 +345,7 @@ export function AiAssistantPage({
                   className={`w-1.5 h-1.5 rounded-full ${geminiEnabled ? 'bg-[var(--pos-bar)]' : 'bg-[var(--ink-muted)]'}`}
                   aria-hidden="true"
                 />
-                {geminiEnabled ? 'Gemini 3.5 Flash Lite' : bi('Mode Lokal', 'Local Mode')}
+                {geminiEnabled ? bi('Asisten AI', 'AI Assistant') : bi('Mode Lokal', 'Local Mode')}
               </span>
             </div>
             <p className="text-xs text-[var(--ink-muted)] truncate mt-0.5">
@@ -372,7 +372,7 @@ export function AiAssistantPage({
           {!geminiEnabled && !isDemo && (
             <button type="button" className="btn btn-secondary rounded-full text-xs min-h-[34px]" onClick={() => onNavigate('settings')}>
               <Cpu size={14} aria-hidden="true" />
-              <span>{bi('Hubungkan Gemini', 'Connect Gemini')}</span>
+              <span>{bi('Aktifkan Asisten AI', 'Connect AI Assistant')}</span>
             </button>
           )}
           {messages.length > 0 && (
@@ -401,8 +401,8 @@ export function AiAssistantPage({
               </h3>
               <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">
                 {bi(
-                  'Asisten membaca saldo, batas 4 pos, tagihan rutin, dan catatan bulan ini secara langsung.',
-                  'Reads your live balances, 4 buckets, recurring bills, and monthly entries directly.',
+                  'Asisten membaca saldo, batas pos anggaran, tagihan rutin, dan catatan bulan ini secara langsung.',
+                  'Reads your live balances, budget envelopes, recurring bills, and monthly entries directly.',
                 )}
               </p>
             </div>
@@ -447,9 +447,7 @@ export function AiAssistantPage({
                         <Cpu size={12} className="text-[var(--accent-primary)]" aria-hidden="true" />
                         <span>
                           {m.engine === 'gemini'
-                            ? m.model === 'gemini-flash-lite-latest'
-                              ? 'Gemini Flash Lite'
-                              : 'Gemini 3.5 Flash Lite'
+                            ? bi('Asisten AI', 'AI Assistant')
                             : bi('Mode Lokal', 'Local Engine')}
                         </span>
                       </span>
@@ -520,15 +518,14 @@ export function AiAssistantPage({
                             type="button"
                             className="btn btn-primary min-h-[34px] text-xs disabled:opacity-50"
                             onClick={() => handleSaveInlineDraft(m)}
-                            disabled={busy || isDemo}
+                            disabled={busy}
                           >
                             <Check size={14} aria-hidden="true" />{' '}
-                            {isDemo ? bi('Mode Demo (Terkunci)', 'Demo Mode (Locked)') : bi('Simpan Transaksi', 'Save Transaction')}
+                            {bi('Simpan Transaksi', 'Save Transaction')}
                           </button>
                           <button
                             type="button"
                             className="btn btn-secondary min-h-[34px] text-xs disabled:opacity-50"
-                            disabled={isDemo}
                             onClick={() =>
                               onEditDraft({
                                 ...m.draft!,

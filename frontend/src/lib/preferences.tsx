@@ -115,7 +115,6 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     readInitialFuelRegion(readInitialTimeZone()),
   )
   const switchTimerRef = useRef<number | null>(null)
-  const themeAnimIndexRef = useRef(0)
 
   const theme: Theme = themeMode === 'system' ? systemTheme : themeMode
   const resolvedTz = useMemo(() => resolveTimeZone(timeZonePref), [timeZonePref])
@@ -125,6 +124,15 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined' || !window.matchMedia) return
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
     const onChange = (e: MediaQueryListEvent) => {
+      const root = document.documentElement
+      if (!prefersReducedMotion()) {
+        if (switchTimerRef.current !== null) window.clearTimeout(switchTimerRef.current)
+        root.classList.add('theme-switching')
+        switchTimerRef.current = window.setTimeout(() => {
+          root.classList.remove('theme-switching')
+          switchTimerRef.current = null
+        }, 360)
+      }
       setSystemTheme(e.matches ? 'dark' : 'light')
     }
     setSystemTheme(mq.matches ? 'dark' : 'light')
@@ -196,10 +204,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
     if (typeof doc.startViewTransition === 'function') {
       root.classList.remove('theme-switching')
-      const styleIdx = themeAnimIndexRef.current % 3
-      themeAnimIndexRef.current = (styleIdx + 1) % 3
 
-      // Resolve click origin for the radial iris style
+      // Resolve click origin for the smooth radial dissolve
       let originX = window.innerWidth * 0.5
       let originY = window.innerHeight * 0.16
       if (ev) {
@@ -220,9 +226,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         Math.max(originY, window.innerHeight - originY),
       )
 
-      const useCustomClip = !lowEnd
-      if (useCustomClip) {
-        root.setAttribute('data-vt-theme', 'custom')
+      const useRadial = !lowEnd
+      if (useRadial) {
+        root.setAttribute('data-vt-theme', 'radial')
       }
 
       try {
@@ -232,36 +238,32 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
             setThemeModeState(nextMode)
           })
         })
-        if (useCustomClip) {
+        if (useRadial) {
           vt.ready
             .then(() => {
-              const goingDark = nextResolved === 'dark'
-              const frames: string[] =
-                styleIdx === 0
-                  ? [
-                      `circle(0px at ${originX}px ${originY}px)`,
-                      `circle(${Math.ceil(maxR)}px at ${originX}px ${originY}px)`,
-                    ]
-                  : styleIdx === 1
-                  ? goingDark
-                    ? [
-                        'polygon(0% 0%, 0% 0%, -25% 100%, 0% 100%)',
-                        'polygon(0% 0%, 125% 0%, 100% 100%, 0% 100%)',
-                      ]
-                    : [
-                        'polygon(100% 0%, 100% 0%, 100% 100%, 125% 100%)',
-                        'polygon(-25% 0%, 100% 0%, 100% 100%, 0% 100%)',
-                      ]
-                  : goingDark
-                  ? ['inset(0% 0% 100% 0%)', 'inset(0% 0% 0% 0%)']
-                  : ['inset(100% 0% 0% 0%)', 'inset(0% 0% 0% 0%)']
-
+              const easing = 'cubic-bezier(0.22, 1, 0.36, 1)'
               root.animate(
-                { clipPath: frames },
                 {
-                  duration: 340,
-                  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                  clipPath: [
+                    `circle(0px at ${originX}px ${originY}px)`,
+                    `circle(${Math.ceil(maxR)}px at ${originX}px ${originY}px)`,
+                  ],
+                  opacity: [0.35, 1],
+                },
+                {
+                  duration: 440,
+                  easing,
+                  fill: 'both',
                   pseudoElement: '::view-transition-new(root)',
+                },
+              )
+              root.animate(
+                { opacity: [1, 0.88] },
+                {
+                  duration: 440,
+                  easing,
+                  fill: 'both',
+                  pseudoElement: '::view-transition-old(root)',
                 },
               )
             })
@@ -290,7 +292,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     switchTimerRef.current = window.setTimeout(() => {
       root.classList.remove('theme-switching')
       switchTimerRef.current = null
-    }, 180)
+    }, 360)
   }, [])
 
   const setThemeMode = useCallback(

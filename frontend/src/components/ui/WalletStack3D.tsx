@@ -45,6 +45,7 @@ interface VaultCard3DProps {
   liquidCashMinor: number
   activeAccountsCount: number
   paylaterPct: number
+  paylaterMonthlyMinor?: number
   dailyPendingCount: number
   currency: string
   onClick: () => void
@@ -54,11 +55,25 @@ export function VaultCard3D({
   liquidCashMinor,
   activeAccountsCount,
   paylaterPct,
+  paylaterMonthlyMinor = 0,
   dailyPendingCount,
   currency,
   onClick,
 }: VaultCard3DProps) {
   const { lang, bi } = usePreferences()
+  const paylaterBadgeLabel =
+    paylaterPct > 10
+      ? bi(`Cicilan ${paylaterPct.toFixed(0)}% (>10% batas)`, `Bills ${paylaterPct.toFixed(0)}% (>10% cap)`)
+      : paylaterMonthlyMinor > 0
+      ? bi('Cicilan Aman (≤10%)', 'PayLater Safe (≤10%)')
+      : bi('Bebas PayLater', 'Zero PayLater')
+  const paylaterTooltip =
+    paylaterMonthlyMinor > 0
+      ? bi(
+          `Cicilan PayLater ${formatMoney(paylaterMonthlyMinor, currency, lang)}/bln (${paylaterPct.toFixed(1)}% dari batas aman 10% pemasukan)`,
+          `PayLater bills ${formatMoney(paylaterMonthlyMinor, currency, lang)}/mo (${paylaterPct.toFixed(1)}% of income vs 10% cap)`,
+        )
+      : bi('Tidak ada cicilan PayLater aktif bulan ini.', 'No active PayLater installments this month.')
   return (
     <TiltCard3D maxTilt={7} className="rounded-[22px] pt-2.5" wrapClassName="pt-2">
       {/* Recessed physical emerald card layer peeking out behind obsidian card */}
@@ -67,10 +82,10 @@ export function VaultCard3D({
       <button
         type="button"
         onClick={onClick}
-        className="w-full relative text-left card-obsidian rounded-[22px] p-5 sm:p-6 flex flex-col justify-between gap-5 cursor-pointer border border-white/12 [transform-style:preserve-3d]"
+        className="w-full relative text-left card-obsidian rounded-[22px] p-5 sm:p-6 flex flex-col justify-between gap-5 cursor-pointer border border-[#8BE8D3]/18 [transform-style:preserve-3d]"
         style={{
           background:
-            'radial-gradient(ellipse 68% 72% at 92% 100%, rgba(46, 195, 124, 0.28) 0%, transparent 66%), radial-gradient(ellipse 46% 42% at 10% 0%, rgba(255, 255, 255, 0.08) 0%, transparent 68%), linear-gradient(155deg, #171D20 0%, #0D0F12 100%)',
+            'radial-gradient(ellipse 68% 72% at 92% 100%, rgba(48, 208, 134, 0.26) 0%, transparent 66%), radial-gradient(ellipse 52% 48% at 14% 0%, rgba(14, 116, 144, 0.28) 0%, transparent 68%), linear-gradient(155deg, #0E232A 0%, #081216 100%)',
         }}
       >
         <div className="kasku-3d-z2 flex items-center justify-between gap-2 relative z-10">
@@ -81,15 +96,14 @@ export function VaultCard3D({
             </span>
           </div>
           <span
+            title={paylaterTooltip}
             className={`text-[11px] font-semibold px-2.5 py-1 rounded-full shadow-[0_6px_14px_rgba(0,0,0,0.3)] ${
               paylaterPct > 10
                 ? 'bg-[#D94E5A]/30 text-[#FDA4AF] border border-[#D94E5A]/45'
-                : 'bg-[#2EC37C]/22 text-[#86EFAC] border border-[#2EC37C]/40'
+                : 'bg-[#30D086]/22 text-[#86EFAC] border border-[#30D086]/40'
             }`}
           >
-            {paylaterPct > 10
-              ? `PayLater ${paylaterPct.toFixed(0)}%`
-              : bi('PayLater Aman', 'PayLater Safe')}
+            {paylaterBadgeLabel}
           </span>
         </div>
 
@@ -139,13 +153,13 @@ interface WalletDeck3DProps {
 export function getWalletCardStyle(idx: number) {
   const palette = [
     {
-      bg: 'radial-gradient(ellipse 68% 68% at 96% 100%, rgba(46, 195, 124, 0.28) 0%, transparent 66%), linear-gradient(155deg, #171D20 0%, #0D0F12 100%)',
+      bg: 'radial-gradient(ellipse 68% 68% at 96% 100%, rgba(48, 208, 134, 0.26) 0%, transparent 66%), linear-gradient(155deg, #0D232A 0%, #091317 100%)',
       dark: true,
       chip: 'gold' as const,
-      border: 'border-white/14',
+      border: 'border-[#8BE8D3]/22',
     },
     {
-      bg: 'radial-gradient(ellipse 75% 70% at 88% 100%, rgba(46, 195, 124, 0.26) 0%, transparent 72%), linear-gradient(155deg, #153D2C 0%, #0C231A 100%)',
+      bg: 'radial-gradient(ellipse 75% 70% at 88% 100%, rgba(48, 208, 134, 0.24) 0%, transparent 72%), linear-gradient(155deg, #0E4E56 0%, #092E33 100%)',
       dark: true,
       chip: 'emerald' as const,
       border: 'border-[#30D086]/32',
@@ -157,7 +171,7 @@ export function getWalletCardStyle(idx: number) {
       border: 'border-[#22A055]/24',
     },
     {
-      bg: 'linear-gradient(155deg, #FFFFFF 34%, #EEF2FF 86%, #DDE6FF 100%)',
+      bg: 'linear-gradient(155deg, #FFFFFF 34%, #E8F5F7 86%, #D4ECF0 100%)',
       dark: false,
       chip: 'silver' as const,
       border: 'border-[#476EF2]/22',

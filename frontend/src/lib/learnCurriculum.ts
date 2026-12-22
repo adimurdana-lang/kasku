@@ -45,7 +45,7 @@ export interface ScenarioDrill {
 }
 
 export const PRACTICAL_RULES: ActionRule[] = [
-  { id: 'r1', labelId: 'Bagi di 10 Menit Pertama', labelEn: 'Split Within 10 Min', textId: 'Begitu uang masuk, langsung bagi ke 4 pos dan pisahkan Darurat Cair dari Target Kunci.', textEn: 'When money lands, split into 4 buckets right away and keep emergency cash separate.' },
+  { id: 'r1', labelId: 'Bagi di 10 Menit Pertama', labelEn: 'Split Within 10 Min', textId: 'Begitu uang masuk, langsung bagi ke pos anggaran dan pisahkan Darurat Cair dari Target Kunci.', textEn: 'When money lands, split into your budget envelopes right away and keep emergency cash separate.' },
   { id: 'r2', labelId: 'Nggak Perlu Catat Semua Receh', labelEn: 'Skip Tiny Receipt Fatigue', textId: 'Selama jajan keluar dari dompet pos yang benar, cukup cek sisa saldonya pas akhir pekan.', textEn: 'If small treats come from the right wallet, just check the balance on weekends.' },
   { id: 'r3', labelId: 'Dompet QRIS Terpisah', labelEn: 'Separate Snack E-Wallet', textId: 'Isi saldo e-wallet jajan seminggu sekali aja. Habis = tunggu Senin, jangan tarik rekening utama.', textEn: 'Top up a fun e-wallet once a week. When empty, wait until Monday.' },
   { id: 'r4', labelId: 'Kali 16 Dulu Sebelum Jajan', labelEn: 'Multiply Small Drips', textId: 'Sebelum beli minuman atau jajan kecil, bayangin totalnya kalau kejadian 4 kali seminggu sebulan.', textEn: 'Before small treats, picture the monthly total at 4 times a week.' },

@@ -4,10 +4,14 @@ import type { DbClient } from '../db.js'
 import {
   DEMO_ACCOUNT_EMAIL,
   DEMO_ACCOUNT_NAME,
+  createEphemeralDemoUser,
+  deleteUserCascadeSafe,
   ensureDemoUser,
   getRegistrationMode,
   isAdminGeminiShared,
+  isEphemeralDemoEmail,
   personaCoolingThreshold,
+  purgeExpiredDemoSessions,
   seedUserDefaults,
 } from '../db.js'
 import {
@@ -224,17 +228,44 @@ export async function login(
     throw AppError.unauthorized('Username/email atau password salah')
   }
 
-  // Lazily auto-provision or upgrade the read-only 6-month demo account on demo login
+  // Ephemeral per-session demo sandbox: isolated copy of the 6-month positive preset,
+  // writable during the session and deleted automatically on logout or expiry.
   const demoEnabled = env.KASKU_DEMO_ENABLED?.trim().toLowerCase() !== 'false'
   const demoPass = env.KASKU_DEMO_PASSWORD?.trim() || 'kasku123'
-  if (
+  const isDemoAttempt =
     demoEnabled &&
     (identifier === DEMO_ACCOUNT_EMAIL ||
       identifier === DEMO_ACCOUNT_NAME.toLowerCase() ||
       identifier === 'akun demo') &&
     password === demoPass
-  ) {
-    await ensureDemoUser(db, hashPassword(demoPass))
+
+  if (isDemoAttempt) {
+    const pwHash = hashPassword(demoPass)
+    await ensureDemoUser(db, pwHash)
+    const masterRes = await db.execute({
+      sql: 'SELECT is_disabled FROM users WHERE LOWER(email) = ? LIMIT 1',
+      args: [DEMO_ACCOUNT_EMAIL],
+    })
+    if (Number(masterRes.rows[0]?.is_disabled ?? 0) !== 0) {
+      throw AppError.forbidden('Akun ini sedang dinonaktifkan oleh admin.')
+    }
+    if (priorHash) {
+      const priorRes = await db.execute({
+        sql: 'SELECT s.user_id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?',
+        args: [priorHash],
+      })
+      await db.execute({ sql: 'DELETE FROM sessions WHERE token_hash = ?', args: [priorHash] }).catch(() => {})
+      const pRow = priorRes.rows[0]
+      if (pRow && isEphemeralDemoEmail(String(pRow.email))) {
+        await deleteUserCascadeSafe(db, String(pRow.user_id)).catch(() => {})
+      }
+    }
+    await purgeExpiredDemoSessions(db).catch(() => {})
+    const ephemeralId = await createEphemeralDemoUser(db, pwHash)
+    const token = await createSession(db, ephemeralId)
+    const authUser = await loadAuthUser(db, ephemeralId)
+    c.header('Set-Cookie', buildSessionCookie(token, env))
+    return c.json({ user: authUser })
   }
 
   let matchedRow: { id: string; isDisabled: boolean } | null = null
@@ -294,7 +325,15 @@ export async function login(
 
   const id = matchedRow.id
   if (priorHash) {
+    const priorRes = await db.execute({
+      sql: 'SELECT s.user_id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?',
+      args: [priorHash],
+    })
     await db.execute({ sql: 'DELETE FROM sessions WHERE token_hash = ?', args: [priorHash] })
+    const pRow = priorRes.rows[0]
+    if (pRow && isEphemeralDemoEmail(String(pRow.email))) {
+      await deleteUserCascadeSafe(db, String(pRow.user_id)).catch(() => {})
+    }
   }
   const token = await createSession(db, id)
   const authUser = await loadAuthUser(db, id)
@@ -309,7 +348,16 @@ export async function logout(
 ) {
   const token = extractSessionToken(c)
   if (token) {
-    await db.execute({ sql: 'DELETE FROM sessions WHERE token_hash = ?', args: [hashToken(token)] }).catch(() => {})
+    const tokenHash = hashToken(token)
+    const sessRes = await db.execute({
+      sql: 'SELECT s.user_id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?',
+      args: [tokenHash],
+    }).catch(() => ({ rows: [] as any[] }))
+    await db.execute({ sql: 'DELETE FROM sessions WHERE token_hash = ?', args: [tokenHash] }).catch(() => {})
+    const row = sessRes.rows[0]
+    if (row && isEphemeralDemoEmail(String(row.email))) {
+      await deleteUserCascadeSafe(db, String(row.user_id)).catch(() => {})
+    }
   }
   c.header('Set-Cookie', buildClearCookie(env))
   return c.json({ ok: true })

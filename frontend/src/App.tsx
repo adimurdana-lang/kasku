@@ -68,6 +68,7 @@ export function App() {
   const [authChecked, setAuthChecked] = useState(false)
   const [publicView, setPublicView] = useState<PublicView>(readPublicViewFromPath)
   const [prefillEmail, setPrefillEmail] = useState('')
+  const [prefillInvite, setPrefillInvite] = useState('')
   const [replayOnboarding, setReplayOnboarding] = useState(false)
   const [aiInitialPrompt, setAiInitialPrompt] = useState('')
   const [route, setRoute] = useState<PageRoute>(() => initialParsed.route || 'overview')
@@ -181,8 +182,9 @@ export function App() {
     }
   }, [user, route, dashSection])
 
-  const goPublic = useCallback((view: PublicView, email?: string) => {
+  const goPublic = useCallback((view: PublicView, email?: string, invite?: string) => {
     if (email !== undefined) setPrefillEmail(email)
+    if (invite !== undefined) setPrefillInvite(invite)
     setPublicView(view)
     const targetPath = buildUnauthUrl(view)
     if (window.location.pathname !== targetPath || window.location.hash) {
@@ -576,6 +578,7 @@ export function App() {
       return (
         <RegisterPage
           initialEmail={prefillEmail}
+          initialInviteCode={prefillInvite}
           onAuth={handleAuthed}
           onGoLanding={() => goPublic('landing')}
           onGoLogin={() => goPublic('login')}
@@ -585,7 +588,7 @@ export function App() {
     return (
       <LandingPage
         onGoLogin={() => goPublic('login')}
-        onGoRegister={(email) => goPublic('register', email)}
+        onGoRegister={(email, invite) => goPublic('register', email, invite)}
         onGoAdmin={() => goPublic('admin-login')}
       />
     )

@@ -476,9 +476,7 @@ export function AiPromptBar({
           <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--ink-secondary)]">
             <Cpu size={11} className="text-[var(--accent-primary)]" aria-hidden="true" />
             {res.engine === 'gemini'
-              ? res.model === 'gemini-flash-lite-latest'
-                ? 'Gemini Flash Lite'
-                : 'Gemini 3.5 Flash Lite'
+              ? bi('Asisten AI', 'AI Assistant')
               : bi('Parser Lokal', 'Local Engine')}
           </span>
           {!geminiEnabled && res.engine !== 'gemini' && (
@@ -487,7 +485,7 @@ export function AiPromptBar({
               onClick={() => handleActionJump('settings')}
               className="text-[11px] font-semibold text-[var(--accent-primary)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
             >
-              {bi('Aktifkan Gemini →', 'Connect Gemini →')}
+              {bi('Aktifkan Asisten AI →', 'Connect AI Assistant →')}
             </button>
           )}
         </div>
@@ -579,15 +577,13 @@ export function AiPromptBar({
                     type="button"
                     className="btn btn-primary min-h-[34px] text-xs px-3.5 disabled:opacity-50"
                     onClick={() => handleSaveDraft(opts.itemId, res, opts.acctId, opts.catId)}
-                    disabled={loading || isDemo}
-                    title={isDemo ? bi('Mode demo tidak menyimpan ke database', 'Demo mode does not save to database') : undefined}
+                    disabled={loading}
                   >
-                    <Check size={14} /> {isDemo ? bi('Mode Demo (Terkunci)', 'Demo Mode (Locked)') : bi('Simpan', 'Save')}
+                    <Check size={14} /> {bi('Simpan', 'Save')}
                   </button>
                   <button
                     type="button"
                     className="btn btn-secondary min-h-[34px] text-xs px-3 disabled:opacity-50"
-                    disabled={isDemo}
                     onClick={() => {
                       onDone?.()
                       onEditDraft({
@@ -631,10 +627,9 @@ export function AiPromptBar({
                     type="button"
                     className="btn btn-obsidian min-h-[34px] text-xs px-3.5 disabled:opacity-50"
                     onClick={() => handleParkCooling(opts.itemId, res, opts.sourcePrompt)}
-                    disabled={loading || isDemo}
-                    title={isDemo ? bi('Mode demo tidak menyimpan ke database', 'Demo mode does not save to database') : undefined}
+                    disabled={loading}
                   >
-                    <Clock size={14} /> {isDemo ? bi('Mode Demo (Terkunci)', 'Demo Mode (Locked)') : bi('Parkir 48 Jam', 'Park for 48h')}
+                    <Clock size={14} /> {bi('Parkir 48 Jam', 'Park for 48h')}
                   </button>
                 </div>
               )
@@ -1050,7 +1045,7 @@ export function AiPromptBar({
                   </div>
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
                     <Sparkles size={11} aria-hidden="true" />
-                    {geminiEnabled ? 'Gemini 3.5 Flash Lite' : bi('Mesin Lokal', 'Local Engine')}
+                    {geminiEnabled ? bi('Asisten AI', 'AI Assistant') : bi('Mesin Lokal', 'Local Engine')}
                   </span>
                 </div>
                 <div className="kasku-shimmer-bar" aria-hidden="true" />

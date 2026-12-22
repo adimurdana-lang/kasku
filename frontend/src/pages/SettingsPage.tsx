@@ -324,8 +324,8 @@ export function SettingsPage({
         body: JSON.stringify({ api_key: geminiInput.trim(), validate: true }),
       })
       setGeminiInput('')
-      setGeminiMsg(bi('Gemini 3.5 Flash Lite berhasil terhubung dan diverifikasi.', 'Gemini 3.5 Flash Lite connected and verified.'))
-      toast.success(bi('Gemini 3.5 Flash Lite aktif!', 'Gemini 3.5 Flash Lite connected!'))
+      setGeminiMsg(bi('Asisten AI berhasil terhubung dan diverifikasi.', 'AI Assistant connected and verified.'))
+      toast.success(bi('Asisten AI aktif!', 'AI Assistant connected!'))
       onGeminiUpdated()
     } catch (err: any) {
       setGeminiErr(err?.message || bi('Gagal menghubungkan API key Gemini', 'Failed to connect Gemini API key'))
@@ -365,8 +365,8 @@ export function SettingsPage({
             </div>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5 m-0 leading-relaxed">
               {bi(
-                '4 Pos Amplop · Hono + Turso SQLite · Enkripsi Argon2id · Gemini 3.5 Flash Lite',
-                '4 Budget Envelopes · Hono + Turso SQLite · Argon2id Security · Gemini 3.5 Flash Lite',
+                'Pos Anggaran · Hono + Turso SQLite · Enkripsi Argon2id · Asisten AI',
+                'Budget Envelopes · Hono + Turso SQLite · Argon2id Security · AI Assistant',
               )}
             </p>
           </div>
@@ -409,10 +409,10 @@ export function SettingsPage({
         >
           <Lock size={15} className="shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            <strong className="font-bold">{bi('Akun Demo Terkunci (Baca-Saja): ', 'Demo Account Locked (Read-Only): ')}</strong>
+            <strong className="font-bold">{bi('Sesi Demo Sementara: ', 'Temporary Demo Session: ')}</strong>
             {bi(
-              'Perubahan nama, mata uang, ambang 48 jam, password, sesi, dan Gemini API key dinonaktifkan. Preferensi tampilan lokal (tema, bahasa, privasi, zona waktu) tetap bisa kamu coba.',
-              'Name, currency, 48h threshold, password, session revoke, and Gemini API key edits are disabled. Local display toggles (theme, language, privacy, timezone) still work.',
+              'Transaksi, anggaran, dan utang yang kamu catat bisa disimpan selama sesi ini dan otomatis dihapus/direset ke preset awal saat logout. Profil, password, dan kunci AI tetap terkunci.',
+              'Transactions, budgets, and debts can be saved during this session and automatically reset to the clean preset on logout. Profile, password, and AI keys stay locked.',
             )}
           </div>
         </div>
@@ -553,9 +553,32 @@ export function SettingsPage({
                   </div>
                 </div>
               </div>
-              <div className="seg-group rounded-full shrink-0" role="group" aria-label={bi('Pilih bahasa', 'Select language')}>
-                <button type="button" className="seg-btn rounded-full" aria-pressed={lang === 'id'} onClick={(e) => setLang('id', e)}>ID</button>
-                <button type="button" className="seg-btn rounded-full" aria-pressed={lang === 'en'} onClick={(e) => setLang('en', e)}>EN</button>
+              <div
+                className="seg-group relative rounded-full grid grid-cols-2 p-[3px] min-w-[98px] shrink-0"
+                role="group"
+                aria-label={bi('Pilih bahasa', 'Select language')}
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/2)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(10,42,48,0.16)] transition-transform duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{ transform: `translate3d(${lang === 'id' ? 0 : 100}%, 0, 0)` }}
+                />
+                <button
+                  type="button"
+                  className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-3 ${lang === 'id' ? '!text-[var(--seg-active-text)]' : ''}`}
+                  aria-pressed={lang === 'id'}
+                  onClick={(e) => setLang('id', e)}
+                >
+                  ID
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-3 ${lang === 'en' ? '!text-[var(--seg-active-text)]' : ''}`}
+                  aria-pressed={lang === 'en'}
+                  onClick={(e) => setLang('en', e)}
+                >
+                  EN
+                </button>
               </div>
             </div>
 
@@ -584,7 +607,18 @@ export function SettingsPage({
                   </div>
                 </div>
               </div>
-              <div className="seg-group rounded-full shrink-0" role="group" aria-label={bi('Pilih tema tampilan', 'Select theme')}>
+              <div
+                className="seg-group relative rounded-full grid grid-cols-3 p-[3px] min-w-[216px] shrink-0"
+                role="group"
+                aria-label={bi('Pilih tema tampilan', 'Select theme')}
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/3)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(10,42,48,0.16)] transition-transform duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{
+                    transform: `translate3d(${(themeMode === 'system' ? 0 : themeMode === 'light' ? 1 : 2) * 100}%, 0, 0)`,
+                  }}
+                />
                 {(
                   [
                     { id: 'system', label: bi('Sistem', 'System') },
@@ -595,7 +629,9 @@ export function SettingsPage({
                   <button
                     key={opt.id}
                     type="button"
-                    className="seg-btn rounded-full px-3"
+                    className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-3 whitespace-nowrap ${
+                      themeMode === opt.id ? '!text-[var(--seg-active-text)]' : ''
+                    }`}
                     aria-pressed={themeMode === opt.id}
                     onClick={(e) => setThemeMode(opt.id, e)}
                   >
@@ -791,11 +827,22 @@ export function SettingsPage({
                   </div>
                 </div>
 
-                <div className="seg-group rounded-full self-start" role="group" aria-label={bi('Mode registrasi', 'Registration mode')}>
+                <div
+                  className="seg-group relative rounded-full grid grid-cols-3 p-[3px] min-w-[300px] self-start"
+                  role="group"
+                  aria-label={bi('Mode registrasi', 'Registration mode')}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/3)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(10,42,48,0.16)] transition-transform duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    style={{
+                      transform: `translate3d(${(regMode === 'open' ? 0 : regMode === 'invite_only' ? 1 : 2) * 100}%, 0, 0)`,
+                    }}
+                  />
                   {(
                     [
                       { id: 'open', label: bi('Terbuka', 'Open') },
-                      { id: 'invite_only', label: bi('Undangan Saja', 'Invite Only') },
+                      { id: 'invite_only', label: bi('Undangan', 'Invite Only') },
                       { id: 'closed', label: bi('Tertutup', 'Closed') },
                     ] as const
                   ).map((m) => (
@@ -803,7 +850,9 @@ export function SettingsPage({
                       key={m.id}
                       type="button"
                       disabled={invBusy || envLocked}
-                      className="seg-btn rounded-full"
+                      className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-3 whitespace-nowrap ${
+                        regMode === m.id ? '!text-[var(--seg-active-text)]' : ''
+                      }`}
                       aria-pressed={regMode === m.id}
                       onClick={() => handleModeChange(m.id)}
                     >
@@ -986,25 +1035,25 @@ export function SettingsPage({
           <div className="lg:col-span-5 hero-midnight rounded-[18px] p-7 flex flex-col gap-5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <Cpu size={19} className="text-[#93B4FF]" aria-hidden="true" />
+                <Cpu size={19} className="text-[#8BE8D3]" aria-hidden="true" />
                 <h2 className="text-base font-bold text-white">{bi('Mesin AI & Struk', 'AI & Receipt Engine')}</h2>
               </div>
               <span
                 className={`text-[11px] font-semibold px-3 py-1 rounded-full shrink-0 ${
                   geminiEnabled
-                    ? 'bg-[#16A34A]/25 text-[#86EFAC] border border-[#16A34A]/40'
-                    : 'bg-white/10 text-[#C4D6FF] border border-white/20'
+                    ? 'bg-[#30D086]/22 text-[#86EFAC] border border-[#30D086]/40'
+                    : 'bg-white/10 text-[#B4E8DF] border border-white/20'
                 }`}
               >
-                {geminiEnabled ? bi('Gemini Aktif', 'Gemini Active') : bi('Mode Lokal', 'Local Mode')}
+                {geminiEnabled ? bi('Asisten AI Aktif', 'AI Active') : bi('Mode Lokal', 'Local Mode')}
               </span>
             </div>
 
             <p className="text-[13px] text-[var(--ink-inverse-muted)] leading-relaxed">
               {geminiEnabled
                 ? bi(
-                    `Terhubung ke Gemini 3.5 Flash Lite (${geminiSource === 'user' ? 'key pribadi' : geminiSource === 'shared' ? 'key server admin' : 'env server'}${geminiKeyHint ? ` · ${geminiKeyHint}` : ''}). Bar perintah cepat, ruang Chat AI penuh, dan OCR struk sudah aktif.`,
-                    `Connected to Gemini 3.5 Flash Lite (${geminiSource === 'user' ? 'personal key' : geminiSource === 'shared' ? 'shared admin key' : 'server env'}${geminiKeyHint ? ` · ${geminiKeyHint}` : ''}). Quick bar, full AI Workspace, and receipt OCR are live.`,
+                    `Terhubung ke Asisten AI (${geminiSource === 'user' ? 'key pribadi' : geminiSource === 'shared' ? 'key server admin' : 'env server'}${geminiKeyHint ? ` · ${geminiKeyHint}` : ''}). Bar perintah cepat, ruang Chat AI penuh, dan OCR struk sudah aktif.`,
+                    `Connected to AI Assistant (${geminiSource === 'user' ? 'personal key' : geminiSource === 'shared' ? 'shared admin key' : 'server env'}${geminiKeyHint ? ` · ${geminiKeyHint}` : ''}). Quick bar, full AI Workspace, and receipt OCR are live.`,
                   )
                 : bi(
                     'Sekarang memakai Mode Lokal offline. Pasang API key Gemini gratis dari Google AI Studio untuk obrolan mendalam dan scan struk otomatis.',
@@ -1014,7 +1063,7 @@ export function SettingsPage({
 
             <form onSubmit={handleSaveGeminiKey} noValidate className="flex flex-col gap-4">
               <div>
-                <label htmlFor="gemini-key-input" className="block text-xs font-semibold text-[#C4D6FF] mb-2.5">
+                <label htmlFor="gemini-key-input" className="block text-xs font-semibold text-[#B4E8DF] mb-2.5">
                   {geminiSource === 'user'
                     ? bi('Ganti Gemini API Key', 'Replace Gemini API Key')
                     : bi('Tempel Gemini API Key Gratis', 'Paste Free Gemini API Key')}
@@ -1027,7 +1076,7 @@ export function SettingsPage({
                   disabled={Boolean(user.is_demo)}
                   onChange={(e) => setGeminiInput(e.target.value)}
                   placeholder={user.is_demo ? bi('Terkunci di mode demo', 'Locked in demo mode') : 'AIza...'}
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[10px] bg-white/10 border border-white/20 text-white text-sm font-mono-num placeholder:text-white/60 focus:outline-none focus:border-[#93B4FF] disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[10px] bg-white/10 border border-white/20 text-white text-sm font-mono-num placeholder:text-white/60 focus:outline-none focus:border-[#8BE8D3] disabled:opacity-50 disabled:cursor-not-allowed"
                 />
               </div>
 
@@ -1169,8 +1218,8 @@ export function SettingsPage({
         open={confirmReplay}
         title={bi('Ulangi setup personalisasi?', 'Re-run personalization setup?')}
         description={bi(
-          'Target pemasukan, porsi 4 pos anggaran, dan batas tunggu 48 jam akan diatur ulang sesuai jawaban barumu. Riwayat transaksi & dompet tetap aman.',
-          'Your monthly income, 4 bucket allocations, and 48h pause threshold will be updated with your new answers. Transaction history and wallets stay intact.',
+          'Target pemasukan, porsi pos anggaran, dan batas tunggu 48 jam akan diatur ulang sesuai jawaban barumu. Riwayat transaksi & dompet tetap aman.',
+          'Your monthly income, budget allocations, and 48h pause threshold will be updated with your new answers. Transaction history and wallets stay intact.',
         )}
         confirmLabel={bi('Ya, Ulangi Setup', 'Yes, Re-run Setup')}
         tone="primary"

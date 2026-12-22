@@ -48,6 +48,8 @@ export function CashflowChart({ series, month, currency }: Props) {
   const { lang, bi } = usePreferences()
   const [mode, setMode] = useState<'cumulative' | 'daily' | 'capsules'>('cumulative')
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
+  const [pinnedIdx, setPinnedIdx] = useState<number | null>(null)
+  const [seriesFocus, setSeriesFocus] = useState<'both' | 'income' | 'expense'>('both')
 
   const displaySeries = useMemo(() => {
     if (mode !== 'cumulative') return series
@@ -140,7 +142,8 @@ export function CashflowChart({ series, month, currency }: Props) {
     return Math.ceil((raw * 1.15) / step) * step
   }, [displaySeries, currency])
 
-  const activeCapsuleIdx = hoverIdx !== null && hoverIdx < capsuleBins.length ? hoverIdx : capsulePeakIdx
+  const effectiveIdx = hoverIdx !== null ? hoverIdx : pinnedIdx
+  const activeCapsuleIdx = effectiveIdx !== null && effectiveIdx < capsuleBins.length ? effectiveIdx : capsulePeakIdx
   const activeCapsule = capsuleBins[activeCapsuleIdx]
 
   const W = 620
@@ -187,20 +190,23 @@ export function CashflowChart({ series, month, currency }: Props) {
           'Multi-day grouped summary capsules pointing up and down to compare cashflow across chunks of the month.',
         )
 
-  const activeSplineIdx = hoverIdx !== null && hoverIdx < displaySeries.length ? hoverIdx : splinePeakIdx
+  const activeSplineIdx = effectiveIdx !== null && effectiveIdx < displaySeries.length ? effectiveIdx : splinePeakIdx
   const activePoint = activeSplineIdx !== null ? displaySeries[activeSplineIdx] : null
-  const activeIsExpense = activePoint ? activePoint.expense_minor >= activePoint.income_minor : true
-  const activeVal = activePoint
-    ? activeIsExpense
-      ? activePoint.expense_minor
-      : activePoint.income_minor
-    : 0
+  const activeIncome = activePoint?.income_minor ?? 0
+  const activeExpense = activePoint?.expense_minor ?? 0
+  const activeNet = activeIncome - activeExpense
+  const activeFocusExpense = seriesFocus === 'expense'
   const activeDotX = activeSplineIdx !== null ? expensePts[activeSplineIdx].x : W / 2
-  const activeDotY = activeSplineIdx !== null
-    ? (activeIsExpense ? expensePts[activeSplineIdx].y : incomePts[activeSplineIdx].y)
-    : padT + plotH / 2
-  const tooltipLeftPct = Math.min(78, Math.max(22, (activeDotX / W) * 100))
-  const tooltipTopPx = Math.max(4, Math.min(110, (activeDotY / H) * 224 - 84))
+  const activeDotY =
+    activeSplineIdx !== null
+      ? activeFocusExpense
+        ? expensePts[activeSplineIdx].y
+        : Math.min(incomePts[activeSplineIdx].y, expensePts[activeSplineIdx].y)
+      : padT + plotH / 2
+  const tooltipLeftPct = Math.min(76, Math.max(24, (activeDotX / W) * 100))
+  const tooltipTopPx = Math.max(2, Math.min(88, (activeDotY / H) * 224 - 92))
+  const showInc = seriesFocus === 'both' || seriesFocus === 'income'
+  const showExp = seriesFocus === 'both' || seriesFocus === 'expense'
 
   const yTicks = [1, 0.75, 0.5, 0.25, 0]
   const xTickIndices = useMemo(() => {
@@ -216,15 +222,37 @@ export function CashflowChart({ series, month, currency }: Props) {
           <h2 className="text-[16px] font-bold text-[var(--ink-primary)]">
             {bi('Analitik Arus Kas', 'Financial Analytics')}
           </h2>
-          <div className="flex items-center gap-3 text-[11.5px] font-medium text-[var(--ink-muted)]">
-            <span className="inline-flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 text-[11.5px] font-medium" role="group" aria-label={bi('Fokus seri grafik', 'Filter chart series')}>
+            <button
+              type="button"
+              aria-pressed={seriesFocus === 'income'}
+              onClick={() => setSeriesFocus((prev) => (prev === 'income' ? 'both' : 'income'))}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
+                seriesFocus === 'income'
+                  ? 'bg-[var(--pos-bg)] border-[var(--chart-azure)] text-[var(--pos-text)] font-semibold'
+                  : seriesFocus === 'expense'
+                  ? 'bg-transparent border-transparent text-[var(--ink-muted)] opacity-55 hover:opacity-100'
+                  : 'bg-transparent border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+              }`}
+            >
               <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-azure)]" aria-hidden="true" />
               {bi('Pemasukan', 'Income')}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
+            </button>
+            <button
+              type="button"
+              aria-pressed={seriesFocus === 'expense'}
+              onClick={() => setSeriesFocus((prev) => (prev === 'expense' ? 'both' : 'expense'))}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
+                seriesFocus === 'expense'
+                  ? 'bg-[var(--neg-bg)] border-[var(--chart-magenta)] text-[var(--neg-text)] font-semibold'
+                  : seriesFocus === 'income'
+                  ? 'bg-transparent border-transparent text-[var(--ink-muted)] opacity-55 hover:opacity-100'
+                  : 'bg-transparent border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+              }`}
+            >
               <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-magenta)]" aria-hidden="true" />
               {bi('Pengeluaran', 'Expenses')}
-            </span>
+            </button>
           </div>
         </div>
 
@@ -250,6 +278,7 @@ export function CashflowChart({ series, month, currency }: Props) {
               aria-pressed={mode === item.id}
               onClick={() => {
                 setHoverIdx(null)
+                setPinnedIdx(null)
                 setMode(item.id)
               }}
             >
@@ -304,7 +333,7 @@ export function CashflowChart({ series, month, currency }: Props) {
                   type="button"
                   onMouseEnter={() => setHoverIdx(idx)}
                   onFocus={() => setHoverIdx(idx)}
-                  onClick={() => setHoverIdx(idx)}
+                  onClick={() => setPinnedIdx((prev) => (prev === idx ? null : idx))}
                   aria-label={`${bin.dateLabel}: ${bi('masuk', 'in')} ${formatCompact(bin.income_minor, currency, lang)}, ${bi('keluar', 'out')} ${formatCompact(bin.expense_minor, currency, lang)}`}
                   className={`flex flex-col items-center gap-1.5 bg-transparent border-0 p-1 rounded-[12px] cursor-pointer transition-colors ${
                     isAct ? 'bg-[var(--bg-subtle)]/75' : 'hover:bg-[var(--bg-subtle)]/40'
@@ -360,19 +389,45 @@ export function CashflowChart({ series, month, currency }: Props) {
         <div key={mode} className="relative select-none" onMouseLeave={() => setHoverIdx(null)}>
           {activePoint && activeSplineIdx !== null && (
             <div
-              className="pointer-events-none absolute z-10 min-w-[168px] rounded-[12px] bg-[#0E0F12] text-white px-3.5 py-2.5 border border-white/10 shadow-[0_12px_28px_rgba(14,15,18,0.34)] transition-[left,top] duration-180 ease-out"
+              className="pointer-events-none absolute z-10 min-w-[196px] rounded-[12px] bg-[#0E0F12] text-white px-3.5 py-2.5 border border-white/12 shadow-[0_12px_28px_rgba(14,15,18,0.34)] transition-[left,top] duration-160 ease-out flex flex-col gap-1.5"
               style={{
                 left: `${tooltipLeftPct}%`,
                 top: `${tooltipTopPx}px`,
                 transform: 'translateX(-50%)',
               }}
             >
-              <div className="text-[11px] text-[#B6BCC8]">{formatDateShort(activePoint.date, lang)}</div>
-              <div className="text-[15.5px] font-semibold font-mono-num text-white mt-0.5 money-val">
-                {formatMoney(activeVal, currency, lang)}
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[#B6BCC8]">
+                <span>{formatDateShort(activePoint.date, lang)}</span>
+                {pinnedIdx === activeSplineIdx && (
+                  <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full bg-white/12 text-white">
+                    {bi('Terkunci', 'Pinned')}
+                  </span>
+                )}
               </div>
-              <div className="text-[11px] text-[#B6BCC8] mt-0.5">
-                {activeIsExpense ? bi('Pengeluaran', 'Expenses') : bi('Pemasukan', 'Income')}
+              <div className={`flex items-center justify-between gap-3 text-[12px] ${showInc ? 'opacity-100' : 'opacity-40'}`}>
+                <span className="inline-flex items-center gap-1.5 text-[#B6BCC8]">
+                  <span className="w-2 h-2 rounded-full bg-[var(--chart-azure)]" aria-hidden="true" />
+                  {bi('Masuk', 'In')}
+                </span>
+                <span className="font-mono-num font-semibold text-white money-val">
+                  {formatMoney(activeIncome, currency, lang)}
+                </span>
+              </div>
+              <div className={`flex items-center justify-between gap-3 text-[12px] ${showExp ? 'opacity-100' : 'opacity-40'}`}>
+                <span className="inline-flex items-center gap-1.5 text-[#B6BCC8]">
+                  <span className="w-2 h-2 rounded-full bg-[var(--chart-magenta)]" aria-hidden="true" />
+                  {bi('Keluar', 'Out')}
+                </span>
+                <span className="font-mono-num font-semibold text-white money-val">
+                  {formatMoney(activeExpense, currency, lang)}
+                </span>
+              </div>
+              <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-3 text-[11px]">
+                <span className="text-[#94A3B8]">{bi('Selisih', 'Net')}</span>
+                <span className={`font-mono-num font-bold money-val ${activeNet < 0 ? 'text-[#FDA4AF]' : 'text-[#6EE7B7]'}`}>
+                  {activeNet > 0 ? '+' : ''}
+                  {formatMoney(activeNet, currency, lang)}
+                </span>
               </div>
             </div>
           )}
@@ -438,14 +493,16 @@ export function CashflowChart({ series, month, currency }: Props) {
               <path
                 d={incomeArea}
                 fill={`url(#cf-inc-area-${mode})`}
-                className="kasku-fade-area"
+                className="kasku-fade-area transition-opacity duration-180"
+                style={{ opacity: showInc ? 1 : 0.14 }}
               />
             )}
             {expenseArea && (
               <path
                 d={expenseArea}
                 fill={`url(#cf-exp-area-${mode})`}
-                className="kasku-fade-area"
+                className="kasku-fade-area transition-opacity duration-180"
+                style={{ opacity: showExp ? 1 : 0.14 }}
               />
             )}
 
@@ -454,11 +511,12 @@ export function CashflowChart({ series, month, currency }: Props) {
                 d={incomeLine}
                 fill="none"
                 stroke="var(--chart-azure)"
-                strokeWidth="2.4"
+                strokeWidth={seriesFocus === 'income' ? '2.8' : '2.2'}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 pathLength={100}
-                className="kasku-stroke-draw"
+                className="kasku-stroke-draw transition-opacity duration-180"
+                style={{ opacity: showInc ? 1 : 0.22 }}
               />
             )}
             {expenseLine && (
@@ -466,28 +524,53 @@ export function CashflowChart({ series, month, currency }: Props) {
                 d={expenseLine}
                 fill="none"
                 stroke="var(--chart-magenta)"
-                strokeWidth="2.4"
+                strokeWidth={seriesFocus === 'expense' ? '2.8' : '2.2'}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 pathLength={100}
-                className="kasku-stroke-draw"
+                className="kasku-stroke-draw transition-opacity duration-180"
+                style={{ opacity: showExp ? 1 : 0.22 }}
               />
             )}
 
             {activeSplineIdx !== null && (
-              <circle
-                cx={activeIsExpense ? expensePts[activeSplineIdx].x : incomePts[activeSplineIdx].x}
-                cy={activeIsExpense ? expensePts[activeSplineIdx].y : incomePts[activeSplineIdx].y}
-                r="5"
-                fill="var(--bg-surface)"
-                stroke={activeIsExpense ? 'var(--chart-magenta)' : 'var(--chart-azure)'}
-                strokeWidth="2.6"
-                style={{ transition: 'cx 180ms ease-out, cy 180ms ease-out' }}
-              />
+              <g className="pointer-events-none">
+                <line
+                  x1={expensePts[activeSplineIdx].x}
+                  x2={expensePts[activeSplineIdx].x}
+                  y1={padT}
+                  y2={baselineY}
+                  stroke="var(--border-strong)"
+                  strokeWidth="1"
+                  strokeDasharray="3 3"
+                />
+                {showInc && (
+                  <circle
+                    cx={incomePts[activeSplineIdx].x}
+                    cy={incomePts[activeSplineIdx].y}
+                    r={seriesFocus === 'income' ? '5.5' : '4.2'}
+                    fill="var(--bg-surface)"
+                    stroke="var(--chart-azure)"
+                    strokeWidth="2.4"
+                    style={{ transition: 'cx 160ms ease-out, cy 160ms ease-out' }}
+                  />
+                )}
+                {showExp && (
+                  <circle
+                    cx={expensePts[activeSplineIdx].x}
+                    cy={expensePts[activeSplineIdx].y}
+                    r={seriesFocus === 'expense' ? '5.5' : '4.5'}
+                    fill="var(--bg-surface)"
+                    stroke="var(--chart-magenta)"
+                    strokeWidth="2.5"
+                    style={{ transition: 'cx 160ms ease-out, cy 160ms ease-out' }}
+                  />
+                )}
+              </g>
             )}
 
             {displaySeries.map((d, i) => {
-              const colW = Math.max(10, stepX)
+              const colW = Math.max(12, stepX)
               const cx = padL + i * stepX
               return (
                 <rect
@@ -499,8 +582,19 @@ export function CashflowChart({ series, month, currency }: Props) {
                   fill="transparent"
                   className="cursor-pointer focus:outline-none"
                   tabIndex={0}
+                  role="button"
                   aria-label={`${formatDateShort(d.date, lang)}: ${bi('masuk', 'in')} ${formatMoney(d.income_minor, currency, lang)}, ${bi('keluar', 'out')} ${formatMoney(d.expense_minor, currency, lang)}`}
                   onMouseEnter={() => setHoverIdx(i)}
+                  onMouseMove={() => {
+                    if (hoverIdx !== i) setHoverIdx(i)
+                  }}
+                  onClick={() => setPinnedIdx((prev) => (prev === i ? null : i))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      setPinnedIdx((prev) => (prev === i ? null : i))
+                    }
+                  }}
                   onFocus={() => setHoverIdx(i)}
                   onBlur={() => setHoverIdx(null)}
                 />

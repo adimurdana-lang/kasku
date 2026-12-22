@@ -274,7 +274,7 @@ export function checkBudgetDuplicate(
     targetRoute: 'budgets',
     proceedLabelId: sameVal ? 'Tetap Simpan' : 'Ya, Tetap Terapkan',
     proceedLabelEn: sameVal ? 'Save Anyway' : 'Apply Anyway',
-    viewLabelId: 'Lihat 4 Pos',
+    viewLabelId: 'Lihat Pos Anggaran',
     viewLabelEn: 'Review Envelopes',
   }
 }

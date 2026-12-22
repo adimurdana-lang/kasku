@@ -9,6 +9,7 @@ import type { AuthPolicy, User } from '../types'
 
 interface Props {
   initialEmail?: string
+  initialInviteCode?: string
   onAuth: (user: User) => void
   onGoLanding: () => void
   onGoLogin: () => void
@@ -25,7 +26,7 @@ function GoogleIcon() {
   )
 }
 
-export function RegisterPage({ initialEmail = '', onAuth, onGoLanding, onGoLogin }: Props) {
+export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth, onGoLanding, onGoLogin }: Props) {
   const { lang, setLang, bi } = usePreferences()
   const [policy, setPolicy] = useState<AuthPolicy | null>(null)
   const [policyLoading, setPolicyLoading] = useState(true)
@@ -38,9 +39,9 @@ export function RegisterPage({ initialEmail = '', onAuth, onGoLanding, onGoLogin
   const [inviteCode, setInviteCode] = useState(() => {
     try {
       const p = new URLSearchParams(window.location.search)
-      return (p.get('invite') || '').trim().toUpperCase()
+      return (p.get('invite') || initialInviteCode || '').trim().toUpperCase()
     } catch {
-      return ''
+      return initialInviteCode.trim().toUpperCase()
     }
   })
   const [fromInviteLink] = useState(() => {
@@ -223,8 +224,8 @@ export function RegisterPage({ initialEmail = '', onAuth, onGoLanding, onGoLogin
               </div>
               <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed">
                 {bi(
-                  'Habis daftar, kamu akan langsung dipandu 4 langkah singkat biar budget langsung sesuai kondisimu.',
-                  'After signing up, a quick 4-step setup tailors your buckets and bills automatically.',
+                  'Habis daftar, kamu akan langsung dipandu beberapa langkah singkat biar budget langsung sesuai kondisimu.',
+                  'After signing up, a quick setup tailors your envelopes and bills automatically.',
                 )}
               </p>
             </div>

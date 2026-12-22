@@ -290,7 +290,7 @@ export function OnboardingWizard({ user, isReplay = false, onDone, onCancelRepla
                     {bi(`Halo ${user.name}, kira-kira pemasukanmu berapa per bulan?`, `Hi ${user.name}, what is your monthly budget?`)}
                   </h1>
                   <p className="text-[13px] text-[var(--ink-secondary)] mt-1 leading-relaxed">
-                    {bi('Angka ini dipakai buat hitung batas 4 pos & jatah harian secara otomatis. Bisa diubah kapan saja.', 'Used to calculate your 4 buckets and daily limit automatically. Editable anytime.')}
+                    {bi('Angka ini dipakai buat hitung batas pos anggaran & jatah harian secara otomatis. Bisa diubah kapan saja.', 'Used to calculate your budget limits and daily cap automatically. Editable anytime.')}
                   </p>
                 </div>
               </div>

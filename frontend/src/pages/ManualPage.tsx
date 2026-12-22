@@ -89,7 +89,7 @@ const MANUAL_ENTRIES: ManualEntry[] = [
     steps: [
       { titleId: 'Cek tab Ringkasan', titleEn: 'Open Overview tab', bodyId: 'Lihat Total Saldo, tombol sembunyi mata, kartu Pemasukan/Pengeluaran, dan 3D KasKu Vault.', bodyEn: 'Check Total Balance, privacy eye toggle, Income/Spending sparklines, and the 3D KasKu Vault.' },
       { titleId: 'Buka Jatah / Hari', titleEn: 'Expand Daily Limit', bodyId: 'Klik pill Jatah / Hari di kanan sapaan buat lihat rumus sisa anggaran dibagi sisa hari bulan ini.', bodyEn: 'Click the Daily Limit pill beside the greeting to see exact remaining cash per day.' },
-      { titleId: 'Pindah ke 4 Pos & Fokus', titleEn: 'Switch to Buckets & Focus', bodyId: 'Geser tab atas untuk memutar tumpukan kartu dompet 3D atau menyelesaikan ceklis harian.', bodyEn: 'Switch tabs above to cycle your 3D wallet deck or finish daily focus checks.' },
+      { titleId: 'Pindah ke Pos & Fokus', titleEn: 'Switch to Envelopes & Focus', bodyId: 'Geser tab atas untuk memutar tumpukan kartu dompet 3D atau menyelesaikan ceklis harian.', bodyEn: 'Switch tabs above to cycle your 3D wallet deck or finish daily focus checks.' },
     ],
     faqs: [
       { qId: 'Kenapa dashboard dipisah jadi 4 tab?', qEn: 'Why 4 tabs on Overview?', aId: 'Supaya layar pertama tetap tenang dan kamu bisa baca kondisi kas utama dalam 5 detik tanpa tenggelam di grafik.', aEn: 'So your opening screen stays calm and readable in 5 seconds without chart overload.' },
@@ -144,8 +144,8 @@ const MANUAL_ENTRIES: ManualEntry[] = [
     groupLabelEn: 'Finance',
     titleId: 'Kategori & Kerja AI',
     titleEn: 'Categories & Work AI',
-    summaryId: 'Petakan setiap kategori pengeluaran (termasuk Kerja & AI) ke 4 pos amplop dengan warna bebas.',
-    summaryEn: 'Map expense categories (including Work & AI) into 4 envelopes with custom colors.',
+    summaryId: 'Petakan setiap kategori pengeluaran (termasuk Kerja & AI) ke pos amplop dengan warna bebas.',
+    summaryEn: 'Map expense categories (including Work & AI) into budget envelopes with custom colors.',
     keywords: ['kategori', 'warna', 'kerja', 'ai', 'langganan', 'arsip'],
     Icon: Tags,
     steps: [
@@ -182,14 +182,14 @@ const MANUAL_ENTRIES: ManualEntry[] = [
     group: 'plan',
     groupLabelId: 'Perencanaan',
     groupLabelEn: 'Planning',
-    titleId: 'Anggaran 4 Pos & Dana Darurat',
-    titleEn: '4-Bucket Budgets & Emergency',
+    titleId: 'Pos Anggaran & Dana Darurat',
+    titleEn: 'Budget Envelopes & Emergency',
     summaryId: 'Patok batas bulanan tetap, pisahkan Tabungan 2 Kantong, dan lihat tangga dana darurat 1-6 bulan.',
     summaryEn: 'Set fixed monthly limits, split dual savings jars, and track a 1-6 month emergency ladder.',
     keywords: ['anggaran', 'amplop', 'darurat', 'target', 'bonus', 'windfall', 'preset'],
     Icon: Target,
     steps: [
-      { titleId: 'Atur batas 4 pos', titleEn: 'Set 4 envelope caps', bodyId: 'Pakai nominal tetap atau preset 500rb / 800rb agar rencana tidak goyang saat pemasukan naik-turun.', bodyEn: 'Use fixed amounts or 500k / 800k presets so plans hold steady across income swings.' },
+      { titleId: 'Atur batas anggaran', titleEn: 'Set envelope caps', bodyId: 'Pakai nominal tetap atau preset 500rb / 800rb agar rencana tidak goyang saat pemasukan naik-turun.', bodyEn: 'Use fixed amounts or 500k / 800k presets so plans hold steady across income swings.' },
       { titleId: 'Pisahkan Tabungan 2 Kantong', titleEn: 'Separate dual savings jars', bodyId: 'Darurat Cair dipakai hanya saat kepepet; Target Kunci dilindungi buat tujuan jangka menengah.', bodyEn: 'Keep liquid emergency reserves apart from locked medium-term goals.' },
       { titleId: 'Pakai kalkulator Bonus', titleEn: 'Use the Windfall splitter', bodyId: 'Bagi honor proyek 50% Tabungan / 30% Belajar / 20% Hedon sebelum sempat terpakai impulsif.', bodyEn: 'Split bonuses 50% Savings / 30% Growth / 20% Fun upfront.' },
     ],
@@ -290,7 +290,7 @@ const MANUAL_ENTRIES: ManualEntry[] = [
     Icon: BookOpen,
     steps: [
       { titleId: 'Mainkan 6 Latihan Kasus', titleEn: 'Complete 6 Case Drills', bodyId: 'Pilih opsi terbaik lalu baca grafik dampak Rupiah agar bias belanja makin gampang dikenali.', bodyEn: 'Pick an option and inspect the Rupiah impact chart for instant feedback.' },
-      { titleId: 'Bagi Pemasukan sekali klik', titleEn: 'Auto-split income', bodyId: 'Pilih Bulanan, Bonus 50/30/20, atau Custom % untuk mencatat & memperbarui batas 4 pos sekaligus.', bodyEn: 'Use Monthly, Bonus, or Custom % modes to log income and update buckets together.' },
+      { titleId: 'Bagi Pemasukan sekali klik', titleEn: 'Auto-split income', bodyId: 'Pilih Bulanan, Bonus 50/30/20, atau Custom % untuk mencatat & memperbarui batas anggaran sekaligus.', bodyEn: 'Use Monthly, Bonus, or Custom % modes to log income and update buckets together.' },
       { titleId: 'Pantau 4 Pilar Skor', titleEn: 'Track 4 mastery pillars', bodyId: 'Gabungkan skor kasus, kebiasaan harian, streak check-in, dan penghematan 48 jam.', bodyEn: 'Combines drills, habits, check-in streaks, and 48h cooling saves.' },
     ],
     faqs: [
@@ -360,7 +360,7 @@ function ManualMiniSandbox({
   if (route === 'overview') {
     const labels = [
       { t: bi('Ringkasan', 'Overview'), d: bi('Saldo, Sparkline Mint/Rose, 3D Vault', 'Balance, Mint/Rose Sparklines, 3D Vault') },
-      { t: bi('4 Pos & Dompet', 'Buckets & Wallets'), d: bi('Kartu Tumpuk 3D & Net Worth Gauge', '3D Card Fan & Net Worth Gauge') },
+      { t: bi('Pos & Dompet', 'Envelopes & Wallets'), d: bi('Kartu Tumpuk 3D & Net Worth Gauge', '3D Card Fan & Net Worth Gauge') },
       { t: bi('Analitik', 'Analytics'), d: bi('Grafik Kumulatif & Simulasi Tabungan', 'Cumulative Chart & Savings Simulator') },
       { t: bi('Fokus', 'Focus'), d: bi('Ceklis Harian & Radar Pengeluaran', 'Daily Checklist & Spend Radar') },
     ]
@@ -1032,7 +1032,7 @@ export function ManualPage({ isAdmin, onNavigate, onStartPageTour, onTryAiPrompt
           {
             Icon: CalendarCheck2,
             tag: bi('2 menit / minggu', '2 min / week'),
-            title: bi('Check-in Saldo 4 Pos', '4-Envelope Check-in'),
+            title: bi('Check-in Saldo Anggaran', 'Envelope Check-in'),
             desc: bi(
               'Cek sisa saldo amplop tiap akhir pekan agar kebiasaan tetap tenang tanpa catat semua receh.',
               'Review remaining envelopes once a week without logging every tiny coin.',

@@ -485,8 +485,8 @@ export function LearnPage({
       title: bi('Bagi Pemasukan', 'Payday Split'),
       sub: bi('Preset / Custom', 'Preset / Custom'),
       desc: bi(
-        'Pecah gaji atau bonus langsung ke 4 pos anggaran dan 2 kantong tabungan dalam satu klik.',
-        'Split a paycheck or bonus straight into your 4 buckets and 2 savings jars in one click.',
+        'Pecah gaji atau bonus langsung ke pos anggaran dan kantong tabungan dalam satu klik.',
+        'Split a paycheck or bonus straight into your budget envelopes and savings jars in one click.',
       ),
       bg: 'var(--tile-sky-bg)',
       text: 'var(--tile-sky-ink)',
@@ -540,8 +540,8 @@ export function LearnPage({
               </h2>
               <p className="text-[13px] text-[var(--ink-secondary)] mt-1.5 m-0 leading-relaxed max-w-[560px]">
                 {bi(
-                  'Ruang simulasi aman yang nyambung ke angka KasKu-mu. Pakai buat latihan ambil keputusan sebelum keluar uang, bagi gaji ke 4 pos anggaran, uji harga barang incaran, atau pantau kebiasaan harian.',
-                  'A safe sandbox wired to your real KasKu numbers. Use it to practice tough money calls before spending, split paydays into 4 buckets, stress-test purchases, and track daily habits.',
+                  'Ruang simulasi aman yang nyambung ke angka KasKu-mu. Pakai buat latihan ambil keputusan sebelum keluar uang, bagi gaji ke pos anggaran, uji harga barang incaran, atau pantau kebiasaan harian.',
+                  'A safe sandbox wired to your real KasKu numbers. Use it to practice tough money calls before spending, split paydays into budget envelopes, stress-test purchases, and track daily habits.',
                 )}
               </p>
             </div>
@@ -945,7 +945,7 @@ export function LearnPage({
               </h2>
               <p className="text-xs text-[var(--ink-muted)] mt-1 m-0 leading-relaxed">
                 {bi(
-                  'Masukkan gaji bulanan atau bonus, atur rasio sendiri bila perlu, lalu catat & terapkan ke 4 pos sekaligus.',
+                  'Masukkan gaji bulanan atau bonus, atur rasio sendiri bila perlu, lalu catat & terapkan ke pos anggaran sekaligus.',
                   'Enter a paycheck or bonus, customize percentages if needed, and log + allocate in one submit.',
                 )}
               </p>
@@ -1063,7 +1063,7 @@ export function LearnPage({
                     checked={applyBudgets}
                     onChange={setApplyBudgets}
                     size="sm"
-                    label={bi('Perbarui batas 4 pos bulan ini otomatis', 'Update this month’s 4 bucket limits automatically')}
+                    label={bi('Perbarui batas pos anggaran bulan ini otomatis', 'Update this month’s budget limits automatically')}
                   />
                 )}
                 <ToggleSwitch

@@ -723,12 +723,12 @@ export function BudgetsPage({
         description={
           confirmPreset === 'copy'
             ? bi(
-                'Batas 4 pos pada bulan ini akan ditimpa dengan aturan dari bulan sebelumnya. Transaksi lama tidak terpengaruh.',
+                'Batas pos anggaran pada bulan ini akan ditimpa dengan aturan dari bulan sebelumnya. Transaksi lama tidak terpengaruh.',
                 'This month bucket limits will be replaced with last month rules. Existing transactions remain untouched.',
               )
             : bi(
-                'Batas 4 pos bulan ini akan langsung berubah ke angka preset tersebut. Pastikan memang ingin mengganti anggaran aktif.',
-                'Your current 4 bucket limits for this month will be overwritten by this preset.',
+                'Batas pos anggaran bulan ini akan langsung berubah ke angka preset tersebut. Pastikan memang ingin mengganti anggaran aktif.',
+                'Your current budget limits for this month will be overwritten by this preset.',
               )
         }
         confirmLabel={confirmPreset === 'copy' ? bi('Ya, Salin', 'Yes, Copy') : bi('Ya, Terapkan', 'Yes, Apply')}

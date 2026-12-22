@@ -1046,7 +1046,7 @@ describe('KasKu v2.0 core finance, multi-tenant isolation, backup & in-memory AI
     const distinctMonths = new Set(demoTx.json.transactions.map((t: any) => String(t.occurred_at).slice(0, 7)))
     expect(distinctMonths.size).toBeGreaterThanOrEqual(6)
 
-    // 3b. Demo account is strictly read-only for data & settings mutations
+    // 3b. Ephemeral demo session locks profile/AI-key edits, yet allows saving finance data temporarily
     const editProfile = await reqJson(app, 'PATCH', '/api/auth/me', {
       cookie: okDemo.cookie!,
       body: { name: 'Hacked Name' },
@@ -1062,18 +1062,16 @@ describe('KasKu v2.0 core finance, multi-tenant isolation, backup & in-memory AI
         amount_minor: 50000,
         currency: 'IDR',
         occurred_at: '2026-12-20',
-        note: 'Should be blocked',
+        note: 'Ephemeral Demo Marker TX',
       },
     })
-    expect(addTx.status).toBe(403)
-    expect(addTx.json.code).toBe('DEMO_READ_ONLY')
+    expect(addTx.status).toBe(201)
 
     const editBudget = await reqJson(app, 'PUT', '/api/budgets', {
       cookie: okDemo.cookie!,
       body: { month: '2026-12', bucket: 'hedon', limit_minor: 9999999 },
     })
-    expect(editBudget.status).toBe(403)
-    expect(editBudget.json.code).toBe('DEMO_READ_ONLY')
+    expect(editBudget.status).toBe(200)
 
     const editAiCfg = await reqJson(app, 'POST', '/api/ai/config', {
       cookie: okDemo.cookie!,
@@ -1102,11 +1100,16 @@ describe('KasKu v2.0 core finance, multi-tenant isolation, backup & in-memory AI
     expect(fourthCmd.json.code).toBe('DEMO_AI_LIMIT')
     expect(fourthCmd.json.requires_relogin).toBe(true)
 
-    // 3d. Re-login creates a fresh session with reset AI quota (3/3)
+    // 3d. Concurrent second demo login gets an isolated clean sandbox (does not see marker TX) and fresh AI quota (3/3)
     const reloginDemo = await reqJson(app, 'POST', '/api/auth/login', {
       body: { identifier: 'demo@kasku.local', password: 'kasku123' },
     })
     expect(reloginDemo.status).toBe(200)
+    expect(reloginDemo.json.user.id).not.toBe(okDemo.json.user.id)
+    const secondDemoTx = await reqJson(app, 'GET', '/api/transactions?limit=200', { cookie: reloginDemo.cookie! })
+    expect(secondDemoTx.status).toBe(200)
+    expect(secondDemoTx.json.transactions.some((t: any) => t.note === 'Ephemeral Demo Marker TX')).toBe(false)
+
     const freshCmd = await reqJson(app, 'POST', '/api/ai/command', {
       cookie: reloginDemo.cookie!,
       body: { prompt: 'kopi 25rb', lang: 'id' },
@@ -1114,10 +1117,20 @@ describe('KasKu v2.0 core finance, multi-tenant isolation, backup & in-memory AI
     expect(freshCmd.status).toBe(200)
     expect(freshCmd.json.demo_ai_used).toBe(1)
 
-    // 4. Disabling demo user in DB is respected on subsequent login attempts
+    // 3e. Logging out deletes the ephemeral demo user and all its temp rows from DB
+    const logoutFirst = await reqJson(app, 'POST', '/api/auth/logout', { cookie: okDemo.cookie! })
+    expect(logoutFirst.status).toBe(200)
+    const firstUserLeft = await db.execute({ sql: 'SELECT COUNT(*) AS cnt FROM users WHERE id = ?', args: [okDemo.json.user.id] })
+    const firstTxLeft = await db.execute({ sql: 'SELECT COUNT(*) AS cnt FROM transactions WHERE user_id = ?', args: [okDemo.json.user.id] })
+    expect(Number(firstUserLeft.rows[0]?.cnt ?? 0)).toBe(0)
+    expect(Number(firstTxLeft.rows[0]?.cnt ?? 0)).toBe(0)
+
+    // Clean up second ephemeral session
+    await reqJson(app, 'POST', '/api/auth/logout', { cookie: reloginDemo.cookie! })
+
+    // 4. Disabling master demo user in DB is respected on subsequent login attempts
     await db.execute({
-      sql: 'UPDATE users SET is_disabled = 1 WHERE id = ?',
-      args: [okDemo.json.user.id],
+      sql: "UPDATE users SET is_disabled = 1 WHERE LOWER(email) = 'demo@kasku.local'",
     })
     const suspendedDemo = await reqJson(app, 'POST', '/api/auth/login', {
       body: { identifier: 'demo@kasku.local', password: 'kasku123' },

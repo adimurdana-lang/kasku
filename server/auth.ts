@@ -6,6 +6,7 @@ import {
   DEMO_ACCOUNT_EMAIL,
   DEMO_AI_SESSION_LIMIT,
   USER_AI_SESSION_LIMIT,
+  isDemoEmail,
   type DbClient,
   type DbExecutor,
 } from './db.js'
@@ -43,13 +44,13 @@ export interface AuthUser {
 
 export function rowToAuthUser(r: Row): AuthUser {
   const email = String(r.email)
-  const isDemo = email.toLowerCase() === DEMO_ACCOUNT_EMAIL
+  const isDemo = isDemoEmail(email)
   const aiUsed = Number(r.ai_prompts_used ?? 0)
   const aiLimit = isDemo ? DEMO_AI_SESSION_LIMIT : USER_AI_SESSION_LIMIT
   return {
     id: String(r.id),
     name: String(r.name),
-    email,
+    email: isDemo ? DEMO_ACCOUNT_EMAIL : email,
     base_currency: String(r.base_currency),
     cooling_threshold_minor: Number(r.cooling_threshold_minor ?? 0),
     is_admin: isDemo ? false : Number(r.is_admin ?? 0) !== 0,
@@ -382,12 +383,11 @@ export async function loadAuthUser(exec: DbExecutor, userId: string): Promise<Au
   return rowToAuthUser(row)
 }
 
-const DEMO_ALLOWED_WRITE_PATHS = new Set([
-  '/api/auth/logout',
-  '/api/ai/command',
-  '/api/ai/chat',
-  '/api/ai/scan-receipt',
-  '/api/debts/analyze',
+const DEMO_LOCKED_WRITE_PATHS = new Set([
+  '/api/auth/me',
+  '/api/auth/change-password',
+  '/api/auth/logout-all',
+  '/api/ai/config',
 ])
 
 export async function consumeSessionAiPrompt(
@@ -475,10 +475,10 @@ export async function requireAuth(c: Context, db: DbClient): Promise<AuthUser> {
   const pathname = new URL(c.req.url).pathname
   const method = c.req.method.toUpperCase()
   if (user.is_demo && method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
-    if (!DEMO_ALLOWED_WRITE_PATHS.has(pathname)) {
+    if (DEMO_LOCKED_WRITE_PATHS.has(pathname)) {
       throw new AppError(
         403,
-        'Mode demo bersifat baca-saja (sandbox). Perubahan data dan pengaturan tidak disimpan ke database.',
+        'Profil, password, dan kunci AI dikunci di mode demo.',
         { code: 'DEMO_READ_ONLY' },
       )
     }

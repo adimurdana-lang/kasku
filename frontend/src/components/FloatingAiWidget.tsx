@@ -116,7 +116,7 @@ export function FloatingAiWidget({
                   <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[var(--ink-muted)] mt-0.5">
                     <span className="inline-flex items-center gap-1">
                       <Cpu size={11} className={geminiEnabled ? 'text-[var(--accent-primary)]' : ''} aria-hidden="true" />
-                      <span>{geminiEnabled ? 'Gemini 3.5 Flash Lite' : bi('Mode Lokal Offline', 'Local Offline Engine')}</span>
+                      <span>{geminiEnabled ? bi('Asisten AI', 'AI Assistant') : bi('Mode Lokal Offline', 'Local Offline Engine')}</span>
                     </span>
                     {isDemo && (
                       <span

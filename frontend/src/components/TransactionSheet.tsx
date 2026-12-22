@@ -513,7 +513,7 @@ export function TransactionSheet({
               />
               <div className="flex flex-wrap gap-1.5">
                 {presets.map((p) => {
-                  const active = (adminFee || '') === p.val
+                  const active = p.val === '' ? !adminFee || adminFee === '0' : adminFee === p.val
                   return (
                     <button
                       key={p.label}

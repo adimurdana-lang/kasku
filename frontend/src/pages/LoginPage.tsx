@@ -163,8 +163,8 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
               </h1>
               <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed">
                 {bi(
-                  'Lanjutkan pantau arus kas, 4 pos anggaran, dan asisten keuanganmu.',
-                  'Pick up your cashflow, 4 buckets, and personal assistant.',
+                  'Lanjutkan pantau arus kas, pos anggaran, dan asisten keuanganmu.',
+                  'Pick up your cashflow, budget envelopes, and personal assistant.',
                 )}
               </p>
             </div>
@@ -277,7 +277,7 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
                 onClick={onGoRegister}
                 className="font-semibold text-[var(--accent-primary)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
               >
-                {bi('Daftar di sini', 'Create account')}
+                {bi('Buat Akun', 'Create Account')}
               </button>
             </div>
           </section>

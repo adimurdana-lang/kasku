@@ -685,7 +685,7 @@ export function ReceivablesPanel({
                   }}
                   label={bi('Potong saldo dompet saat pinjaman dicatat', 'Deduct from wallet balance when saved')}
                   description={bi(
-                    'Saldo real berkurang sekarang tanpa menaikkan pengeluaran 4 amplop. Nanti saat dibayar, saldo otomatis balik.',
+                    'Saldo real berkurang sekarang tanpa menaikkan pengeluaran pos anggaran. Nanti saat dibayar, saldo otomatis balik.',
                     'Reduces wallet balance now without inflating spending buckets. Restored when settled.',
                   )}
                 />

@@ -46,6 +46,7 @@ export async function adminOverview(
                  u.must_change_password, u.onboarding_completed, u.created_at,
                  (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) AS active_sessions_count
           FROM users u
+          WHERE LOWER(u.email) NOT LIKE 'demo+%@kasku.local'
           ORDER BY u.is_admin DESC, u.created_at ASC`,
     args: [now],
   })

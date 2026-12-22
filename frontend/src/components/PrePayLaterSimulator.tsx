@@ -44,7 +44,7 @@ export function PrePayLaterSimulator({
   const [priceStr, setPriceStr] = useState(baseCurrency === 'IDR' ? '450000' : '120')
   const [tenor, setTenor] = useState('3')
   const [ratePct, setRatePct] = useState('2.95')
-  const [adminFeeStr, setAdminFeeStr] = useState(baseCurrency === 'IDR' ? '15000' : '2')
+  const [adminFeeStr, setAdminFeeStr] = useState(baseCurrency === 'IDR' ? '2500' : '1')
   const [estUses, setEstUses] = useState('100')
   const [parking, setParking] = useState(false)
 
@@ -243,6 +243,37 @@ export function PrePayLaterSimulator({
                 value={adminFeeStr}
                 onChange={setAdminFeeStr}
               />
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {(baseCurrency === 'IDR'
+                  ? [
+                      { label: 'Rp0', val: '0' },
+                      { label: 'Rp1.000', val: '1000' },
+                      { label: 'Rp2.500', val: '2500' },
+                      { label: 'Rp6.500', val: '6500' },
+                    ]
+                  : [
+                      { label: '0', val: '0' },
+                      { label: '1', val: '1' },
+                      { label: '2.50', val: '2.50' },
+                    ]
+                ).map((p) => {
+                  const active = p.val === '0' ? !adminFeeStr || adminFeeStr === '0' : adminFeeStr === p.val
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => setAdminFeeStr(p.val)}
+                      className={`text-[11.5px] font-semibold font-mono-num px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                          : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)]'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           </div>
           <div>

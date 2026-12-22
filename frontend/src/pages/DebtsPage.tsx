@@ -705,7 +705,7 @@ export function DebtsPage({
                 </span>
                 <div>
                   <h2 className="text-[15.5px] font-bold text-white m-0">
-                    {bi('Strategi Lunas (Gemini AI)', 'Payoff Coach (Gemini AI)')}
+                    {bi('Strategi Lunas (Asisten AI)', 'Payoff Coach (AI Assistant)')}
                   </h2>
                   <p className="text-[11.5px] text-[#9FB0C3] mt-0.5">
                     {bi('Analisis rasio, urutan pelunasan, dan tagihan yang bisa dijeda.', 'Ratio review, payoff order, and cuttable bill tips.')}
@@ -727,7 +727,7 @@ export function DebtsPage({
               <div className="kasku-popover-enter rounded-[12px] bg-white/[0.06] border border-white/[0.08] p-4 flex flex-col gap-2.5">
                 <div className="inline-flex items-center gap-2 text-xs font-semibold text-white">
                   <Loader2 size={14} className="animate-spin text-[#30D086]" aria-hidden="true" />
-                  <span>{bi('Gemini sedang menyusun urutan pelunasan...', 'Gemini is building your payoff order...')}</span>
+                  <span>{bi('Asisten AI sedang menyusun urutan pelunasan...', 'AI Assistant is building your payoff order...')}</span>
                 </div>
                 <div className="kasku-shimmer-bar opacity-90" aria-hidden="true" />
               </div>
@@ -747,7 +747,7 @@ export function DebtsPage({
                   </span>
                   <span className="text-[11px] font-mono-num text-[#9FB0C3]">
                     {analysis.engine === 'gemini'
-                      ? analysis.model || 'Gemini 3.5 Flash Lite'
+                      ? bi('Asisten AI', 'AI Assistant')
                       : bi('Mode Lokal', 'Local Engine')}
                     {analysis.analysis.estimated_months > 0
                       ? ` · ~${analysis.analysis.estimated_months} ${bi('bln', 'mo')}`
