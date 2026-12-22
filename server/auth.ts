@@ -2,7 +2,13 @@ import crypto from 'node:crypto'
 import type { Context } from 'hono'
 import { getCookie } from 'hono/cookie'
 import type { Row } from '@libsql/client'
-import type { DbClient, DbExecutor } from './db.js'
+import {
+  DEMO_ACCOUNT_EMAIL,
+  DEMO_AI_SESSION_LIMIT,
+  USER_AI_SESSION_LIMIT,
+  type DbClient,
+  type DbExecutor,
+} from './db.js'
 import { AppError } from './error.js'
 import { nowUnix } from './money.js'
 
@@ -19,6 +25,11 @@ export interface AuthUser {
   base_currency: string
   cooling_threshold_minor: number
   is_admin: boolean
+  is_demo: boolean
+  ai_prompts_used: number
+  ai_prompts_limit: number
+  demo_ai_used?: number
+  demo_ai_limit?: number
   onboarding_completed: boolean
   monthly_income_minor: number
   emergency_ratio_pct: number
@@ -31,13 +42,21 @@ export interface AuthUser {
 }
 
 export function rowToAuthUser(r: Row): AuthUser {
+  const email = String(r.email)
+  const isDemo = email.toLowerCase() === DEMO_ACCOUNT_EMAIL
+  const aiUsed = Number(r.ai_prompts_used ?? 0)
+  const aiLimit = isDemo ? DEMO_AI_SESSION_LIMIT : USER_AI_SESSION_LIMIT
   return {
     id: String(r.id),
     name: String(r.name),
-    email: String(r.email),
+    email,
     base_currency: String(r.base_currency),
     cooling_threshold_minor: Number(r.cooling_threshold_minor ?? 0),
-    is_admin: Number(r.is_admin ?? 0) !== 0,
+    is_admin: isDemo ? false : Number(r.is_admin ?? 0) !== 0,
+    is_demo: isDemo,
+    ai_prompts_used: aiUsed,
+    ai_prompts_limit: aiLimit,
+    ...(isDemo ? { demo_ai_used: aiUsed, demo_ai_limit: DEMO_AI_SESSION_LIMIT } : {}),
     onboarding_completed: Number(r.onboarding_completed ?? 0) !== 0,
     monthly_income_minor: Number(r.monthly_income_minor ?? 0),
     emergency_ratio_pct: Number(r.emergency_ratio_pct ?? 60),
@@ -363,6 +382,68 @@ export async function loadAuthUser(exec: DbExecutor, userId: string): Promise<Au
   return rowToAuthUser(row)
 }
 
+const DEMO_ALLOWED_WRITE_PATHS = new Set([
+  '/api/auth/logout',
+  '/api/ai/command',
+  '/api/ai/chat',
+  '/api/ai/scan-receipt',
+  '/api/debts/analyze',
+])
+
+export async function consumeSessionAiPrompt(
+  c: Context,
+  db: DbClient,
+  user: AuthUser,
+): Promise<{ used: number; limit: number; is_demo: boolean }> {
+  const token = extractSessionToken(c)
+  if (!token) {
+    throw AppError.unauthorized('Silakan login terlebih dahulu')
+  }
+  const tokenHash = hashToken(token)
+  const limit = user.is_demo ? DEMO_AI_SESSION_LIMIT : USER_AI_SESSION_LIMIT
+
+  const res = await db.execute({
+    sql: `UPDATE sessions
+          SET ai_prompts_used = ai_prompts_used + 1
+          WHERE token_hash = ? AND ai_prompts_used < ?
+          RETURNING ai_prompts_used`,
+    args: [tokenHash, limit],
+  })
+
+  if (res.rows.length === 0) {
+    if (user.is_demo) {
+      throw new AppError(
+        429,
+        `Batas ${DEMO_AI_SESSION_LIMIT}x tanya AI di sesi demo ini sudah habis. Silakan login ulang untuk memulai sesi demo baru.`,
+        {
+          code: 'DEMO_AI_LIMIT',
+          requires_relogin: true,
+          ai_prompts_used: limit,
+          ai_prompts_limit: limit,
+          demo_ai_used: limit,
+          demo_ai_limit: limit,
+        },
+      )
+    }
+    throw new AppError(
+      429,
+      `Batas ${limit}x pemakaian AI pada sesi ini sudah habis. Silakan login ulang untuk memulai sesi baru.`,
+      {
+        code: 'SESSION_AI_LIMIT',
+        requires_relogin: true,
+        ai_prompts_used: limit,
+        ai_prompts_limit: limit,
+      },
+    )
+  }
+
+  return {
+    used: Number(res.rows[0].ai_prompts_used ?? limit),
+    limit,
+    is_demo: user.is_demo,
+  }
+}
+
 export async function requireAuth(c: Context, db: DbClient): Promise<AuthUser> {
   const token = extractSessionToken(c)
   if (!token) {
@@ -376,7 +457,8 @@ export async function requireAuth(c: Context, db: DbClient): Promise<AuthUser> {
                  u.is_admin, u.onboarding_completed, u.monthly_income_minor,
                  u.emergency_ratio_pct, u.savings_goal_name,
                  u.savings_goal_target_minor, u.savings_emergency_minor,
-                 u.savings_locked_minor, u.is_disabled, u.must_change_password
+                 u.savings_locked_minor, u.is_disabled, u.must_change_password,
+                 s.ai_prompts_used
           FROM sessions s
           JOIN users u ON u.id = s.user_id
           WHERE s.token_hash = ? AND s.expires_at > ?`,
@@ -390,8 +472,18 @@ export async function requireAuth(c: Context, db: DbClient): Promise<AuthUser> {
   if (user.is_disabled) {
     throw AppError.forbidden('Akun dinonaktifkan oleh admin.')
   }
+  const pathname = new URL(c.req.url).pathname
+  const method = c.req.method.toUpperCase()
+  if (user.is_demo && method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+    if (!DEMO_ALLOWED_WRITE_PATHS.has(pathname)) {
+      throw new AppError(
+        403,
+        'Mode demo bersifat baca-saja (sandbox). Perubahan data dan pengaturan tidak disimpan ke database.',
+        { code: 'DEMO_READ_ONLY' },
+      )
+    }
+  }
   if (user.must_change_password) {
-    const pathname = new URL(c.req.url).pathname
     const allowedWhileTemp =
       (pathname === '/api/auth/me' && c.req.method === 'GET') ||
       pathname === '/api/auth/change-password' ||

@@ -72,6 +72,9 @@ interface AppShellProps {
   onOpenQuickCapture: () => void
   onSearchSubmit: (q: string) => void
   onLogout: () => void
+  onReloginSession?: () => void
+  aiQuotaUsed?: number
+  aiQuotaLimit?: number
   privacyMode: boolean
   onTogglePrivacy: () => void
   txCount?: number
@@ -98,6 +101,9 @@ export function AppShell({
   onOpenQuickCapture,
   onSearchSubmit,
   onLogout,
+  onReloginSession,
+  aiQuotaUsed = 0,
+  aiQuotaLimit = 3,
   privacyMode,
   onTogglePrivacy,
   txCount = 0,
@@ -1106,6 +1112,40 @@ export function AppShell({
                 <h1 className="text-[22px] font-bold leading-tight text-[var(--ink-primary)] m-0 truncate">
                   {pageTitle}
                 </h1>
+              </div>
+            )}
+            {user.is_demo && (
+              <div
+                role="status"
+                aria-label={bi('Informasi mode demo baca-saja', 'Read-only demo sandbox notice')}
+                className="mb-4 px-3.5 py-2.5 rounded-[12px] bg-[var(--warn-bg)] border border-[var(--accent-primary-border)]/40 text-[var(--warn-text)] flex flex-wrap items-center justify-between gap-2 text-xs font-medium"
+              >
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                  <span className="font-bold px-2 py-0.5 rounded-full bg-black/10 dark:bg-white/10">
+                    {bi('Mode Demo (6 Bulan)', 'Demo Mode (6 Months)')}
+                  </span>
+                  <span>
+                    {bi(
+                      'Data & pengaturan terkunci (baca-saja).',
+                      'Data & settings are locked (read-only).',
+                    )}
+                  </span>
+                  <span className="font-mono-num font-bold">
+                    {bi(
+                      `Sisa AI: ${Math.max(0, aiQuotaLimit - aiQuotaUsed)}/${aiQuotaLimit}`,
+                      `AI left: ${Math.max(0, aiQuotaLimit - aiQuotaUsed)}/${aiQuotaLimit}`,
+                    )}
+                  </span>
+                </div>
+                {onReloginSession && (
+                  <button
+                    type="button"
+                    onClick={onReloginSession}
+                    className="btn btn-secondary min-h-[30px] px-3 py-1 text-[11.5px] rounded-full shrink-0"
+                  >
+                    {bi('Login Ulang', 'Sign In Again')}
+                  </button>
+                )}
               </div>
             )}
             {children}

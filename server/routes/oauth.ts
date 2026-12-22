@@ -89,7 +89,7 @@ export async function startGoogleOAuth(
   const rawMode = c.req.query('mode')
   const mode: 'login' | 'register' | 'admin' =
     rawMode === 'register' ? 'register' : rawMode === 'admin' ? 'admin' : 'login'
-  const errorBase = mode === 'admin' ? '/admin' : '/login'
+  const errorBase = mode === 'admin' ? '/admin' : mode === 'register' ? '/register' : '/login'
   if (!clientId || !secret) {
     return c.redirect(`${errorBase}?oauth_error=disabled`, 302)
   }
@@ -97,6 +97,36 @@ export async function startGoogleOAuth(
   const rawInvite = (c.req.query('invite') || '').trim().toUpperCase().slice(0, 40)
   const rawCur = (c.req.query('currency') || 'IDR').trim().toUpperCase()
   const currency = (SUPPORTED_CURRENCIES as readonly string[]).includes(rawCur) ? rawCur : 'IDR'
+
+  // Pre-validate registration mode & invite code BEFORE redirecting to accounts.google.com
+  // so invalid/missing invites are rejected locally without triggering Google OAuth sign-in alerts.
+  if (mode === 'register') {
+    const [regMode] = await getRegistrationMode(db, env)
+    if (regMode === 'closed') {
+      return c.redirect('/register?oauth_error=closed', 302)
+    }
+    if (regMode === 'invite_only') {
+      if (!rawInvite) {
+        return c.redirect('/register?oauth_error=invite_required', 302)
+      }
+      const envCode = env.KASKU_INVITE_CODE?.trim().toUpperCase() || ''
+      const envMatch = Boolean(envCode && envCode === rawInvite)
+      if (!envMatch) {
+        const invRes = await db.execute({
+          sql: `SELECT id FROM invite_codes
+                WHERE UPPER(code) = UPPER(?)
+                  AND revoked_at IS NULL
+                  AND uses_count < max_uses
+                  AND (expires_at IS NULL OR expires_at > ?)
+                LIMIT 1`,
+          args: [rawInvite, nowUnix()],
+        })
+        if (invRes.rows.length === 0) {
+          return c.redirect('/register?oauth_error=invite_invalid', 302)
+        }
+      }
+    }
+  }
 
   const state = crypto.randomBytes(24).toString('base64url')
   const verifier = crypto.randomBytes(32).toString('base64url')
@@ -401,6 +431,14 @@ export async function handleGoogleCallback(
       mode: payload.mode,
     })
     if (!result.ok) {
+      // Revoke the Google OAuth access token immediately so unregistered/rejected users
+      // do not keep a lingering app grant on their Google account.
+      await fetch('https://oauth2.googleapis.com/revoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: tokenData.access_token }),
+        signal: AbortSignal.timeout(4_000),
+      }).catch(() => {})
       return c.redirect(result.redirectTo, 302)
     }
     const priorToken = extractSessionToken(c)

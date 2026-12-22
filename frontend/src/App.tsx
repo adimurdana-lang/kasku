@@ -84,6 +84,8 @@ export function App() {
   })
   const [checkinStreak, setCheckinStreak] = useState(0)
   const [loadError, setLoadError] = useState('')
+  const [sessionAiUsed, setSessionAiUsed] = useState(0)
+  const [sessionAiLimit, setSessionAiLimit] = useState(50)
 
   const [accounts, setAccounts] = useState<Account[]>([])
   const [categories, setCategories] = useState<Category[]>([])
@@ -234,6 +236,8 @@ export function App() {
         gemini_key_hint?: string | null
       }>('/api/auth/me')
       setUser(res.user)
+      setSessionAiUsed(res.user.ai_prompts_used ?? res.user.demo_ai_used ?? 0)
+      setSessionAiLimit(res.user.ai_prompts_limit ?? res.user.demo_ai_limit ?? (res.user.is_demo ? 3 : 50))
       setGeminiEnabled(Boolean(res.gemini_enabled))
       setGeminiSource(res.gemini_source || 'none')
       setGeminiKeyHint(res.gemini_key_hint || null)
@@ -241,6 +245,13 @@ export function App() {
       setUser(null)
     } finally {
       setAuthChecked(true)
+    }
+  }, [])
+
+  const handleAiQuotaUpdate = useCallback((used: number, limit?: number) => {
+    setSessionAiUsed(used)
+    if (typeof limit === 'number' && limit > 0) {
+      setSessionAiLimit(limit)
     }
   }, [])
 
@@ -384,7 +395,45 @@ export function App() {
     setNavSearchQuery('')
     setReplayOnboarding(false)
     setAiInitialPrompt('')
+    setSessionAiUsed(0)
+    setSessionAiLimit(50)
     goPublic('landing')
+  }
+
+  const handleReloginSession = async () => {
+    await api('/api/auth/logout', { method: 'POST' }).catch(() => {})
+    setUser(null)
+    setAccounts([])
+    setCategories([])
+    setTransactions([])
+    setTxTotal(0)
+    setSummary(null)
+    setBucketBudgets([])
+    setCategoryCaps([])
+    setRecurringRules([])
+    setRecEssential(0)
+    setRecCuttable(0)
+    setCoolingItems([])
+    setCoolingSaved(0)
+    setRates([])
+    setDebts([])
+    setDebtSummary(null)
+    setReceivables([])
+    setReceivableSummary(null)
+    setAvgNeeds3mMinor(0)
+    setPrefillDebtMinor(null)
+    setTourOpen(false)
+    setCheckinStreak(0)
+    setLoadError('')
+    setRoute('overview')
+    setDashSection('overview')
+    setBucketFilter('')
+    setNavSearchQuery('')
+    setReplayOnboarding(false)
+    setAiInitialPrompt('')
+    setSessionAiUsed(0)
+    setSessionAiLimit(50)
+    goPublic('login')
   }
 
   const navigate = useCallback(
@@ -493,6 +542,8 @@ export function App() {
       const targetUrl = buildAppUrl('overview', 'overview')
       window.history.replaceState(null, '', targetUrl)
       setUser(u)
+      setSessionAiUsed(u.ai_prompts_used ?? u.demo_ai_used ?? 0)
+      setSessionAiLimit(u.ai_prompts_limit ?? u.demo_ai_limit ?? (u.is_demo ? 3 : 50))
       setRoute('overview')
       setDashSection('overview')
       setPublicView('landing')
@@ -668,6 +719,9 @@ export function App() {
           navigate('transactions', { bucket: '', search: q })
         }}
         onLogout={handleLogout}
+        onReloginSession={handleReloginSession}
+        aiQuotaUsed={sessionAiUsed}
+        aiQuotaLimit={sessionAiLimit}
         privacyMode={privacyMode}
         onTogglePrivacy={togglePrivacy}
         txCount={txTotal}
@@ -685,6 +739,11 @@ export function App() {
               summary={summary}
               baseCurrency={user.base_currency}
               geminiEnabled={geminiEnabled}
+              isDemo={Boolean(user.is_demo)}
+              aiQuotaUsed={sessionAiUsed}
+              aiQuotaLimit={sessionAiLimit}
+              onAiQuotaUpdate={handleAiQuotaUpdate}
+              onReloginSession={handleReloginSession}
               open={floatingAiOpen}
               onOpenChange={setFloatingAiOpen}
               onRefreshAll={loadAll}
@@ -854,6 +913,11 @@ export function App() {
             summary={summary}
             baseCurrency={user.base_currency}
             geminiEnabled={geminiEnabled}
+            isDemo={Boolean(user.is_demo)}
+            aiQuotaUsed={sessionAiUsed}
+            aiQuotaLimit={sessionAiLimit}
+            onAiQuotaUpdate={handleAiQuotaUpdate}
+            onReloginSession={handleReloginSession}
             initialPrompt={aiInitialPrompt}
             onClearInitialPrompt={() => setAiInitialPrompt('')}
             onRefreshAll={loadAll}
@@ -949,6 +1013,11 @@ export function App() {
               categories={categories}
               baseCurrency={user.base_currency}
               geminiEnabled={geminiEnabled}
+              isDemo={Boolean(user.is_demo)}
+              aiQuotaUsed={sessionAiUsed}
+              aiQuotaLimit={sessionAiLimit}
+              onAiQuotaUpdate={handleAiQuotaUpdate}
+              onReloginSession={handleReloginSession}
               onRefreshAll={loadAll}
               onEditDraft={(d) => {
                 setMobileCaptureOpen(false)

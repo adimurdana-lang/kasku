@@ -13,6 +13,11 @@ interface Props {
   summary?: SummaryResponse | null
   baseCurrency: string
   geminiEnabled: boolean
+  isDemo?: boolean
+  aiQuotaUsed?: number
+  aiQuotaLimit?: number
+  onAiQuotaUpdate?: (used: number, limit?: number) => void
+  onReloginSession?: () => void
   open: boolean
   onOpenChange: (next: boolean) => void
   onRefreshAll: () => void
@@ -30,6 +35,11 @@ export function FloatingAiWidget({
   summary,
   baseCurrency,
   geminiEnabled,
+  isDemo = false,
+  aiQuotaUsed = 0,
+  aiQuotaLimit = 3,
+  onAiQuotaUpdate,
+  onReloginSession,
   open,
   onOpenChange,
   onRefreshAll,
@@ -103,9 +113,25 @@ export function FloatingAiWidget({
                   <div className="text-[13.5px] font-bold text-[var(--ink-primary)] leading-tight truncate">
                     {bi('Asisten AI KasKu', 'KasKu AI Assistant')}
                   </div>
-                  <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-muted)] mt-0.5">
-                    <Cpu size={11} className={geminiEnabled ? 'text-[var(--accent-primary)]' : ''} aria-hidden="true" />
-                    <span>{geminiEnabled ? 'Gemini 3.5 Flash Lite' : bi('Mode Lokal Offline', 'Local Offline Engine')}</span>
+                  <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[var(--ink-muted)] mt-0.5">
+                    <span className="inline-flex items-center gap-1">
+                      <Cpu size={11} className={geminiEnabled ? 'text-[var(--accent-primary)]' : ''} aria-hidden="true" />
+                      <span>{geminiEnabled ? 'Gemini 3.5 Flash Lite' : bi('Mode Lokal Offline', 'Local Offline Engine')}</span>
+                    </span>
+                    {isDemo && (
+                      <span
+                        className={`font-mono-num font-bold px-1.5 py-0.5 rounded-full text-[10px] ${
+                          aiQuotaUsed >= aiQuotaLimit
+                            ? 'bg-[var(--neg-bg)] text-[var(--neg-text)]'
+                            : 'bg-[var(--warn-bg)] text-[var(--warn-text)]'
+                        }`}
+                      >
+                        {bi(
+                          `Sisa AI: ${Math.max(0, aiQuotaLimit - aiQuotaUsed)}/${aiQuotaLimit}`,
+                          `AI left: ${Math.max(0, aiQuotaLimit - aiQuotaUsed)}/${aiQuotaLimit}`,
+                        )}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -170,6 +196,11 @@ export function FloatingAiWidget({
               summary={summary}
               baseCurrency={baseCurrency}
               geminiEnabled={geminiEnabled}
+              isDemo={isDemo}
+              aiQuotaUsed={aiQuotaUsed}
+              aiQuotaLimit={aiQuotaLimit}
+              onAiQuotaUpdate={onAiQuotaUpdate}
+              onReloginSession={onReloginSession}
               onRefreshAll={onRefreshAll}
               onEditDraft={(d) => {
                 onOpenChange(false)

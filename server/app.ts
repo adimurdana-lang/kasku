@@ -325,7 +325,7 @@ export function createApp(opts: CreateAppOptions = {}) {
 
   app.onError((err, c) => {
     if (err instanceof AppError) {
-      return c.json({ error: err.message }, err.status as any)
+      return c.json({ error: err.message, ...(err.extra ?? {}) }, err.status as any)
     }
     const msg = err instanceof Error ? err.message : 'Unknown error'
     console.error(`[KasKu API Error] ${c.req.method} ${new URL(c.req.url).pathname}: ${msg}`)

@@ -40,6 +40,11 @@ interface Props {
   summary?: SummaryResponse | null
   baseCurrency: string
   geminiEnabled: boolean
+  isDemo?: boolean
+  aiQuotaUsed?: number
+  aiQuotaLimit?: number
+  onAiQuotaUpdate?: (used: number, limit?: number) => void
+  onReloginSession?: () => void
   onRefreshAll: () => void
   onEditDraft: (draft: TxDraftInitial) => void
   onNavigate: (route: PageRoute, bucket?: BucketKey) => void
@@ -93,6 +98,11 @@ export function AiPromptBar({
   summary,
   baseCurrency,
   geminiEnabled,
+  isDemo = false,
+  aiQuotaUsed = 0,
+  aiQuotaLimit = 50,
+  onAiQuotaUpdate,
+  onReloginSession,
   onRefreshAll,
   onEditDraft,
   onNavigate,
@@ -171,9 +181,30 @@ export function AiPromptBar({
     ])
   }
 
+  const aiExhausted = aiQuotaLimit > 0 && aiQuotaUsed >= aiQuotaLimit
+  const aiRemaining = Math.max(0, aiQuotaLimit - aiQuotaUsed)
+
+  const syncQuotaFromResponse = (res: any) => {
+    const used = Number(res?.ai_prompts_used ?? res?.demo_ai_used)
+    const limit = Number(res?.ai_prompts_limit ?? res?.demo_ai_limit)
+    if (Number.isFinite(used)) {
+      onAiQuotaUpdate?.(used, Number.isFinite(limit) && limit > 0 ? limit : undefined)
+    }
+  }
+
+  const syncQuotaFromError = (err: any) => {
+    const code = err?.code
+    const data = err?.data
+    if (code === 'DEMO_AI_LIMIT' || code === 'SESSION_AI_LIMIT') {
+      const limit = Number(data?.ai_prompts_limit ?? data?.demo_ai_limit ?? aiQuotaLimit)
+      const used = Number(data?.ai_prompts_used ?? data?.demo_ai_used ?? limit)
+      onAiQuotaUpdate?.(used, limit)
+    }
+  }
+
   const runPrompt = async (text: string) => {
     const cleaned = text.trim()
-    if (!cleaned || loading) return
+    if (!cleaned || loading || aiExhausted) return
     // Immediately clear composer right after clicking Proses / pressing Enter
     setPrompt('')
     setScanMenuOpen(false)
@@ -191,6 +222,7 @@ export function AiPromptBar({
         method: 'POST',
         body: JSON.stringify({ prompt: cleaned, lang }),
       })
+      syncQuotaFromResponse(res)
       if (res.intent === 'navigate' && res.auto_navigate) {
         if (isInline) {
           appendAssistant({ text: res.answer, result: res, sourcePrompt: cleaned })
@@ -213,6 +245,7 @@ export function AiPromptBar({
         setDockCategoryId(res.draft?.category_id || '')
       }
     } catch (err: any) {
+      syncQuotaFromError(err)
       const msg = err?.message || bi('Perintah gagal diproses', 'Command could not be processed')
       if (isInline) {
         appendAssistant({ text: msg, error: true, sourcePrompt: cleaned })
@@ -365,6 +398,7 @@ export function AiPromptBar({
         method: 'POST',
         body: fd,
       })
+      syncQuotaFromResponse(res)
       if (res?.draft) {
         const msg = bi('Struk terbaca. Cek nominalnya di form detail sebelum simpan.', 'Receipt scanned. Review details in the form before saving.')
         if (isInline) appendAssistant({ text: msg })
@@ -394,6 +428,7 @@ export function AiPromptBar({
         else setDockMessage(res.message)
       }
     } catch (err: any) {
+      syncQuotaFromError(err)
       const msg = err?.message || bi('Upload struk gagal', 'Receipt upload failed')
       if (isInline) appendAssistant({ text: msg, error: true })
       else setDockError(msg)
@@ -542,15 +577,17 @@ export function AiPromptBar({
                 <div className="flex flex-wrap gap-2 pt-0.5">
                   <button
                     type="button"
-                    className="btn btn-primary min-h-[34px] text-xs px-3.5"
+                    className="btn btn-primary min-h-[34px] text-xs px-3.5 disabled:opacity-50"
                     onClick={() => handleSaveDraft(opts.itemId, res, opts.acctId, opts.catId)}
-                    disabled={loading}
+                    disabled={loading || isDemo}
+                    title={isDemo ? bi('Mode demo tidak menyimpan ke database', 'Demo mode does not save to database') : undefined}
                   >
-                    <Check size={14} /> {bi('Simpan', 'Save')}
+                    <Check size={14} /> {isDemo ? bi('Mode Demo (Terkunci)', 'Demo Mode (Locked)') : bi('Simpan', 'Save')}
                   </button>
                   <button
                     type="button"
-                    className="btn btn-secondary min-h-[34px] text-xs px-3"
+                    className="btn btn-secondary min-h-[34px] text-xs px-3 disabled:opacity-50"
+                    disabled={isDemo}
                     onClick={() => {
                       onDone?.()
                       onEditDraft({
@@ -592,11 +629,12 @@ export function AiPromptBar({
                 <div>
                   <button
                     type="button"
-                    className="btn btn-obsidian min-h-[34px] text-xs px-3.5"
+                    className="btn btn-obsidian min-h-[34px] text-xs px-3.5 disabled:opacity-50"
                     onClick={() => handleParkCooling(opts.itemId, res, opts.sourcePrompt)}
-                    disabled={loading}
+                    disabled={loading || isDemo}
+                    title={isDemo ? bi('Mode demo tidak menyimpan ke database', 'Demo mode does not save to database') : undefined}
                   >
-                    <Clock size={14} /> {bi('Parkir 48 Jam', 'Park for 48h')}
+                    <Clock size={14} /> {isDemo ? bi('Mode Demo (Terkunci)', 'Demo Mode (Locked)') : bi('Parkir 48 Jam', 'Park for 48h')}
                   </button>
                 </div>
               )
@@ -855,30 +893,71 @@ export function AiPromptBar({
           <div ref={endRef} />
         </div>
 
+        {/* Quota Exhausted Banner (Demo 3/3 or Session Limit) */}
+        {aiExhausted && (
+          <div
+            role="alert"
+            className="shrink-0 rounded-[14px] bg-[var(--neg-bg)] border border-[var(--danger-border)] p-3.5 flex flex-col gap-2.5"
+          >
+            <div className="text-xs font-bold text-[var(--neg-text)]">
+              {isDemo
+                ? bi(
+                    `Batas ${aiQuotaLimit}x tanya AI di sesi demo ini sudah habis.`,
+                    `Your ${aiQuotaLimit} AI prompts for this demo session are used up.`,
+                  )
+                : bi(
+                    `Batas ${aiQuotaLimit}x pemakaian AI pada sesi ini sudah habis.`,
+                    `Your ${aiQuotaLimit} AI prompts for this session are used up.`,
+                  )}
+            </div>
+            <p className="text-[11.5px] text-[var(--ink-secondary)] m-0 leading-relaxed">
+              {bi(
+                'Login ulang untuk memulai sesi baru dengan kuota AI segar.',
+                'Sign in again to start a fresh session with reset AI quota.',
+              )}
+            </p>
+            {onReloginSession && (
+              <button
+                type="button"
+                onClick={onReloginSession}
+                className="btn btn-primary rounded-full min-h-[36px] text-xs self-start px-4"
+              >
+                <RotateCcw size={13} aria-hidden="true" />
+                <span>{bi('Login Ulang untuk Sesi Baru', 'Sign In for New Session')}</span>
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Pinned Bottom Composer */}
         <form
           onSubmit={handleSubmit}
           noValidate
           className={`shrink-0 flex flex-col gap-2 rounded-[14px] p-2.5 border transition-shadow ${
-            focused
+            focused && !aiExhausted
               ? 'bg-[var(--bg-surface)] border-[var(--accent-primary)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-primary)_18%,transparent)]'
               : 'bg-[var(--bg-subtle)] border-[var(--border-strong)]'
-          }`}
+          } ${aiExhausted ? 'opacity-65' : ''}`}
         >
           <input
             ref={inputRef}
             type="text"
             value={prompt}
+            disabled={aiExhausted}
             onFocus={() => setFocused(true)}
             onBlur={() => setTimeout(() => setFocused(false), 140)}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder={bi('Ketik: "kopi 28rb" atau tanya AI...', 'Type: "coffee 28k" or ask AI...')}
+            placeholder={
+              aiExhausted
+                ? bi('Kuota AI sesi habis, silakan login ulang...', 'Session AI quota reached, sign in again...')
+                : bi('Ketik: "kopi 28rb" atau tanya AI...', 'Type: "coffee 28k" or ask AI...')
+            }
             aria-label={bi('Perintah cepat keuangan', 'Quick finance command')}
-            className="w-full min-w-0 bg-transparent border-0 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none px-1 py-1"
+            className="w-full min-w-0 bg-transparent border-0 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none px-1 py-1 disabled:cursor-not-allowed"
           />
 
           <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-hairline)]">
-            <div ref={scanWrapRef} className="relative">
+            <div ref={scanWrapRef} className="relative flex items-center gap-2">
               {hiddenFileInputs}
               {scanPopover}
               <button
@@ -886,17 +965,22 @@ export function AiPromptBar({
                 className="btn btn-secondary rounded-full min-h-[36px] px-3 text-xs shrink-0"
                 aria-expanded={scanMenuOpen}
                 onClick={() => setScanMenuOpen((v) => !v)}
-                disabled={loading}
+                disabled={loading || aiExhausted}
                 aria-label={bi('Scan foto struk', 'Scan receipt photo')}
               >
                 <Camera size={15} aria-hidden="true" />
                 <span>{bi('Scan Struk', 'Scan Receipt')}</span>
               </button>
+              {isDemo && (
+                <span className="text-[11px] font-mono-num font-semibold text-[var(--ink-muted)]">
+                  {aiRemaining}/{aiQuotaLimit}
+                </span>
+              )}
             </div>
 
             <button
               type="submit"
-              disabled={loading || !prompt.trim()}
+              disabled={loading || aiExhausted || !prompt.trim()}
               className="btn btn-primary rounded-full min-h-[36px] px-4 text-xs shrink-0 disabled:opacity-45"
               aria-label={bi('Kirim perintah', 'Submit command')}
             >

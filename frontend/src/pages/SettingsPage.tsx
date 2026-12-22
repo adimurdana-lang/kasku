@@ -401,6 +401,23 @@ export function SettingsPage({
         </div>
       </section>
 
+      {/* Read-only demo sandbox banner */}
+      {user.is_demo && (
+        <div
+          role="status"
+          className="rounded-[14px] bg-[var(--warn-bg)] border border-[var(--accent-primary-border)]/45 px-4 py-3 flex items-start gap-2.5 text-xs text-[var(--warn-text)] leading-relaxed"
+        >
+          <Lock size={15} className="shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <strong className="font-bold">{bi('Akun Demo Terkunci (Baca-Saja): ', 'Demo Account Locked (Read-Only): ')}</strong>
+            {bi(
+              'Perubahan nama, mata uang, ambang 48 jam, password, sesi, dan Gemini API key dinonaktifkan. Preferensi tampilan lokal (tema, bahasa, privasi, zona waktu) tetap bisa kamu coba.',
+              'Name, currency, 48h threshold, password, session revoke, and Gemini API key edits are disabled. Local display toggles (theme, language, privacy, timezone) still work.',
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Sub-navigation Tabs */}
       <div data-tour="settings-tabs" className="flex flex-wrap gap-2" role="tablist" aria-label={bi('Kategori pengaturan', 'Settings categories')}>
         {(
@@ -444,8 +461,9 @@ export function SettingsPage({
                 id="set-name"
                 maxLength={100}
                 value={name}
+                disabled={Boolean(user.is_demo)}
                 onChange={(e) => setName(e.target.value)}
-                className="input-field"
+                className="input-field disabled:opacity-60 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -458,6 +476,7 @@ export function SettingsPage({
                   id="set-currency"
                   value={baseCurrency}
                   onChange={setBaseCurrency}
+                  disabled={Boolean(user.is_demo)}
                   ariaLabel={bi('Mata Uang Utama', 'Base Currency')}
                   options={[...CURRENCIES, 'GBP', 'AUD'].map((c) => ({ value: c, label: c }))}
                 />
@@ -470,6 +489,7 @@ export function SettingsPage({
                   id="set-threshold"
                   currency={baseCurrency}
                   value={threshold}
+                  disabled={Boolean(user.is_demo)}
                   onChange={setThreshold}
                 />
               </div>
@@ -494,10 +514,15 @@ export function SettingsPage({
             )}
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button type="submit" className="btn btn-primary rounded-full px-5" disabled={busy}>
-                {bi('Simpan Perubahan', 'Save Changes')}
+              <button type="submit" className="btn btn-primary rounded-full px-5 disabled:opacity-50" disabled={busy || Boolean(user.is_demo)}>
+                {user.is_demo ? bi('Terkunci (Mode Demo)', 'Locked (Demo Mode)') : bi('Simpan Perubahan', 'Save Changes')}
               </button>
-              <button type="button" className="btn btn-secondary rounded-full" onClick={() => setConfirmReplay(true)}>
+              <button
+                type="button"
+                className="btn btn-secondary rounded-full disabled:opacity-50"
+                disabled={Boolean(user.is_demo)}
+                onClick={() => setConfirmReplay(true)}
+              >
                 <Sparkles size={14} aria-hidden="true" />
                 <span>{bi('Ulangi Setup Personalisasi', 'Re-run Setup Wizard')}</span>
               </button>
@@ -705,8 +730,9 @@ export function SettingsPage({
                     type="password"
                     autoComplete="current-password"
                     value={currentPassword}
+                    disabled={Boolean(user.is_demo)}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="input-field"
+                    className="input-field disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                 </div>
                 <div>
@@ -719,8 +745,9 @@ export function SettingsPage({
                       type={showNewPw ? 'text' : 'password'}
                       autoComplete="new-password"
                       value={newPassword}
+                      disabled={Boolean(user.is_demo)}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      className="input-field pr-11"
+                      className="input-field pr-11 disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                     <button
                       type="button"
@@ -740,8 +767,8 @@ export function SettingsPage({
               {secMsg && <div role="status" className="text-xs font-medium text-[var(--pos-text)] bg-[var(--pos-bg)] px-3.5 py-2.5 rounded-[10px]">{secMsg}</div>}
 
               <div>
-                <button type="submit" className="btn btn-primary rounded-full px-5" disabled={busy}>
-                  {bi('Perbarui Password', 'Update Password')}
+                <button type="submit" className="btn btn-primary rounded-full px-5 disabled:opacity-50" disabled={busy || Boolean(user.is_demo)}>
+                  {user.is_demo ? bi('Terkunci (Mode Demo)', 'Locked (Demo Mode)') : bi('Perbarui Password', 'Update Password')}
                 </button>
               </div>
             </form>
@@ -887,7 +914,7 @@ export function SettingsPage({
                 ))}
               </div>
 
-              <button type="button" className="btn btn-secondary rounded-full w-full mt-1" onClick={handleLogoutOthers} disabled={busy}>
+              <button type="button" className="btn btn-secondary rounded-full w-full mt-1 disabled:opacity-50" onClick={handleLogoutOthers} disabled={busy || Boolean(user.is_demo)}>
                 <LogOut size={15} /> {bi('Keluar Semua Perangkat Lain', 'Sign Out Other Devices')}
               </button>
             </section>
@@ -997,9 +1024,10 @@ export function SettingsPage({
                   type="password"
                   autoComplete="off"
                   value={geminiInput}
+                  disabled={Boolean(user.is_demo)}
                   onChange={(e) => setGeminiInput(e.target.value)}
-                  placeholder="AIza..."
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[10px] bg-white/10 border border-white/20 text-white text-sm font-mono-num placeholder:text-white/60 focus:outline-none focus:border-[#93B4FF]"
+                  placeholder={user.is_demo ? bi('Terkunci di mode demo', 'Locked in demo mode') : 'AIza...'}
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[10px] bg-white/10 border border-white/20 text-white text-sm font-mono-num placeholder:text-white/60 focus:outline-none focus:border-[#93B4FF] disabled:opacity-50 disabled:cursor-not-allowed"
                 />
               </div>
 
@@ -1015,13 +1043,13 @@ export function SettingsPage({
               )}
 
               <div className="flex flex-wrap gap-2.5 pt-1">
-                <button type="submit" disabled={geminiBusy || !geminiInput.trim()} className="btn btn-primary rounded-full flex-1 min-h-[42px]">
-                  {geminiBusy ? bi('Memvalidasi...', 'Validating...') : bi('Hubungkan & Tes', 'Connect & Test')}
+                <button type="submit" disabled={geminiBusy || Boolean(user.is_demo) || !geminiInput.trim()} className="btn btn-primary rounded-full flex-1 min-h-[42px] disabled:opacity-50">
+                  {user.is_demo ? bi('Terkunci (Mode Demo)', 'Locked (Demo Mode)') : geminiBusy ? bi('Memvalidasi...', 'Validating...') : bi('Hubungkan & Tes', 'Connect & Test')}
                 </button>
                 {geminiSource === 'user' && (
                   <button
                     type="button"
-                    disabled={geminiBusy}
+                    disabled={geminiBusy || Boolean(user.is_demo)}
                     onClick={handleDeleteGeminiKey}
                     className="btn rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 min-h-[42px] px-4"
                     aria-label={bi('Putuskan API key', 'Disconnect API key')}

@@ -1,7 +1,7 @@
 import type { Context } from 'hono'
 import type { DbClient } from '../db.js'
 import { isAdminGeminiShared } from '../db.js'
-import { checkRateLimit, decryptSecret, encryptSecret, requireAuth } from '../auth.js'
+import { checkRateLimit, consumeSessionAiPrompt, decryptSecret, encryptSecret, requireAuth } from '../auth.js'
 import { AppError } from '../error.js'
 import {
   computeAccountBalances,
@@ -848,6 +848,12 @@ export async function aiCommand(
   if ([...prompt].length > 500) {
     throw AppError.badRequest(en ? 'Command must be 500 characters or fewer' : 'Perintah maksimal 500 karakter')
   }
+  const aiQuota = await consumeSessionAiPrompt(c, db, user)
+  const quotaMeta = {
+    ai_prompts_used: aiQuota.used,
+    ai_prompts_limit: aiQuota.limit,
+    ...(aiQuota.is_demo ? { demo_ai_used: aiQuota.used, demo_ai_limit: aiQuota.limit } : {}),
+  }
 
   const scope = isOutOfScopePrompt(prompt)
   if (scope.outOfScope) {
@@ -856,6 +862,7 @@ export async function aiCommand(
       engine: 'local',
       answer: buildOutOfScopeReply(scope.topic, en),
       actions: [],
+      ...quotaMeta,
     })
   }
 
@@ -960,6 +967,7 @@ User input: ${prompt}`
             suggest_cooling: false,
             auto_navigate: null,
             actions: [],
+            ...quotaMeta,
           })
         }
         const actions = sanitizeActions(g?.actions, en)
@@ -1000,6 +1008,7 @@ User input: ${prompt}`
               model,
               answer: answerText,
               actions: actions.length > 0 ? actions : [act('transactions', en)],
+              ...quotaMeta,
               draft: {
                 type: txType,
                 amount_minor: amtMinor,
@@ -1052,6 +1061,7 @@ User input: ${prompt}`
                 : gIntent === 'education'
                 ? [act('learn', en)]
                 : [act('overview', en)],
+            ...quotaMeta,
           })
         }
       } catch {
@@ -1070,6 +1080,7 @@ User input: ${prompt}`
       answer: en ? `Opening the ${lbl} page for you now.` : `Membuka halaman resmi ${lbl} sekarang.`,
       auto_navigate: target,
       actions: [act(target, en)],
+      ...quotaMeta,
     })
   }
 
@@ -1083,6 +1094,7 @@ User input: ${prompt}`
           ? 'Mental Accounting (Thaler, 1999): splitting money into 4 buckets right when it lands stops bills money from drifting into impulse buys. Check Budgets to set monthly caps.'
           : 'Mental Accounting (Thaler, 1999): uang di satu rekening terasa besar, jadi gampang habis tanpa sadar. Pisah langsung ke 4 pos saat uang masuk biar jatah wajib tetap aman.',
         actions: [act('learn', en), act('budgets', en)],
+        ...quotaMeta,
       })
     }
     if (promptLow.includes('pain') || promptLow.includes('bocor') || promptLow.includes('qris') || promptLow.includes('cashless')) {
@@ -1093,6 +1105,7 @@ User input: ${prompt}`
           ? `Pain of Paying: tapping your phone feels way lighter than handing over cash, so small buys pile up quietly. You spent ${formatMoneySimple(snap.monthExpense, cur)} this month.`
           : `Pain of Paying: scan QRIS terasa jauh lebih enteng dibanding keluarin uang kertas. Total keluar bulan ini ${formatMoneySimple(snap.monthExpense, cur)}. Cek Transaksi buat lihat pola kecilnya.`,
         actions: [act('learn', en), act('transactions', en)],
+        ...quotaMeta,
       })
     }
     return c.json({
@@ -1102,6 +1115,7 @@ User input: ${prompt}`
         ? `Learn packs practical behavioral finance guides tied to your numbers. So far you saved ${formatMoneySimple(snap.coolingSaved, cur)} by pausing impulse buys for 48 hours.`
         : `Halaman Lab Praktik & Edukasi merangkum panduan perilaku yang langsung nyambung ke datamu. Sejauh ini kamu sudah menghemat ${formatMoneySimple(snap.coolingSaved, cur)} dari Tunggu 48 Jam.`,
       actions: [act('learn', en), act('cooling', en)],
+      ...quotaMeta,
     })
   }
 
@@ -1169,6 +1183,7 @@ User input: ${prompt}`
       category_id: matchedCat?.id ?? null,
       remaining_bucket_minor: remBucket,
       actions: [act('budgets', en, targetBucket), act('cooling', en), act('learn', en)],
+      ...quotaMeta,
     })
   }
 
@@ -1196,6 +1211,7 @@ User input: ${prompt}`
         cuttable_recurring_minor: snap.cuttableTotal,
         unpaid_recurring_minor: snap.unpaidRec,
       },
+      ...quotaMeta,
     })
   }
 
@@ -1258,6 +1274,7 @@ User input: ${prompt}`
       wallet_explicit: walletExplicit,
     },
     actions: [act('transactions', en)],
+    ...quotaMeta,
   })
 }
 
@@ -1289,6 +1306,12 @@ export async function aiChat(
   if (!lastUser) {
     throw AppError.badRequest(en ? 'Please write a message first' : 'Tulis pesan dulu sebelum mengirim')
   }
+  const aiQuota = await consumeSessionAiPrompt(c, db, user)
+  const quotaMeta = {
+    ai_prompts_used: aiQuota.used,
+    ai_prompts_limit: aiQuota.limit,
+    ...(aiQuota.is_demo ? { demo_ai_used: aiQuota.used, demo_ai_limit: aiQuota.limit } : {}),
+  }
 
   const chatScope = isOutOfScopePrompt(lastUser)
   if (chatScope.outOfScope) {
@@ -1301,6 +1324,7 @@ export async function aiChat(
         ? ['Audit my spending this month', 'Check if a 250k purchase is safe']
         : ['Cek pos paling boros bulan ini', 'Aman gak beli barang 250rb?'],
       draft: null,
+      ...quotaMeta,
     })
   }
 
@@ -1390,6 +1414,7 @@ Return STRICT JSON only:
           actions: isRefusal ? [] : actions.length > 0 ? actions : [act('budgets', en), act('transactions', en)],
           suggested_followups: followups,
           draft: null,
+          ...quotaMeta,
         })
       } catch {
         continue
@@ -1422,6 +1447,7 @@ Return STRICT JSON only:
         ? ['Audit my recurring bills', 'Check this month spending']
         : ['Evaluasi tagihan rutinku', 'Cek pos paling boros bulan ini'],
       draft: null,
+      ...quotaMeta,
     })
   }
 
@@ -1447,6 +1473,7 @@ Return STRICT JSON only:
       ? ['Split a 1M bonus for me', 'Review my cuttable subscriptions']
       : ['Bagi bonus 1jt buat aku', 'Cek langganan yang bisa di-cut'],
     draft: null,
+    ...quotaMeta,
   })
 }
 
@@ -1493,6 +1520,12 @@ export async function scanReceipt(
 ) {
   const user = await requireAuth(c, db)
   await checkRateLimit(db, `receipt:${user.id}`, 300, 15)
+  const aiQuota = await consumeSessionAiPrompt(c, db, user)
+  const quotaMeta = {
+    ai_prompts_used: aiQuota.used,
+    ai_prompts_limit: aiQuota.limit,
+    ...(aiQuota.is_demo ? { demo_ai_used: aiQuota.used, demo_ai_limit: aiQuota.limit } : {}),
+  }
 
   const form = await c.req.formData().catch(() => null)
   if (!form) throw AppError.badRequest('Format unggahan file tidak valid')
@@ -1519,6 +1552,7 @@ export async function scanReceipt(
       receipt_path: null,
       message:
         'Hubungkan Gemini API key gratis di Pengaturan > Data & AI untuk scan struk otomatis (foto tidak disimpan di server).',
+      ...quotaMeta,
     })
   }
 
@@ -1570,6 +1604,7 @@ export async function scanReceipt(
           source: 'receipt_scan',
           receipt_path: null,
         },
+        ...quotaMeta,
       })
     } catch {
       continue
@@ -1580,5 +1615,6 @@ export async function scanReceipt(
     needs_api_key: false,
     receipt_path: null,
     message: 'Vision AI belum berhasil membaca nominal struk. Silakan isi manual (foto tidak disimpan di server).',
+    ...quotaMeta,
   })
 }

@@ -44,6 +44,9 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
       const oauthErr = p.get('oauth_error')
       if (oauthErr) {
         const msgMap: Record<string, string> = {
+          invite_required: bi('Akun Google ini belum terdaftar di KasKu. Minta kode undangan dari admin lalu daftar dulu.', 'This Google account is not registered yet. Ask the admin for an invite code and sign up first.'),
+          invite_invalid: bi('Kode undangan tidak valid, sudah dipakai, atau kedaluwarsa.', 'Invite code is invalid, exhausted, or expired.'),
+          closed: bi('Pendaftaran sedang ditutup oleh pemilik server.', 'Registration is currently closed by the server owner.'),
           disabled: bi('Akun ini sedang dinonaktifkan atau Login Google belum aktif.', 'This account is disabled or Google Sign-In is unavailable.'),
           cancelled: bi('Login Google dibatalkan.', 'Google Sign-In was cancelled.'),
           state_invalid: bi('Sesi login Google kedaluwarsa. Coba lagi.', 'Google Sign-In session expired. Please try again.'),

@@ -989,4 +989,139 @@ describe('KasKu v2.0 core finance, multi-tenant isolation, backup & in-memory AI
     expect(cmdOk.json.intent).toBe('draft_transaction')
     expect(cmdOk.json.draft.amount_minor).toBe(120_000)
   })
+
+  it('auto-provisions demo account on valid demo login and pre-validates Google register invites before redirect', async () => {
+    const { app, db } = await makeTestApp({
+      KASKU_REGISTRATION_MODE: 'invite_only',
+      GOOGLE_CLIENT_ID: 'test-client-id',
+      GOOGLE_CLIENT_SECRET: 'test-client-secret',
+      OAUTH_STATE_SECRET: 'test-state-secret',
+    })
+
+    // 1. Pre-check rejects missing & bogus invite on /api/auth/google?mode=register WITHOUT redirecting to Google
+    const noInv = await app.request('http://localhost:3001/api/auth/google?mode=register', {
+      redirect: 'manual',
+    })
+    expect(noInv.status).toBe(302)
+    expect(noInv.headers.get('location')).toBe('/register?oauth_error=invite_required')
+
+    const badInv = await app.request('http://localhost:3001/api/auth/google?mode=register&invite=BOGUS-1234', {
+      redirect: 'manual',
+    })
+    expect(badInv.status).toBe(302)
+    expect(badInv.headers.get('location')).toBe('/register?oauth_error=invite_invalid')
+
+    // 2. Demo login with wrong password returns 401 and creates ZERO users
+    const badDemo = await reqJson(app, 'POST', '/api/auth/login', {
+      body: { identifier: 'demo@kasku.local', password: 'wrong-password' },
+    })
+    expect(badDemo.status).toBe(401)
+    const cntBefore = await db.execute('SELECT COUNT(*) AS cnt FROM users')
+    expect(Number(cntBefore.rows[0]?.cnt ?? 0)).toBe(0)
+
+    // 3. Valid demo login auto-provisions non-admin read-only 6-month positive demo sandbox
+    const okDemo = await reqJson(app, 'POST', '/api/auth/login', {
+      body: { identifier: 'demo@kasku.local', password: 'kasku123' },
+    })
+    expect(okDemo.status).toBe(200)
+    expect(okDemo.json.user.is_admin).toBe(false)
+    expect(okDemo.json.user.is_demo).toBe(true)
+    expect(okDemo.json.user.onboarding_completed).toBe(true)
+    expect(okDemo.json.user.ai_prompts_used).toBe(0)
+    expect(okDemo.json.user.ai_prompts_limit).toBe(3)
+    expect(okDemo.json.user.demo_ai_used).toBe(0)
+    expect(okDemo.json.user.demo_ai_limit).toBe(3)
+
+    const demoAccts = await reqJson(app, 'GET', '/api/accounts', { cookie: okDemo.cookie! })
+    expect(demoAccts.status).toBe(200)
+    expect(demoAccts.json.accounts.length).toBe(4)
+    expect(demoAccts.json.total_base_minor).toBeGreaterThan(0)
+    for (const acct of demoAccts.json.accounts) {
+      expect(acct.balance_minor).toBeGreaterThan(0)
+    }
+
+    const demoTx = await reqJson(app, 'GET', '/api/transactions?limit=200', { cookie: okDemo.cookie! })
+    expect(demoTx.status).toBe(200)
+    expect(demoTx.json.transactions.length).toBeGreaterThanOrEqual(60)
+    const distinctMonths = new Set(demoTx.json.transactions.map((t: any) => String(t.occurred_at).slice(0, 7)))
+    expect(distinctMonths.size).toBeGreaterThanOrEqual(6)
+
+    // 3b. Demo account is strictly read-only for data & settings mutations
+    const editProfile = await reqJson(app, 'PATCH', '/api/auth/me', {
+      cookie: okDemo.cookie!,
+      body: { name: 'Hacked Name' },
+    })
+    expect(editProfile.status).toBe(403)
+    expect(editProfile.json.code).toBe('DEMO_READ_ONLY')
+
+    const addTx = await reqJson(app, 'POST', '/api/transactions', {
+      cookie: okDemo.cookie!,
+      body: {
+        type: 'expense',
+        account_id: demoAccts.json.accounts[0].id,
+        amount_minor: 50000,
+        currency: 'IDR',
+        occurred_at: '2026-12-20',
+        note: 'Should be blocked',
+      },
+    })
+    expect(addTx.status).toBe(403)
+    expect(addTx.json.code).toBe('DEMO_READ_ONLY')
+
+    const editBudget = await reqJson(app, 'PUT', '/api/budgets', {
+      cookie: okDemo.cookie!,
+      body: { month: '2026-12', bucket: 'hedon', limit_minor: 9999999 },
+    })
+    expect(editBudget.status).toBe(403)
+    expect(editBudget.json.code).toBe('DEMO_READ_ONLY')
+
+    const editAiCfg = await reqJson(app, 'POST', '/api/ai/config', {
+      cookie: okDemo.cookie!,
+      body: { api_key: 'AIzaSyTestFakeKey123456' },
+    })
+    expect(editAiCfg.status).toBe(403)
+    expect(editAiCfg.json.code).toBe('DEMO_READ_ONLY')
+
+    // 3c. Per-session 3-prompt AI quota enforced; 4th requires re-login
+    for (let i = 1; i <= 3; i++) {
+      const cmd = await reqJson(app, 'POST', '/api/ai/command', {
+        cookie: okDemo.cookie!,
+        body: { prompt: `kopi ${20 + i}rb`, lang: 'id' },
+      })
+      expect(cmd.status).toBe(200)
+      expect(cmd.json.demo_ai_used).toBe(i)
+      expect(cmd.json.demo_ai_limit).toBe(3)
+      expect(cmd.json.ai_prompts_used).toBe(i)
+      expect(cmd.json.ai_prompts_limit).toBe(3)
+    }
+    const fourthCmd = await reqJson(app, 'POST', '/api/ai/command', {
+      cookie: okDemo.cookie!,
+      body: { prompt: 'kopi 30rb', lang: 'id' },
+    })
+    expect(fourthCmd.status).toBe(429)
+    expect(fourthCmd.json.code).toBe('DEMO_AI_LIMIT')
+    expect(fourthCmd.json.requires_relogin).toBe(true)
+
+    // 3d. Re-login creates a fresh session with reset AI quota (3/3)
+    const reloginDemo = await reqJson(app, 'POST', '/api/auth/login', {
+      body: { identifier: 'demo@kasku.local', password: 'kasku123' },
+    })
+    expect(reloginDemo.status).toBe(200)
+    const freshCmd = await reqJson(app, 'POST', '/api/ai/command', {
+      cookie: reloginDemo.cookie!,
+      body: { prompt: 'kopi 25rb', lang: 'id' },
+    })
+    expect(freshCmd.status).toBe(200)
+    expect(freshCmd.json.demo_ai_used).toBe(1)
+
+    // 4. Disabling demo user in DB is respected on subsequent login attempts
+    await db.execute({
+      sql: 'UPDATE users SET is_disabled = 1 WHERE id = ?',
+      args: [okDemo.json.user.id],
+    })
+    const suspendedDemo = await reqJson(app, 'POST', '/api/auth/login', {
+      body: { identifier: 'demo@kasku.local', password: 'kasku123' },
+    })
+    expect(suspendedDemo.status).toBe(403)
+  })
 })

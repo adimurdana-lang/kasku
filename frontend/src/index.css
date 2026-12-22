@@ -1888,6 +1888,46 @@ dialog.sheet-dialog[open] {
   }
 }
 
+@keyframes kaskuPreviewRight {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes kaskuPreviewLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes kaskuPreviewProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes kaskuStageFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(10px, -8px, 0) scale(1.06);
+  }
+}
+
 @keyframes kaskuAmbientOrbit {
   from {
     transform: translate3d(-50%, -50%, 0) rotate(0deg);
@@ -1958,6 +1998,20 @@ dialog.sheet-dialog[open] {
   .kasku-deck-swap-lite {
     animation: kaskuDeckSwapLite 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+  .kasku-preview-enter-right {
+    animation: kaskuPreviewRight 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .kasku-preview-enter-left {
+    animation: kaskuPreviewLeft 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .kasku-preview-progress {
+    transform-origin: left center;
+    animation: kaskuPreviewProgress 4500ms linear forwards;
+  }
+  .kasku-stage-float {
+    animation: kaskuStageFloat 9s ease-in-out infinite;
+    will-change: transform;
+  }
 }
 
 /* Automatic low-end device tier (<=4 CPU cores, <=4GB RAM, or Save-Data) */
@@ -1971,7 +2025,8 @@ dialog.sheet-dialog[open] {
 :root[data-perf="low"] .kasku-mascot-bob,
 :root[data-perf="low"] .kasku-mascot-blink,
 :root[data-perf="low"] .kasku-shimmer-bar,
-:root[data-perf="low"] .kasku-ambient-orbit {
+:root[data-perf="low"] .kasku-ambient-orbit,
+:root[data-perf="low"] .kasku-stage-float {
   animation: none !important;
   will-change: auto;
 }
@@ -2063,7 +2118,11 @@ dialog.sheet-dialog[open] {
   .kasku-ambient-orbit,
   .kasku-seg-thumb,
   .kasku-deck-pills-in,
-  .kasku-deck-swap-lite {
+  .kasku-deck-swap-lite,
+  .kasku-preview-enter-right,
+  .kasku-preview-enter-left,
+  .kasku-preview-progress,
+  .kasku-stage-float {
     animation: none !important;
     transition: none !important;
     will-change: auto;

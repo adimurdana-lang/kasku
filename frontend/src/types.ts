@@ -7,6 +7,11 @@ export interface User {
   base_currency: string
   cooling_threshold_minor: number
   is_admin?: boolean
+  is_demo?: boolean
+  ai_prompts_used?: number
+  ai_prompts_limit?: number
+  demo_ai_used?: number
+  demo_ai_limit?: number
   is_disabled?: boolean
   must_change_password?: boolean
   onboarding_completed?: boolean
@@ -84,6 +89,10 @@ export interface DebtsResponse {
 export interface DebtAnalysisResponse {
   engine: 'gemini' | 'local'
   model?: string
+  ai_prompts_used?: number
+  ai_prompts_limit?: number
+  demo_ai_used?: number
+  demo_ai_limit?: number
   analysis: {
     summary: string
     ratio_verdict: 'safe' | 'warn' | 'danger'
@@ -171,6 +180,10 @@ export interface AiChatResponse {
   actions?: AiAction[]
   suggested_followups?: string[]
   draft?: AiCommandResponse['draft'] | null
+  ai_prompts_used?: number
+  ai_prompts_limit?: number
+  demo_ai_used?: number
+  demo_ai_limit?: number
 }
 
 export interface AiChatMessage {
@@ -367,6 +380,10 @@ export interface AiCommandResponse {
   engine?: 'gemini' | 'local'
   model?: string
   answer: string
+  ai_prompts_used?: number
+  ai_prompts_limit?: number
+  demo_ai_used?: number
+  demo_ai_limit?: number
   verdict?: 'safe' | 'caution' | 'stop'
   suggest_cooling?: boolean
   extracted_amount_minor?: number

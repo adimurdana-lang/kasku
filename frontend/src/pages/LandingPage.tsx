@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Wallet,
   Clock,
@@ -30,6 +30,7 @@ interface Props {
 }
 
 type PreviewTab = 'buckets' | 'paylater' | 'ai'
+const PREVIEW_TABS: PreviewTab[] = ['buckets', 'paylater', 'ai']
 
 const ROTATING_PHRASES_ID = [
   'jaga keputusan',
@@ -47,6 +48,8 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
   const { lang, setLang, isDark, bi } = usePreferences()
   const [heroEmail, setHeroEmail] = useState('')
   const [previewTab, setPreviewTab] = useState<PreviewTab>('buckets')
+  const [previewDir, setPreviewDir] = useState<'next' | 'prev'>('next')
+  const [previewCycle, setPreviewCycle] = useState(0)
   const [activeStep, setActiveStep] = useState(0)
   const [stepsPaused, setStepsPaused] = useState(false)
   const [headerHidden, setHeaderHidden] = useState(false)
@@ -87,6 +90,33 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
       window.removeEventListener('mousemove', onMouseMove)
     }
   }, [mobileMenuOpen])
+
+  const selectPreviewTab = useCallback(
+    (next: PreviewTab) => {
+      if (next === previewTab) return
+      const curIdx = PREVIEW_TABS.indexOf(previewTab)
+      const nextIdx = PREVIEW_TABS.indexOf(next)
+      setPreviewDir(nextIdx >= curIdx || (curIdx === PREVIEW_TABS.length - 1 && nextIdx === 0) ? 'next' : 'prev')
+      setPreviewTab(next)
+      setPreviewCycle((c) => c + 1)
+    },
+    [previewTab],
+  )
+
+  // Autoplay Ringkasan -> PayLater -> Cek AI every 4.5s unless user pauses motion
+  useEffect(() => {
+    if (motionPaused) return
+    const id = window.setInterval(() => {
+      setPreviewTab((prev) => {
+        const idx = PREVIEW_TABS.indexOf(prev)
+        const next = PREVIEW_TABS[(idx + 1) % PREVIEW_TABS.length]
+        setPreviewDir('next')
+        setPreviewCycle((c) => c + 1)
+        return next
+      })
+    }, 4500)
+    return () => window.clearInterval(id)
+  }, [motionPaused])
 
   // Auto-advance 3-step showcase every 5 seconds unless paused or hovered
   useEffect(() => {
@@ -399,10 +429,10 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
               </div>
             </div>
 
-            {/* Right Column: SpendHub Cobalt-Periwinkle Stage + 3D Tilted Finstack Preview */}
+            {/* Right Column: SpendHub Cobalt-Periwinkle Stage + Autoplay Finstack Preview */}
             <div className="lg:col-span-6">
               <div
-                className="rounded-[28px] p-5 sm:p-7 flex flex-col gap-4 border border-black/5"
+                className="relative overflow-hidden rounded-[28px] p-5 sm:p-7 flex flex-col gap-4 border border-black/5 transition-[box-shadow,transform] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{
                   background: isDark
                     ? 'linear-gradient(145deg, #1A2752 0%, #101833 55%, #0D1224 100%)'
@@ -412,49 +442,99 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                     : '0 24px 56px rgba(71, 110, 242, 0.24)',
                 }}
               >
-                {/* Mini interactive tab switcher inside the cobalt frame */}
+                {/* Living ambient background aura that morphs smoothly per tab */}
                 <div
-                  className="self-start inline-grid grid-cols-3 p-[3px] rounded-full bg-white/20 border border-white/25 relative"
-                  role="tablist"
-                  aria-label={bi('Pratinjau fitur KasKu', 'KasKu feature preview')}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px]"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/3)] rounded-full bg-[#0E0F12] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                    style={{ transform: `translateX(${previewTabIdx * 100}%)` }}
+                  <div
+                    className="kasku-stage-float absolute -top-16 -right-14 w-[240px] h-[240px] rounded-full transition-[background,opacity] duration-500"
+                    style={{
+                      animationPlayState: motionPaused ? 'paused' : 'running',
+                      background:
+                        previewTab === 'buckets'
+                          ? 'radial-gradient(circle, rgba(46,195,124,0.34) 0%, transparent 68%)'
+                          : previewTab === 'paylater'
+                          ? 'radial-gradient(circle, rgba(250,204,21,0.28) 0%, transparent 68%)'
+                          : 'radial-gradient(circle, rgba(56,189,248,0.36) 0%, transparent 68%)',
+                    }}
                   />
-                  {(
-                    [
-                      { id: 'buckets', label: bi('Ringkasan', 'Overview') },
-                      { id: 'paylater', label: 'PayLater' },
-                      { id: 'ai', label: bi('Cek AI', 'AI Check') },
-                    ] as const
-                  ).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={previewTab === t.id}
-                      onClick={() => setPreviewTab(t.id)}
-                      className={`relative z-10 min-h-[30px] px-3.5 rounded-full text-[11.5px] font-semibold border-0 bg-transparent cursor-pointer transition-colors whitespace-nowrap ${
-                        previewTab === t.id ? 'text-white' : 'text-white/85 hover:text-white'
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
+                  <div
+                    className="kasku-stage-float absolute -bottom-20 -left-16 w-[250px] h-[250px] rounded-full transition-[background,opacity] duration-500"
+                    style={{
+                      animationPlayState: motionPaused ? 'paused' : 'running',
+                      animationDelay: '-3.5s',
+                      background:
+                        previewTab === 'buckets'
+                          ? 'radial-gradient(circle, rgba(99,102,241,0.3) 0%, transparent 68%)'
+                          : previewTab === 'paylater'
+                          ? 'radial-gradient(circle, rgba(46,195,124,0.32) 0%, transparent 68%)'
+                          : 'radial-gradient(circle, rgba(168,85,247,0.32) 0%, transparent 68%)',
+                    }}
+                  />
                 </div>
 
-                {/* 3D Tilted Finstack App Mockup */}
+                {/* Interactive tab switcher with progress fill inside the active button (matches 3 langkah simpel) */}
+                <div className="relative z-10 flex items-center justify-between gap-2.5 flex-wrap">
+                  <div
+                    className="inline-grid grid-cols-3 p-[3px] rounded-full bg-white/20 border border-white/25 relative"
+                    role="tablist"
+                    aria-label={bi('Pratinjau fitur KasKu', 'KasKu feature preview')}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/3)] rounded-full bg-[#0E0F12] shadow-[0_3px_10px_rgba(0,0,0,0.28)] transition-transform duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      style={{ transform: `translate3d(${previewTabIdx * 100}%, 0, 0)` }}
+                    />
+                    {(
+                      [
+                        { id: 'buckets', label: bi('Ringkasan', 'Overview') },
+                        { id: 'paylater', label: 'PayLater' },
+                        { id: 'ai', label: bi('Cek AI', 'AI Check') },
+                      ] as const
+                    ).map((t) => {
+                      const active = previewTab === t.id
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => selectPreviewTab(t.id)}
+                          className={`relative z-10 overflow-hidden min-h-[32px] px-3.5 rounded-full text-[11.5px] font-semibold border-0 bg-transparent cursor-pointer transition-colors whitespace-nowrap ${
+                            active ? 'text-white' : 'text-white/85 hover:text-white'
+                          }`}
+                        >
+                          <span className="relative z-10">{t.label}</span>
+                          {active && !motionPaused && (
+                            <span
+                              key={`${t.id}-${previewCycle}`}
+                              aria-hidden="true"
+                              className="kasku-preview-progress pointer-events-none absolute inset-x-2.5 bottom-[3px] h-[2px] rounded-full bg-[#30D086]"
+                            />
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* 3D Tilted Finstack App Mockup with Steady Height (no jump/shrink on hover or switch) */}
+                <div className="relative z-10">
                 <TiltCard3D maxTilt={6} className="rounded-[20px]">
                   <div
-                    key={previewTab}
-                    className="kasku-tab-enter rounded-[20px] p-4 sm:p-5 shadow-[0_24px_48px_rgba(14,15,18,0.22)] border border-black/10 [transform-style:preserve-3d]"
+                    className="rounded-[20px] min-h-[228px] flex flex-col justify-center overflow-hidden shadow-[0_24px_48px_rgba(14,15,18,0.22)] border border-black/10 [transform-style:preserve-3d]"
                     style={{
                       background: isDark
                         ? 'radial-gradient(ellipse 68% 45% at 12% 0%, rgba(46,195,124,0.16) 0%, #101517 48%, #0C1011 100%)'
                         : 'radial-gradient(ellipse 70% 50% at 12% 0%, #DFF6EA 0%, #EFF7F2 48%, #F7F8F9 100%)',
                     }}
+                  >
+                  <div
+                    key={`${previewTab}-${previewCycle}`}
+                    className={`p-4 sm:p-5 [transform-style:preserve-3d] ${
+                      previewDir === 'prev' ? 'kasku-preview-enter-left' : 'kasku-preview-enter-right'
+                    }`}
                   >
                     {previewTab === 'buckets' && (
                       <div className="flex flex-col gap-3.5 [transform-style:preserve-3d]">
@@ -542,7 +622,9 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                       </div>
                     )}
                   </div>
+                  </div>
                 </TiltCard3D>
+                </div>
               </div>
             </div>
           </div>

@@ -45,6 +45,11 @@ interface Props {
   summary?: SummaryResponse | null
   baseCurrency: string
   geminiEnabled: boolean
+  isDemo?: boolean
+  aiQuotaUsed?: number
+  aiQuotaLimit?: number
+  onAiQuotaUpdate?: (used: number, limit?: number) => void
+  onReloginSession?: () => void
   initialPrompt?: string
   onClearInitialPrompt?: () => void
   onRefreshAll: () => void
@@ -63,6 +68,11 @@ export function AiAssistantPage({
   summary,
   baseCurrency,
   geminiEnabled,
+  isDemo = false,
+  aiQuotaUsed = 0,
+  aiQuotaLimit = 50,
+  onAiQuotaUpdate,
+  onReloginSession,
   initialPrompt,
   onClearInitialPrompt,
   onRefreshAll,
@@ -126,9 +136,12 @@ export function AiAssistantPage({
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages, busy])
 
+  const aiExhausted = aiQuotaLimit > 0 && aiQuotaUsed >= aiQuotaLimit
+  const aiRemaining = Math.max(0, aiQuotaLimit - aiQuotaUsed)
+
   const sendMessage = async (text: string) => {
     const trimmed = text.trim()
-    if (!trimmed || busy) return
+    if (!trimmed || busy || aiExhausted) return
     setErr('')
     const userMsg: AiChatMessage = {
       id: makeId(),
@@ -151,6 +164,11 @@ export function AiAssistantPage({
           })),
         }),
       })
+      const used = Number(res.ai_prompts_used ?? res.demo_ai_used)
+      const limit = Number(res.ai_prompts_limit ?? res.demo_ai_limit)
+      if (Number.isFinite(used)) {
+        onAiQuotaUpdate?.(used, Number.isFinite(limit) && limit > 0 ? limit : undefined)
+      }
       const assistantMsg: AiChatMessage = {
         id: makeId(),
         role: 'assistant',
@@ -165,6 +183,11 @@ export function AiAssistantPage({
       }
       setMessages((prev) => [...prev, assistantMsg])
     } catch (e: any) {
+      if (e?.code === 'DEMO_AI_LIMIT' || e?.code === 'SESSION_AI_LIMIT') {
+        const limit = Number(e?.data?.ai_prompts_limit ?? e?.data?.demo_ai_limit ?? aiQuotaLimit)
+        const used = Number(e?.data?.ai_prompts_used ?? e?.data?.demo_ai_used ?? limit)
+        onAiQuotaUpdate?.(used, limit)
+      }
       setErr(e?.message || bi('Gagal memproses pesan AI.', 'Failed to process AI message.'))
     } finally {
       setBusy(false)
@@ -194,6 +217,11 @@ export function AiAssistantPage({
       const fd = new FormData()
       fd.append('file', file)
       const res = await api<any>('/api/ai/scan-receipt', { method: 'POST', body: fd })
+      const used = Number(res?.ai_prompts_used ?? res?.demo_ai_used)
+      const limit = Number(res?.ai_prompts_limit ?? res?.demo_ai_limit)
+      if (Number.isFinite(used)) {
+        onAiQuotaUpdate?.(used, Number.isFinite(limit) && limit > 0 ? limit : undefined)
+      }
       if (res?.draft) {
         toast.success(bi('Struk berhasil dibaca!', 'Receipt scanned!'))
         onEditDraft({
@@ -217,6 +245,11 @@ export function AiAssistantPage({
         toast.info(res.message)
       }
     } catch (e: any) {
+      if (e?.code === 'DEMO_AI_LIMIT' || e?.code === 'SESSION_AI_LIMIT') {
+        const limit = Number(e?.data?.ai_prompts_limit ?? e?.data?.demo_ai_limit ?? aiQuotaLimit)
+        const used = Number(e?.data?.ai_prompts_used ?? e?.data?.demo_ai_used ?? limit)
+        onAiQuotaUpdate?.(used, limit)
+      }
       setErr(e?.message || bi('Gagal membaca foto struk.', 'Receipt scan failed.'))
     } finally {
       setBusy(false)
@@ -325,7 +358,18 @@ export function AiAssistantPage({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {!geminiEnabled && (
+          {isDemo && (
+            <span
+              className={`text-[11px] font-mono-num font-bold px-2.5 py-1 rounded-full ${
+                aiExhausted
+                  ? 'bg-[var(--neg-bg)] text-[var(--neg-text)]'
+                  : 'bg-[var(--warn-bg)] text-[var(--warn-text)]'
+              }`}
+            >
+              {bi(`Sisa AI: ${aiRemaining}/${aiQuotaLimit}`, `AI left: ${aiRemaining}/${aiQuotaLimit}`)}
+            </span>
+          )}
+          {!geminiEnabled && !isDemo && (
             <button type="button" className="btn btn-secondary rounded-full text-xs min-h-[34px]" onClick={() => onNavigate('settings')}>
               <Cpu size={14} aria-hidden="true" />
               <span>{bi('Hubungkan Gemini', 'Connect Gemini')}</span>
@@ -472,12 +516,19 @@ export function AiAssistantPage({
                           </div>
                         )}
                         <div className="flex flex-wrap gap-2">
-                          <button type="button" className="btn btn-primary min-h-[34px] text-xs" onClick={() => handleSaveInlineDraft(m)} disabled={busy}>
-                            <Check size={14} aria-hidden="true" /> {bi('Simpan Transaksi', 'Save Transaction')}
+                          <button
+                            type="button"
+                            className="btn btn-primary min-h-[34px] text-xs disabled:opacity-50"
+                            onClick={() => handleSaveInlineDraft(m)}
+                            disabled={busy || isDemo}
+                          >
+                            <Check size={14} aria-hidden="true" />{' '}
+                            {isDemo ? bi('Mode Demo (Terkunci)', 'Demo Mode (Locked)') : bi('Simpan Transaksi', 'Save Transaction')}
                           </button>
                           <button
                             type="button"
-                            className="btn btn-secondary min-h-[34px] text-xs"
+                            className="btn btn-secondary min-h-[34px] text-xs disabled:opacity-50"
+                            disabled={isDemo}
                             onClick={() =>
                               onEditDraft({
                                 ...m.draft!,
@@ -557,20 +608,62 @@ export function AiAssistantPage({
       )}
 
       {/* Composer */}
+      {aiExhausted && (
+        <div
+          role="alert"
+          className="rounded-[14px] bg-[var(--neg-bg)] border border-[var(--danger-border)] p-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <div className="text-sm font-bold text-[var(--neg-text)]">
+              {isDemo
+                ? bi(
+                    `Batas ${aiQuotaLimit}x tanya AI di sesi demo ini sudah habis.`,
+                    `Your ${aiQuotaLimit} AI prompts for this demo session are used up.`,
+                  )
+                : bi(
+                    `Batas ${aiQuotaLimit}x pemakaian AI pada sesi ini sudah habis.`,
+                    `Your ${aiQuotaLimit} AI prompts for this session are used up.`,
+                  )}
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)] m-0">
+              {bi(
+                'Login ulang untuk memulai sesi baru dengan kuota AI segar.',
+                'Sign in again to start a fresh session with reset AI quota.',
+              )}
+            </p>
+          </div>
+          {onReloginSession && (
+            <button
+              type="button"
+              onClick={onReloginSession}
+              className="btn btn-primary rounded-full min-h-[38px] text-xs px-4 shrink-0"
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              <span>{bi('Login Ulang untuk Sesi Baru', 'Sign In for New Session')}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       <form
         data-tour="ai-workspace-input"
         onSubmit={handleSubmit}
         noValidate
-        className="surface-card p-2.5 pl-4 flex items-center gap-2 sticky bottom-2"
+        className={`surface-card p-2.5 pl-4 flex items-center gap-2 sticky bottom-2 ${aiExhausted ? 'opacity-65' : ''}`}
       >
         <input
           ref={inputRef}
           type="text"
           value={input}
+          disabled={aiExhausted}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={bi('Tulis pertanyaan panjang, simulasi belanja, atau evaluasi budget...', 'Ask anything about budgets, bonuses, or spending habits...')}
+          placeholder={
+            aiExhausted
+              ? bi('Kuota AI sesi habis, silakan login ulang...', 'Session AI quota reached, sign in again...')
+              : bi('Tulis pertanyaan panjang, simulasi belanja, atau evaluasi budget...', 'Ask anything about budgets, bonuses, or spending habits...')
+          }
           aria-label={bi('Pesan ke Asisten AI', 'Message AI Assistant')}
-          className="flex-1 min-w-0 bg-transparent border-0 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none py-2"
+          className="flex-1 min-w-0 bg-transparent border-0 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none py-2 disabled:cursor-not-allowed"
         />
 
         <div ref={scanWrapRef} className="relative">
@@ -631,7 +724,7 @@ export function AiAssistantPage({
             type="button"
             aria-expanded={scanMenuOpen}
             onClick={() => setScanMenuOpen((v) => !v)}
-            disabled={busy}
+            disabled={busy || aiExhausted}
             className="btn btn-ghost btn-icon shrink-0"
             title={bi('Scan foto struk', 'Scan receipt photo')}
             aria-label={bi('Scan foto struk', 'Scan receipt photo')}
@@ -641,7 +734,7 @@ export function AiAssistantPage({
         </div>
         <button
           type="submit"
-          disabled={busy || !input.trim()}
+          disabled={busy || aiExhausted || !input.trim()}
           className="btn btn-primary rounded-full px-5 shrink-0 disabled:opacity-45"
         >
           {busy ? (

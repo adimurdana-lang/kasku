@@ -1,8 +1,12 @@
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  code?: string
+  data?: Record<string, unknown>
+  constructor(status: number, message: string, code?: string, data?: Record<string, unknown>) {
     super(message)
     this.status = status
+    this.code = code
+    this.data = data
   }
 }
 
@@ -35,7 +39,12 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     data = null
   }
   if (!res.ok) {
-    throw new ApiError(res.status, data?.error || `HTTP ${res.status}`)
+    throw new ApiError(
+      res.status,
+      data?.error || `HTTP ${res.status}`,
+      typeof data?.code === 'string' ? data.code : undefined,
+      data && typeof data === 'object' ? (data as Record<string, unknown>) : undefined,
+    )
   }
   return data as T
 }

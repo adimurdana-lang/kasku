@@ -271,7 +271,9 @@ export async function triggerAccrueInterest(c: Context, db: DbClient) {
 
 export async function listAccounts(c: Context, db: DbClient) {
   const user = await requireAuth(c, db)
-  await accrueUserAccountInterest(db, user)
+  if (!user.is_demo) {
+    await accrueUserAccountInterest(db, user)
+  }
   const balances = await computeAccountBalances(db, user.id)
   const res = await db.execute({
     sql: `SELECT id, name, type, currency, initial_balance_minor, is_archived,

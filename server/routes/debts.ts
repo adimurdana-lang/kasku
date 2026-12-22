@@ -4,7 +4,7 @@ import type { InStatement } from '@libsql/client'
 import type { DbClient } from '../db.js'
 import { ensureNamedCategory } from '../db.js'
 import type { AuthUser } from '../auth.js'
-import { checkRateLimit, requireAuth } from '../auth.js'
+import { checkRateLimit, consumeSessionAiPrompt, requireAuth } from '../auth.js'
 import { AppError } from '../error.js'
 import {
   computeAccountBalances,
@@ -623,6 +623,12 @@ export async function analyzeDebts(
 ) {
   const user = await requireAuth(c, db)
   await checkRateLimit(db, `debt_ai:${user.id}`, 300, 15)
+  const aiQuota = await consumeSessionAiPrompt(c, db, user)
+  const quotaMeta = {
+    ai_prompts_used: aiQuota.used,
+    ai_prompts_limit: aiQuota.limit,
+    ...(aiQuota.is_demo ? { demo_ai_used: aiQuota.used, demo_ai_limit: aiQuota.limit } : {}),
+  }
   const req = await c.req.json().catch(() => ({}))
   const en = String(req?.lang ?? '').trim().toLowerCase() === 'en'
 
@@ -732,7 +738,7 @@ Return STRICT JSON only (no markdown):
         if (!txt) continue
         const parsed = JSON.parse(txt)
         if (typeof parsed?.summary === 'string') {
-          return c.json({ engine: 'gemini', model, analysis: parsed })
+          return c.json({ engine: 'gemini', model, analysis: parsed, ...quotaMeta })
         }
       } catch {
         continue
@@ -776,5 +782,5 @@ Return STRICT JSON only (no markdown):
           'Jeda sementara langganan yang berlabel Bisa Di-cut, lalu pakai uang hematnya buat mempercepat pelunasan.',
       }
 
-  return c.json({ engine: 'local', analysis: fallback })
+  return c.json({ engine: 'local', analysis: fallback, ...quotaMeta })
 }

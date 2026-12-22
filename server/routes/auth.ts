@@ -2,6 +2,9 @@ import crypto from 'node:crypto'
 import type { Context } from 'hono'
 import type { DbClient } from '../db.js'
 import {
+  DEMO_ACCOUNT_EMAIL,
+  DEMO_ACCOUNT_NAME,
+  ensureDemoUser,
   getRegistrationMode,
   isAdminGeminiShared,
   personaCoolingThreshold,
@@ -219,6 +222,19 @@ export async function login(
   if (!identifier || !password) {
     verifyDummyPassword(password)
     throw AppError.unauthorized('Username/email atau password salah')
+  }
+
+  // Lazily auto-provision or upgrade the read-only 6-month demo account on demo login
+  const demoEnabled = env.KASKU_DEMO_ENABLED?.trim().toLowerCase() !== 'false'
+  const demoPass = env.KASKU_DEMO_PASSWORD?.trim() || 'kasku123'
+  if (
+    demoEnabled &&
+    (identifier === DEMO_ACCOUNT_EMAIL ||
+      identifier === DEMO_ACCOUNT_NAME.toLowerCase() ||
+      identifier === 'akun demo') &&
+    password === demoPass
+  ) {
+    await ensureDemoUser(db, hashPassword(demoPass))
   }
 
   let matchedRow: { id: string; isDisabled: boolean } | null = null
