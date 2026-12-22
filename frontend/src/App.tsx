@@ -719,9 +719,6 @@ export function App() {
           navigate('transactions', { bucket: '', search: q })
         }}
         onLogout={handleLogout}
-        onReloginSession={handleReloginSession}
-        aiQuotaUsed={sessionAiUsed}
-        aiQuotaLimit={sessionAiLimit}
         privacyMode={privacyMode}
         onTogglePrivacy={togglePrivacy}
         txCount={txTotal}
