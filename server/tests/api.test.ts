@@ -1040,6 +1040,59 @@ describe('KasKu v2.0 core finance, multi-tenant isolation, backup & in-memory AI
       expect(acct.balance_minor).toBeGreaterThan(0)
     }
 
+    // 3a. Verify net_worth_minor === total_assets_minor + total_receivables_minor - total_debt_minor
+    const demoSummary = await reqJson(app, 'GET', '/api/summary', { cookie: okDemo.cookie! })
+    expect(demoSummary.status).toBe(200)
+    expect(demoSummary.json.total_assets_minor).toBeGreaterThan(0)
+    expect(demoSummary.json.total_debt_minor).toBe(200_000)
+    expect(demoSummary.json.total_receivables_minor).toBe(75_000)
+    expect(demoSummary.json.net_worth_minor).toBe(
+      demoSummary.json.total_assets_minor +
+        demoSummary.json.total_receivables_minor -
+        demoSummary.json.total_debt_minor,
+    )
+
+    // 3a-ii. Verify savings jar total matches Tabungan Darurat wallet balance
+    const savWallet = demoAccts.json.accounts.find((a: any) => a.type === 'savings')
+    expect(savWallet).toBeDefined()
+    expect(okDemo.json.user.savings_emergency_minor + okDemo.json.user.savings_locked_minor).toBe(
+      savWallet.balance_minor,
+    )
+
+    // 3a-iii. Remainder-transfer AI computes source_balance - 2000 (never 2000) in an isolated session
+    const cashWallet = demoAccts.json.accounts.find((a: any) => a.type === 'cash')
+    expect(cashWallet).toBeDefined()
+    const remDemo = await reqJson(app, 'POST', '/api/auth/login', {
+      body: { identifier: 'demo@kasku.local', password: 'kasku123' },
+    })
+    expect(remDemo.status).toBe(200)
+    const remCmd = await reqJson(app, 'POST', '/api/ai/command', {
+      cookie: remDemo.cookie!,
+      body: {
+        prompt: 'aku gak tau berapa yg aku transfer tapi total sisa di uang tunai sekarang 2000, sisanya tadi aku transfer ke bank',
+        lang: 'id',
+      },
+    })
+    expect(remCmd.status).toBe(200)
+    expect(remCmd.json.intent).toBe('draft_transaction')
+    expect(remCmd.json.draft.type).toBe('transfer')
+    expect(remCmd.json.draft.amount_minor).toBe(cashWallet.balance_minor - 2000)
+    expect(remCmd.json.draft.amount_minor).not.toBe(2000)
+
+    // 3a-iv. Backdated expired ephemeral demo session returns 401 and deletes its user row
+    await db.execute({
+      sql: 'UPDATE sessions SET expires_at = ? WHERE user_id = ?',
+      args: [Math.floor(Date.now() / 1000) - 60, remDemo.json.user.id],
+    })
+    const expiredRes = await reqJson(app, 'GET', '/api/auth/me', { cookie: remDemo.cookie! })
+    expect(expiredRes.status).toBe(401)
+    expect(String(expiredRes.json.error || expiredRes.json.message || '').toLowerCase()).toContain('5 menit')
+    const expiredUserLeft = await db.execute({
+      sql: 'SELECT COUNT(*) AS cnt FROM users WHERE id = ?',
+      args: [remDemo.json.user.id],
+    })
+    expect(Number(expiredUserLeft.rows[0]?.cnt ?? 0)).toBe(0)
+
     const demoTx = await reqJson(app, 'GET', '/api/transactions?limit=200', { cookie: okDemo.cookie! })
     expect(demoTx.status).toBe(200)
     expect(demoTx.json.transactions.length).toBeGreaterThanOrEqual(60)

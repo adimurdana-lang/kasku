@@ -10,6 +10,8 @@ interface Props {
   spentMinor: number
   recurringMinor: number
   netWorthMinor: number
+  receivablesMinor?: number
+  debtMinor?: number
   currency: string
   onNavigate: (r: PageRoute) => void
 }
@@ -36,6 +38,8 @@ export function NetWorthGaugeCard({
   spentMinor,
   recurringMinor,
   netWorthMinor,
+  receivablesMinor = 0,
+  debtMinor = 0,
   currency,
   onNavigate,
 }: Props) {
@@ -193,6 +197,34 @@ export function NetWorthGaugeCard({
                     </span>
                   </li>
                 ))
+              )}
+              {receivablesMinor > 0 && (
+                <li className="flex items-center justify-between gap-2 py-1.5 text-[13px] border-t border-[var(--border-hairline)] mt-1 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('debts')}
+                    className="bg-transparent border-0 p-0 cursor-pointer text-[var(--pos-text)] font-medium hover:underline text-left"
+                  >
+                    + {bi('Piutang Teman', 'Receivables')}
+                  </button>
+                  <span className="font-mono-num font-semibold whitespace-nowrap text-[var(--pos-text)] money-val">
+                    +{formatMoney(receivablesMinor, currency, lang)}
+                  </span>
+                </li>
+              )}
+              {debtMinor > 0 && (
+                <li className={`flex items-center justify-between gap-2 py-1.5 text-[13px] ${receivablesMinor > 0 ? '' : 'border-t border-[var(--border-hairline)] mt-1 pt-2'}`}>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('debts')}
+                    className="bg-transparent border-0 p-0 cursor-pointer text-[var(--neg-text)] font-medium hover:underline text-left"
+                  >
+                    - {bi('Utang & PayLater', 'Debts & PayLater')}
+                  </button>
+                  <span className="font-mono-num font-semibold whitespace-nowrap text-[var(--neg-text)] money-val">
+                    -{formatMoney(debtMinor, currency, lang)}
+                  </span>
+                </li>
               )}
             </ul>
           </div>

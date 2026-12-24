@@ -60,12 +60,28 @@ export async function getSummary(c: Context, db: DbClient) {
     sql: 'SELECT id, currency, initial_balance_minor FROM accounts WHERE user_id = ? AND is_archived = 0',
     args: [user.id],
   })
-  let netWorth = 0
+  let totalAssetsMinor = 0
   for (const r of acctsRes.rows) {
     const bal = balances.get(String(r.id)) ?? Number(r.initial_balance_minor ?? 0)
     const [, baseBal] = await convertToBaseForUser(db, user.id, bal, String(r.currency), user.base_currency)
-    netWorth += baseBal
+    totalAssetsMinor += baseBal
   }
+
+  const rcvRes = await db.execute({
+    sql: "SELECT amount_minor, paid_minor, currency FROM receivables WHERE user_id = ? AND status IN ('open','partial')",
+    args: [user.id],
+  })
+  let totalReceivablesMinor = 0
+  for (const r of rcvRes.rows) {
+    const rem = Math.max(0, Number(r.amount_minor ?? 0) - Number(r.paid_minor ?? 0))
+    if (rem <= 0) continue
+    const [, baseRem] = await convertToBaseForUser(db, user.id, rem, String(r.currency), user.base_currency)
+    totalReceivablesMinor += baseRem
+  }
+
+  const debtCoverage = await computeDebtCoverage(db, user, month)
+  const totalDebtMinor = debtCoverage.total_remaining_debt_minor
+  const netWorth = totalAssetsMinor + totalReceivablesMinor - totalDebtMinor
 
   const [[incomeMinor, expenseMinor], [prevIncomeMinor, prevExpenseMinor]] = await Promise.all([
     monthTotals(db, user.id, month),
@@ -159,9 +175,8 @@ export async function getSummary(c: Context, db: DbClient) {
     }
   }
 
-  const debtCoverage = await computeDebtCoverage(db, user, month)
   const plannedBase =
-    totalBudgetMinor > 0 ? totalBudgetMinor : incomeMinor > 0 ? incomeMinor : Math.max(0, netWorth)
+    totalBudgetMinor > 0 ? totalBudgetMinor : incomeMinor > 0 ? incomeMinor : Math.max(0, totalAssetsMinor)
   const safeRemaining =
     plannedBase - savingsLimitMinor - unpaidRecurringThisMonth - debtCoverage.due_this_month_minor - expenseMinor
   const safeDaily = Math.trunc(safeRemaining / remainingDays)
@@ -259,6 +274,9 @@ export async function getSummary(c: Context, db: DbClient) {
     month,
     compare_month: compareMonth,
     base_currency: user.base_currency,
+    total_assets_minor: totalAssetsMinor,
+    total_debt_minor: totalDebtMinor,
+    total_receivables_minor: totalReceivablesMinor,
     net_worth_minor: netWorth,
     income_minor: incomeMinor,
     income_delta_pct: Math.round(pctDelta(incomeMinor, prevIncomeMinor) * 10) / 10,

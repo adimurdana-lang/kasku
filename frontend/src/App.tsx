@@ -85,6 +85,7 @@ export function App() {
   })
   const [checkinStreak, setCheckinStreak] = useState(0)
   const [loadError, setLoadError] = useState('')
+  const [loadingData, setLoadingData] = useState(false)
   const [sessionAiUsed, setSessionAiUsed] = useState(0)
   const [sessionAiLimit, setSessionAiLimit] = useState(50)
 
@@ -279,6 +280,7 @@ export function App() {
   const loadAll = useCallback(async () => {
     if (!user || user.must_change_password) return
     setLoadError('')
+    setLoadingData(true)
     try {
       const [acRes, catRes, txRes, sumRes, budRes, recRes, coolRes, rateRes, debtRes, recvRes, insRes] = await Promise.all([
         api<{ accounts: Account[] }>('/api/accounts'),
@@ -313,10 +315,12 @@ export function App() {
       if (insRes) setAvgNeeds3mMinor(insRes.inflation.avg_needs_3m_minor || 0)
     } catch (err: any) {
       if (err instanceof ApiError && err.status === 401) {
-        setUser(null)
+        clearSensitiveState()
         return
       }
       setLoadError(err?.message || bi('Gagal memuat data terbaru. Coba muat ulang.', 'Failed to load latest data. Please retry.'))
+    } finally {
+      setLoadingData(false)
     }
   }, [user, month, bi])
 
@@ -366,8 +370,7 @@ export function App() {
     window.setTimeout(() => setTourOpen(true), 220)
   }, [dashSection])
 
-  const handleLogout = async () => {
-    await api('/api/auth/logout', { method: 'POST' }).catch(() => {})
+  const clearSensitiveState = useCallback(() => {
     setUser(null)
     setAccounts([])
     setCategories([])
@@ -399,64 +402,42 @@ export function App() {
     setAiInitialPrompt('')
     setSessionAiUsed(0)
     setSessionAiLimit(50)
+  }, [])
+
+  const handleLogout = async () => {
+    await api('/api/auth/logout', { method: 'POST' }).catch(() => {})
+    clearSensitiveState()
     goPublic('landing')
   }
 
   const handleReloginSession = async () => {
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {})
-    setUser(null)
-    setAccounts([])
-    setCategories([])
-    setTransactions([])
-    setTxTotal(0)
-    setSummary(null)
-    setBucketBudgets([])
-    setCategoryCaps([])
-    setRecurringRules([])
-    setRecEssential(0)
-    setRecCuttable(0)
-    setCoolingItems([])
-    setCoolingSaved(0)
-    setRates([])
-    setDebts([])
-    setDebtSummary(null)
-    setReceivables([])
-    setReceivableSummary(null)
-    setAvgNeeds3mMinor(0)
-    setPrefillDebtMinor(null)
-    setTourOpen(false)
-    setCheckinStreak(0)
-    setLoadError('')
-    setRoute('overview')
-    setDashSection('overview')
-    setBucketFilter('')
-    setNavSearchQuery('')
-    setReplayOnboarding(false)
-    setAiInitialPrompt('')
-    setSessionAiUsed(0)
-    setSessionAiLimit(50)
+    clearSensitiveState()
     goPublic('login')
   }
 
   const navigate = useCallback(
     (r: PageRoute, opts?: { bucket?: BucketKey | ''; search?: string }) => {
-      const nextUrl = buildAppUrl(r, r === 'overview' ? dashSection : 'overview')
+      // Defense-in-depth: never navigate non-admin or demo sessions to /admin
+      const targetRoute: PageRoute =
+        r === 'admin' && (!user?.is_admin || user?.is_demo) ? 'overview' : r
+      const nextUrl = buildAppUrl(targetRoute, targetRoute === 'overview' ? dashSection : 'overview')
       if (window.location.pathname !== nextUrl || window.location.hash) {
         window.history.pushState(null, '', nextUrl)
       }
       if (opts?.bucket !== undefined) {
         setBucketFilter(opts.bucket)
-      } else if (r !== 'transactions') {
+      } else if (targetRoute !== 'transactions') {
         setBucketFilter('')
       }
       if (opts?.search !== undefined) {
         setNavSearchQuery(opts.search)
-      } else if (r !== 'transactions') {
+      } else if (targetRoute !== 'transactions') {
         setNavSearchQuery('')
       }
-      setRoute(r)
+      setRoute(targetRoute)
     },
-    [dashSection],
+    [dashSection, user?.is_admin, user?.is_demo],
   )
 
   const handleDashSectionChange = useCallback((next: DashSection) => {
@@ -587,6 +568,7 @@ export function App() {
     }
     return (
       <LandingPage
+        onAuth={handleAuthed}
         onGoLogin={() => goPublic('login')}
         onGoRegister={(email, invite) => goPublic('register', email, invite)}
         onGoAdmin={() => goPublic('admin-login')}
@@ -700,6 +682,9 @@ export function App() {
   const liquidCashMinor = accounts
     .filter((a) => !a.is_archived && a.base_balance_minor > 0)
     .reduce((acc, a) => acc + a.base_balance_minor, 0)
+  const savingsWalletTotalMinor = accounts
+    .filter((a) => !a.is_archived && a.type === 'savings')
+    .reduce((acc, a) => acc + a.base_balance_minor, 0)
   const monthlyIncomeBasis = user.monthly_income_minor || summary?.income_minor || 0
   const plannedExpenseMinor =
     (summary?.safe_to_spend.unpaid_recurring_minor || 0) +
@@ -729,6 +714,7 @@ export function App() {
         coolingWaitingCount={coolingWaitingCount}
         debtsCount={activeDebtsCount}
         alerts={alerts}
+        loadingData={loadingData}
         onStartTour={startTour}
         floatingAiSlot={
           route === 'ai' ? undefined : (
@@ -834,6 +820,7 @@ export function App() {
             baseCurrency={user.base_currency}
             avgNeeds3mMinor={avgNeeds3mMinor}
             monthlyIncomeMinor={monthlyIncomeBasis}
+            savingsWalletTotalMinor={savingsWalletTotalMinor}
             onRefresh={loadAll}
             onUserUpdated={(u) => setUser(u)}
             onNavigate={navigate}

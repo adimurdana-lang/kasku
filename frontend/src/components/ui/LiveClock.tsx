@@ -48,12 +48,12 @@ export function LiveClock({ className = '' }: LiveClockProps) {
     <div
       data-tour="live-clock"
       title={fullDateTitle}
-      className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 sm:px-3 py-1.5 text-[11px] sm:text-[11.5px] font-semibold text-[var(--ink-primary)] tabular-nums font-mono-num shrink-0 ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 sm:px-3 py-1.5 text-[11px] sm:text-[11.5px] font-semibold text-[var(--ink-primary)] tabular-nums font-mono-num whitespace-nowrap shrink-0 ${className}`}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-mint-dot)] shrink-0" aria-hidden="true" />
-      <span className="hidden min-[420px]:inline leading-none">{fullTime}</span>
-      <span className="min-[420px]:hidden leading-none">{compactTime}</span>
-      <span className="hidden min-[400px]:inline text-[9.5px] font-semibold uppercase tracking-[0.05em] text-[var(--ink-muted)] leading-none">
+      <span className="hidden sm:inline leading-none">{fullTime}</span>
+      <span className="sm:hidden leading-none">{compactTime}</span>
+      <span className="hidden sm:inline text-[9.5px] font-semibold uppercase tracking-[0.05em] text-[var(--ink-muted)] leading-none">
         {resolvedTz.code}
       </span>
     </div>

@@ -204,7 +204,7 @@ export function FutureSelfSimulator({
   const [incomeSlider, setIncomeSlider] = useState(initialIncome)
   const [budgetSlider, setBudgetSlider] = useState(initialBudget)
   const [months, setMonths] = useState(12)
-  const [includeCooling, setIncludeCooling] = useState(coolingSavedMinor > 0)
+  const [includeCooling, setIncludeCooling] = useState(false)
   const [yieldMode, setYieldMode] = useState<'flat' | 'yield'>('flat')
   const [stressTest, setStressTest] = useState(false)
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
@@ -970,8 +970,8 @@ export function FutureSelfSimulator({
             checked={includeCooling}
             onChange={setIncludeCooling}
             size="sm"
-            label={bi('Tambahkan uang batal beli 48 jam', 'Include 48h skipped savings')}
-            description={`${bi('Bonus awal sebesar', 'Starting bonus of')} +${formatCompact(coolingSavedMinor, currency, lang)}`}
+            label={bi('Hitung uang batal beli 48 jam (opsional)', 'Include 48h skipped savings (optional)')}
+            description={`${bi('Hanya aktifkan jika benar-benar disisihkan ke tabungan:', 'Enable only if actually transferred to savings:')} +${formatCompact(coolingSavedMinor, currency, lang)}`}
           />
           {includeCooling && (
             <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--pos-text)] mt-1.5">

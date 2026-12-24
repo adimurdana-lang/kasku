@@ -1,26 +1,47 @@
 @import "tailwindcss";
 
 :root {
-  /* Unified ocean-teal + emerald KasKu palette (synced with Landing Page) */
-  --bg-backdrop: #E5EFEF;
-  --bg-shell: #F9FCFC;
-  --bg-canvas: #F7FAFA;
-  --bg-canvas-gradient:
-    radial-gradient(ellipse 56% 42% at 88% 8%, rgba(48, 208, 134, 0.095) 0%, transparent 62%),
-    radial-gradient(ellipse 48% 38% at 14% 18%, rgba(14, 116, 144, 0.085) 0%, transparent 60%),
-    radial-gradient(ellipse 62% 44% at 62% 96%, rgba(20, 184, 166, 0.065) 0%, transparent 64%),
-    #F7FAFA;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #EFF5F5;
-  --bg-subtle-hover: #E5EFEF;
-  --bg-seg-track: #E7F0F0;
-  --bg-navy: #0B191E;
-  --bg-navy-track: #1C3138;
-  --bg-anchor: #0B191E;
-  --bg-anchor-elevated: #11242B;
+  /* Gradient interpolation progressive enhancement (Modern Web Guidance) */
+  --in-oklab: ;
+  --in-oklch: ;
 
-  --header-bg: #FFFFFF;
-  --dock-bg: #FFFFFF;
+  /* Unified 5-Dribbble Design System: Fynn + Nixtio + Modern Finance Glass */
+  --bg-backdrop: #E6F0EC;
+  --bg-shell: rgba(255, 255, 255, 0.72);
+  --bg-canvas: #F3F7F5;
+  --bg-canvas-gradient:
+    radial-gradient(ellipse 62% 48% at 12% 8%, rgba(167, 243, 208, 0.44) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 44% at 90% 14%, rgba(186, 230, 253, 0.42) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 48% at 82% 88%, rgba(253, 230, 138, 0.34) 0%, transparent 64%),
+    radial-gradient(ellipse 50% 42% at 18% 86%, rgba(199, 238, 79, 0.16) 0%, transparent 62%),
+    #F3F7F5;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: rgba(235, 244, 241, 0.72);
+  --bg-subtle-hover: rgba(224, 238, 233, 0.88);
+  --bg-seg-track: rgba(230, 240, 237, 0.76);
+  --bg-navy: #0B1612;
+  --bg-navy-track: #1C3128;
+  --bg-anchor: #0B1612;
+  --bg-anchor-elevated: #12241D;
+
+  /* Modern Finance Glassmorphism Tokens */
+  --glass-bg: rgba(255, 255, 255, 0.68);
+  --glass-bg-strong: rgba(255, 255, 255, 0.80);
+  --glass-overlay-bg: rgba(255, 255, 255, 0.90);
+  --overlay-scrim-bg: rgba(11, 22, 18, 0.28);
+  --glass-border: rgba(255, 255, 255, 0.82);
+  --glass-border-outer: rgba(15, 58, 46, 0.09);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(15, 58, 46, 0.03);
+
+  /* Fynn Expressive Accent Tokens */
+  --fynn-lime: #C7EE4F;
+  --fynn-lime-deep: #A6D626;
+  --fynn-lime-ink: #0A140F;
+  --fynn-coral: #FF7D54;
+  --fynn-periwinkle: #8E9BFF;
+
+  --header-bg: rgba(255, 255, 255, 0.72);
+  --dock-bg: rgba(255, 255, 255, 0.88);
   --nav-text: #46555B;
   --nav-hover-bg: #EAF3F2;
   --nav-active-bg: #0B191E;
@@ -29,8 +50,8 @@
   --nav-active-icon: #30D086;
   --nav-active-chip-bg: rgba(255, 255, 255, 0.18);
   --nav-active-muted: rgba(255, 255, 255, 0.82);
-  --table-row-hover: #EEF6F5;
-  --table-row-alt: #F6FAFA;
+  --table-row-hover: rgba(15, 58, 46, 0.055);
+  --table-row-alt: rgba(15, 58, 46, 0.025);
   --bar-track-bg: #E2ECEC;
   --seg-active-bg: #0B191E;
   --seg-active-text: #FFFFFF;
@@ -121,74 +142,90 @@
   --font-mono: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* Quiet architectural ocean-teal tinted shadows */
-  --shadow-card: 0 6px 24px rgba(10, 42, 48, 0.05), 0 1px 2px rgba(10, 42, 48, 0.03);
-  --shadow-active: 0 4px 14px rgba(10, 42, 48, 0.16);
-  --shadow-float: 0 14px 36px rgba(10, 42, 48, 0.14), 0 2px 8px rgba(10, 42, 48, 0.06);
+  --shadow-card: 0 10px 30px rgba(10, 38, 30, 0.065), 0 1px 3px rgba(10, 38, 30, 0.04);
+  --shadow-active: 0 4px 14px rgba(10, 42, 32, 0.18);
+  --shadow-float: 0 16px 40px rgba(10, 38, 30, 0.14), 0 2px 10px rgba(10, 38, 30, 0.06);
 
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
-  --bg-backdrop: #070D10;
-  --bg-shell: #0C1519;
-  --bg-canvas: #091115;
-  --bg-canvas-gradient:
-    radial-gradient(ellipse 54% 40% at 86% 10%, rgba(14, 116, 144, 0.18) 0%, transparent 58%),
-    radial-gradient(ellipse 46% 36% at 16% 24%, rgba(48, 208, 134, 0.13) 0%, transparent 56%),
-    radial-gradient(ellipse 58% 42% at 58% 96%, rgba(20, 184, 166, 0.10) 0%, transparent 62%),
-    #091115;
-  --bg-surface: #101D23;
-  --bg-subtle: #16252C;
-  --bg-subtle-hover: #1D3038;
-  --bg-seg-track: #16252C;
-  --bg-navy: #0B161B;
-  --bg-navy-track: #1E323A;
-  --bg-anchor: #0B161B;
-  --bg-anchor-elevated: #12232A;
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+    --in-oklch: in oklch;
+  }
+}
 
-  --header-bg: #0C1519;
-  --dock-bg: #0C1519;
-  --nav-text: #9CB0B7;
-  --nav-hover-bg: rgba(139, 232, 211, 0.07);
-  --nav-active-bg: #F3F8F7;
-  --nav-active-text: #091317;
-  --nav-active-border: #F3F8F7;
-  --nav-active-icon: #15804D;
-  --nav-active-chip-bg: rgba(9, 19, 23, 0.12);
-  --nav-active-muted: rgba(9, 19, 23, 0.74);
-  --table-row-hover: #16252C;
-  --table-row-alt: rgba(139, 232, 211, 0.025);
-  --bar-track-bg: #1E3038;
-  --seg-active-bg: #F3F8F7;
-  --seg-active-text: #091317;
-  --seg-text: #A2B7BE;
-  --btn-primary-bg: #F3F8F7;
-  --btn-primary-hover: #E0ECEB;
-  --btn-primary-text: #091317;
-  --scrollbar-thumb: #243840;
-  --scrollbar-hover: #35505A;
+:root[data-theme="dark"] {
+  --bg-backdrop: #060C09;
+  --bg-shell: rgba(13, 22, 18, 0.76);
+  --bg-canvas: #09110D;
+  --bg-canvas-gradient:
+    radial-gradient(ellipse 58% 44% at 14% 12%, rgba(199, 238, 79, 0.11) 0%, transparent 60%),
+    radial-gradient(ellipse 56% 42% at 88% 16%, rgba(79, 209, 155, 0.14) 0%, transparent 60%),
+    radial-gradient(ellipse 58% 46% at 78% 88%, rgba(56, 189, 248, 0.10) 0%, transparent 64%),
+    radial-gradient(ellipse 46% 38% at 18% 84%, rgba(142, 155, 255, 0.08) 0%, transparent 60%),
+    #09110D;
+  --bg-surface: #121F19;
+  --bg-subtle: #182921;
+  --bg-subtle-hover: #20342A;
+  --bg-seg-track: #16251E;
+  --bg-navy: #0B1611;
+  --bg-navy-track: #1E3228;
+  --bg-anchor: #0B1611;
+  --bg-anchor-elevated: #12231B;
+
+  --glass-bg: rgba(18, 31, 25, 0.68);
+  --glass-bg-strong: rgba(16, 28, 22, 0.82);
+  --glass-overlay-bg: rgba(14, 24, 19, 0.88);
+  --overlay-scrim-bg: rgba(5, 11, 8, 0.62);
+  --glass-border: rgba(199, 238, 79, 0.14);
+  --glass-border-outer: rgba(255, 255, 255, 0.08);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+
+  --header-bg: rgba(11, 20, 16, 0.74);
+  --dock-bg: rgba(14, 24, 19, 0.88);
+  --nav-text: #9CB2A5;
+  --nav-hover-bg: rgba(199, 238, 79, 0.07);
+  --nav-active-bg: #C7EE4F;
+  --nav-active-text: #09120D;
+  --nav-active-border: #C7EE4F;
+  --nav-active-icon: #0A140F;
+  --nav-active-chip-bg: rgba(9, 18, 13, 0.14);
+  --nav-active-muted: rgba(9, 18, 13, 0.76);
+  --table-row-hover: rgba(199, 238, 79, 0.075);
+  --table-row-alt: rgba(199, 238, 79, 0.03);
+  --bar-track-bg: #1E3228;
+  --seg-active-bg: #C7EE4F;
+  --seg-active-text: #09120D;
+  --seg-text: #A2B8AC;
+  --btn-primary-bg: #C7EE4F;
+  --btn-primary-hover: #D4F56A;
+  --btn-primary-text: #09120D;
+  --scrollbar-thumb: #243A2F;
+  --scrollbar-hover: #355444;
   --danger-border: rgba(217, 78, 90, 0.42);
   --danger-hover-bg: rgba(217, 78, 90, 0.24);
-  --input-border: #22353D;
-  --pos-border: rgba(48, 208, 134, 0.36);
+  --input-border: #23382D;
+  --pos-border: rgba(79, 209, 155, 0.36);
   --neg-border: rgba(217, 78, 90, 0.4);
   --warn-border: rgba(245, 158, 11, 0.35);
 
-  --ink-primary: #F2F7F6;
-  --ink-secondary: #B4C6CB;
-  --ink-muted: #8BA2AA;
+  --ink-primary: #F4F7F2;
+  --ink-secondary: #B9CABF;
+  --ink-muted: #8FA496;
   --ink-inverse: #FFFFFF;
-  --ink-inverse-muted: #B4C6CB;
+  --ink-inverse-muted: #B9CABF;
 
-  --border-hairline: rgba(139, 232, 211, 0.10);
-  --border-strong: rgba(139, 232, 211, 0.18);
-  --tree-line: #274047;
+  --border-hairline: rgba(199, 238, 79, 0.10);
+  --border-strong: rgba(199, 238, 79, 0.18);
+  --tree-line: #274234;
 
-  --accent-primary: #30D086;
-  --accent-primary-hover: #24B873;
-  --accent-primary-ink: #061310;
-  --accent-primary-soft: rgba(48, 208, 134, 0.16);
-  --accent-primary-border: rgba(48, 208, 134, 0.36);
+  --accent-primary: #C7EE4F;
+  --accent-primary-hover: #D4F56A;
+  --accent-primary-ink: #09120D;
+  --accent-primary-soft: rgba(199, 238, 79, 0.14);
+  --accent-primary-border: rgba(199, 238, 79, 0.32);
   --accent-mint-vivid: #2EC37C;
   --accent-mint-dot: #30D086;
   --accent-cobalt: #5EEAD4;
@@ -209,11 +246,11 @@
   --chart-obsidian: #DCE9E7;
   --donut-track: #1E3038;
 
-  --tile-mint-bg: linear-gradient(155deg, #101D23 36%, rgba(46, 195, 124, 0.18) 100%);
+  --tile-mint-bg: linear-gradient(155deg, rgba(18, 31, 25, 0.72) 32%, rgba(79, 209, 155, 0.18) 100%);
   --tile-mint-ink: #6EE7B7;
-  --tile-sky-bg: linear-gradient(155deg, #101D23 36%, rgba(14, 116, 144, 0.22) 100%);
-  --tile-sky-ink: #8BE8D3;
-  --tile-peach-bg: linear-gradient(155deg, #101D23 36%, rgba(217, 78, 90, 0.17) 100%);
+  --tile-sky-bg: linear-gradient(155deg, rgba(18, 31, 25, 0.72) 32%, rgba(56, 189, 248, 0.18) 100%);
+  --tile-sky-ink: #93E2FA;
+  --tile-peach-bg: linear-gradient(155deg, rgba(18, 31, 25, 0.72) 32%, rgba(217, 78, 90, 0.18) 100%);
   --tile-peach-ink: #FDA4AF;
 
   --pos-text: #4ADE93;
@@ -395,46 +432,52 @@ p {
     box-shadow: 0 10px 28px rgba(7, 19, 23, 0.22);
   }
 
-  /* Finstack soft mint-washed Income card */
+  /* Frosted mint-washed Income card (Modern Finance + Fynn glass) */
   .card-finstack-mint {
     position: relative;
-    background: linear-gradient(155deg, #FFFFFF 36%, #EBF9EB 82%, #E2F7E6 100%);
-    border: 1px solid rgba(34, 160, 85, 0.14);
+    background: linear-gradient(155deg var(--in-oklab), rgba(255, 255, 255, 0.78) 28%, rgba(226, 249, 234, 0.72) 100%);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    border: 1px solid rgba(34, 160, 85, 0.16);
     border-radius: var(--radius-card);
-    box-shadow: var(--shadow-card);
+    box-shadow: var(--shadow-card), var(--glass-highlight);
   }
 
   :root[data-theme="dark"] .card-finstack-mint {
-    background: linear-gradient(155deg, #101D23 36%, rgba(46, 195, 124, 0.16) 100%);
-    border-color: rgba(48, 208, 134, 0.22);
+    background: linear-gradient(155deg var(--in-oklab), rgba(18, 34, 26, 0.72) 32%, rgba(79, 209, 155, 0.18) 100%);
+    border-color: rgba(79, 209, 155, 0.24);
   }
 
-  /* Finstack soft rose-washed Spending card */
+  /* Frosted rose-washed Spending card */
   .card-finstack-rose {
     position: relative;
-    background: linear-gradient(155deg, #FFFFFF 36%, #FEEFF1 82%, #FDE3E7 100%);
-    border: 1px solid rgba(217, 78, 90, 0.14);
+    background: linear-gradient(155deg var(--in-oklab), rgba(255, 255, 255, 0.78) 28%, rgba(254, 235, 239, 0.72) 100%);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    border: 1px solid rgba(217, 78, 90, 0.16);
     border-radius: var(--radius-card);
-    box-shadow: var(--shadow-card);
+    box-shadow: var(--shadow-card), var(--glass-highlight);
   }
 
   :root[data-theme="dark"] .card-finstack-rose {
-    background: linear-gradient(155deg, #101D23 36%, rgba(217, 78, 90, 0.17) 100%);
+    background: linear-gradient(155deg var(--in-oklab), rgba(24, 26, 25, 0.72) 32%, rgba(217, 78, 90, 0.18) 100%);
     border-color: rgba(217, 78, 90, 0.24);
   }
 
-  /* Finstack horizontal pill section bar (single-row scroll with snap) */
+  /* Frosted horizontal pill section bar (single-row scroll with snap) */
   .finstack-tab-strip {
     display: flex;
     align-items: center;
     gap: 0.4rem;
     overflow-x: auto;
     scroll-snap-type: x proximity;
-    padding: 4px;
+    padding: 5px;
     border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.72);
-    border: 1px solid var(--border-hairline);
-    box-shadow: 0 2px 10px rgba(14, 15, 18, 0.03);
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    border: 1px solid var(--glass-border-outer);
+    box-shadow: 0 4px 16px rgba(10, 38, 30, 0.05), var(--glass-highlight);
     max-width: 100%;
     scrollbar-width: none;
     touch-action: pan-x;
@@ -445,8 +488,8 @@ p {
   }
 
   :root[data-theme="dark"] .finstack-tab-strip {
-    background: rgba(20, 26, 29, 0.88);
-    border-color: var(--border-hairline);
+    background: rgba(16, 28, 22, 0.78);
+    border-color: var(--glass-border-outer);
   }
 
   .finstack-tab-pill {
@@ -625,12 +668,96 @@ p {
     border: 1px solid rgba(255, 255, 255, 0.14);
   }
 
-  /* Quiet elevated white card (Lightweigh + Beacon) */
+  /* Frosted glass card (Modern Finance 27965973) */
   .surface-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-hairline);
+    background: var(--glass-bg);
+    backdrop-filter: blur(18px) saturate(145%);
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    border: 1px solid var(--glass-border-outer);
     border-radius: var(--radius-card);
-    box-shadow: var(--shadow-card);
+    box-shadow: var(--shadow-card), var(--glass-highlight);
+  }
+
+  /* Frosted chrome utility for header, sidebar, mobile dock, and quick tiles */
+  .kasku-glass-chrome {
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+  }
+
+  /* High-readability frosted overlay surface for notifications, menus, drawers, pickers, toasts */
+  .kasku-glass-overlay {
+    background: var(--glass-overlay-bg);
+    backdrop-filter: blur(28px) saturate(165%);
+    -webkit-backdrop-filter: blur(28px) saturate(165%);
+    border: 1px solid var(--glass-border-outer);
+    box-shadow: var(--shadow-float), var(--glass-highlight);
+  }
+
+  /* Blurred dimmed scrim backdrop behind important overlays */
+  .kasku-overlay-backdrop {
+    background: var(--overlay-scrim-bg);
+    backdrop-filter: blur(10px) saturate(115%);
+    -webkit-backdrop-filter: blur(10px) saturate(115%);
+  }
+
+  /* Fynn-inspired springy card micro-interaction (ease-out fallback + linear() spring) */
+  .kasku-card-spring {
+    transition: transform 220ms ease-out, box-shadow 200ms ease-out, border-color 180ms ease;
+    transition-timing-function: linear(0, 0.45 18%, 1.06 42%, 0.98 68%, 1), ease-out, ease;
+  }
+
+  @media (hover: hover) {
+    .kasku-card-spring:hover {
+      transform: translateY(-2px);
+    }
+  }
+
+  .kasku-card-spring:active {
+    transform: scale(0.975);
+  }
+
+  /* Diagonal specular card sheen on hover/active */
+  .kasku-card-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .kasku-card-sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(125deg, transparent 22%, rgba(255, 255, 255, 0.24) 48%, transparent 70%);
+    transform: translateX(-105%);
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (hover: hover) {
+    .kasku-card-sheen:hover::after {
+      transform: translateX(105%);
+    }
+  }
+
+  /* Native swipeable mobile card carousel (scroll-snap, zero JS drag lag) */
+  .kasku-mobile-carousel {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 2px;
+    -webkit-overflow-scrolling: touch;
+    gap: 0.875rem;
+    padding-bottom: 4px;
+    touch-action: pan-x pan-y;
+    scrollbar-width: none;
+  }
+
+  .kasku-mobile-carousel::-webkit-scrollbar {
+    display: none;
+  }
+
+  .kasku-mobile-carousel-card {
+    flex: 0 0 86%;
+    scroll-snap-align: center;
   }
 
   .surface-card:has([aria-expanded="true"]) {
@@ -639,12 +766,13 @@ p {
   }
 
   .surface-card-interactive {
-    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease;
+    transition: transform 180ms ease-out, border-color 140ms ease, box-shadow 180ms ease;
+    transition-timing-function: linear(0, 0.45 18%, 1.06 42%, 0.98 68%, 1), ease, ease;
   }
 
   @media (hover: hover) {
     .surface-card-interactive:hover {
-      transform: translateY(-1px);
+      transform: translateY(-2px);
       border-color: var(--border-strong);
     }
   }
@@ -656,12 +784,15 @@ p {
     width: 38px;
     height: 38px;
     border-radius: var(--radius-control);
-    background: var(--bg-surface);
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     color: var(--ink-secondary);
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--glass-border-outer);
+    box-shadow: var(--glass-highlight);
     cursor: pointer;
     position: relative;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
     flex-shrink: 0;
   }
 
@@ -1136,10 +1267,17 @@ p {
     font-size: 0.84rem;
   }
 
+  /* Harmonize nested canvas boxes inside frosted glass cards across all 13 features */
+  .surface-card .bg-\[var\(--bg-canvas\)\] {
+    background-color: color-mix(in oklab, var(--bg-subtle) 65%, transparent);
+  }
+
   .tx-table thead {
     position: sticky;
     inset-block-start: 0;
-    background: var(--bg-surface);
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     z-index: 1;
   }
 
@@ -1189,18 +1327,22 @@ p {
 /* Native <dialog> modal / slide-over best practices (Modern Web Guidance) */
 dialog:modal {
   overscroll-behavior: contain;
-  border: 1px solid var(--border-hairline);
+  border: 1px solid var(--glass-border-outer);
   padding: 0;
   color: var(--ink-primary);
-  background-color: var(--bg-surface);
+  background-color: var(--glass-overlay-bg);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
   opacity: 1;
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-float), var(--glass-highlight);
 }
 
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgba(16, 25, 33, 0.42);
+  background: var(--overlay-scrim-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   transition: opacity 160ms ease-out;
 }
 
@@ -1210,9 +1352,9 @@ dialog.modal-dialog[open] {
   width: min(560px, calc(100dvw - 1.5rem));
   max-height: calc(100dvh - 2rem);
   margin: auto;
-  border-radius: 18px;
+  border-radius: 22px;
   overflow: hidden;
-  background-color: var(--bg-surface);
+  background-color: var(--glass-overlay-bg);
   contain: layout style;
 }
 
@@ -1220,6 +1362,10 @@ dialog.modal-dialog[open] {
   margin: 0;
   inset: auto;
   color: inherit;
+  background: var(--glass-overlay-bg);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: var(--shadow-float), var(--glass-highlight);
 }
 
 .kasku-top-popover::backdrop {
@@ -1238,9 +1384,9 @@ dialog.sheet-dialog[open] {
   max-height: 100dvh;
   max-width: 100dvw;
   margin: 0;
-  border-radius: 20px 0 0 20px;
+  border-radius: 22px 0 0 22px;
   overflow: hidden;
-  background-color: var(--bg-surface);
+  background-color: var(--glass-overlay-bg);
   contain: layout style;
 }
 
@@ -1288,11 +1434,18 @@ dialog.sheet-dialog[open] {
   }
 
   .tx-table-wrap .tx-table tbody tr {
-    padding: 0.85rem;
-    margin-block-end: 0.65rem;
+    padding: 0.9rem 1rem;
+    margin-block-end: 0.75rem;
     border: 1px solid var(--border-hairline);
-    border-radius: 10px;
-    background: var(--bg-surface);
+    border-radius: 16px;
+    background: color-mix(in oklab, var(--bg-subtle) 64%, transparent);
+    box-shadow: var(--glass-highlight);
+  }
+
+  .tx-table-wrap .tx-table tbody tr:nth-child(even) td,
+  .tx-table-wrap .tx-table tbody tr:hover td {
+    background: transparent !important;
+    border-radius: 0 !important;
   }
 
   .tx-table-wrap .tx-table td {
@@ -1300,8 +1453,12 @@ dialog.sheet-dialog[open] {
     justify-content: space-between;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.25rem 0;
+    min-width: 0 !important;
+    max-width: none !important;
+    width: 100%;
+    padding: 0.34rem 0;
     border: 0;
+    text-align: right;
   }
 
   .tx-table-wrap .tx-table td[data-label]::before {
@@ -1309,6 +1466,20 @@ dialog.sheet-dialog[open] {
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--ink-muted);
+    flex-shrink: 0;
+    text-align: left;
+  }
+
+  .tx-table-wrap .tx-table td > button,
+  .tx-table-wrap .tx-table td > a {
+    width: auto !important;
+    max-width: 72%;
+    text-align: right !important;
+    margin-inline-start: auto;
+  }
+
+  .tx-table-wrap .tx-table td > button > div {
+    text-align: right !important;
   }
 }
 
@@ -1327,11 +1498,18 @@ dialog.sheet-dialog[open] {
   }
 
   .compact-table-wrap .tx-table tbody tr {
-    padding: 0.85rem;
-    margin-block-end: 0.65rem;
+    padding: 0.9rem 1rem;
+    margin-block-end: 0.75rem;
     border: 1px solid var(--border-hairline);
-    border-radius: 10px;
-    background: var(--bg-surface);
+    border-radius: 16px;
+    background: color-mix(in oklab, var(--bg-subtle) 64%, transparent);
+    box-shadow: var(--glass-highlight);
+  }
+
+  .compact-table-wrap .tx-table tbody tr:nth-child(even) td,
+  .compact-table-wrap .tx-table tbody tr:hover td {
+    background: transparent !important;
+    border-radius: 0 !important;
   }
 
   .compact-table-wrap .tx-table td {
@@ -1339,8 +1517,12 @@ dialog.sheet-dialog[open] {
     justify-content: space-between;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.25rem 0;
+    min-width: 0 !important;
+    max-width: none !important;
+    width: 100%;
+    padding: 0.34rem 0;
     border: 0;
+    text-align: right;
   }
 
   .compact-table-wrap .tx-table td[data-label]::before {
@@ -1348,6 +1530,20 @@ dialog.sheet-dialog[open] {
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--ink-muted);
+    flex-shrink: 0;
+    text-align: left;
+  }
+
+  .compact-table-wrap .tx-table td > button,
+  .compact-table-wrap .tx-table td > a {
+    width: auto !important;
+    max-width: 72%;
+    text-align: right !important;
+    margin-inline-start: auto;
+  }
+
+  .compact-table-wrap .tx-table td > button > div {
+    text-align: right !important;
   }
 }
 
@@ -1968,14 +2164,16 @@ dialog.sheet-dialog[open] {
   max-height: 1800px;
   transform: translate3d(-50%, -50%, 0);
   background:
-    radial-gradient(circle 34% at 72% 28%, rgba(48, 208, 134, 0.13) 0%, transparent 70%),
-    radial-gradient(circle 32% at 26% 72%, rgba(14, 116, 144, 0.10) 0%, transparent 70%);
+    radial-gradient(circle 34% at 72% 24%, rgba(167, 243, 208, 0.30) 0%, transparent 70%),
+    radial-gradient(circle 32% at 24% 74%, rgba(253, 230, 138, 0.24) 0%, transparent 70%),
+    radial-gradient(circle 28% at 84% 76%, rgba(186, 230, 253, 0.28) 0%, transparent 70%);
 }
 
 :root[data-theme="dark"] .kasku-ambient-orbit {
   background:
-    radial-gradient(circle 34% at 72% 28%, rgba(48, 208, 134, 0.16) 0%, transparent 70%),
-    radial-gradient(circle 32% at 26% 72%, rgba(14, 116, 144, 0.18) 0%, transparent 70%);
+    radial-gradient(circle 34% at 72% 26%, rgba(79, 209, 155, 0.16) 0%, transparent 70%),
+    radial-gradient(circle 32% at 26% 74%, rgba(199, 238, 79, 0.11) 0%, transparent 70%),
+    radial-gradient(circle 28% at 82% 76%, rgba(56, 189, 248, 0.12) 0%, transparent 70%);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -2027,6 +2225,27 @@ dialog.sheet-dialog[open] {
 }
 
 /* Automatic low-end device tier (<=4 CPU cores, <=4GB RAM, or Save-Data) */
+:root[data-perf="low"] .surface-card,
+:root[data-perf="low"] .card-finstack-mint,
+:root[data-perf="low"] .card-finstack-rose,
+:root[data-perf="low"] .finstack-tab-strip,
+:root[data-perf="low"] .icon-square-btn,
+:root[data-perf="low"] .kasku-glass-chrome,
+:root[data-perf="low"] .kasku-glass-overlay,
+:root[data-perf="low"] .kasku-top-popover,
+:root[data-perf="low"] dialog:modal,
+:root[data-perf="low"] .kasku-lp-card,
+:root[data-perf="low"] .tx-table thead {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-color: var(--bg-surface) !important;
+}
+
+:root[data-perf="low"] .kasku-overlay-backdrop {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 :root[data-perf="low"] .sidebar-shell,
 :root[data-perf="low"] .sidebar-inner,
 :root[data-perf="low"] .tree-collapse,
@@ -2273,13 +2492,13 @@ dialog.sheet-dialog[open] {
   will-change: auto;
 }
 
-/* Continuous seamless Landing Page surface + feathered color pools (ZERO sharp seam lines) */
+/* Continuous seamless Landing Page surface synced with Fynn + Nixtio + Glass */
 .kasku-lp-main {
-  background: #F7FAFA;
+  background: #F3F7F5;
 }
 
 :root[data-theme="dark"] .kasku-lp-main {
-  background: #091115;
+  background: #09110D;
 }
 
 .kasku-lp-band {
@@ -2288,98 +2507,117 @@ dialog.sheet-dialog[open] {
 
 .kasku-lp-band-a {
   background:
-    radial-gradient(ellipse 68% 66% at 88% 28%, rgba(14, 116, 144, 0.11) 0%, transparent 72%),
-    radial-gradient(ellipse 60% 58% at 10% 72%, rgba(48, 208, 134, 0.10) 0%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, rgba(232, 243, 244, 0.72) 24%, rgba(232, 243, 244, 0.72) 76%, transparent 100%);
+    radial-gradient(ellipse 68% 64% at 88% 28%, rgba(186, 230, 253, 0.36) 0%, transparent 72%),
+    radial-gradient(ellipse 60% 58% at 10% 72%, rgba(167, 243, 208, 0.34) 0%, transparent 72%),
+    linear-gradient(180deg, transparent 0%, rgba(235, 245, 241, 0.72) 24%, rgba(235, 245, 241, 0.72) 76%, transparent 100%);
 }
 
 :root[data-theme="dark"] .kasku-lp-band-a {
   background:
-    radial-gradient(ellipse 68% 66% at 88% 28%, rgba(14, 116, 144, 0.2) 0%, transparent 72%),
-    radial-gradient(ellipse 60% 58% at 10% 72%, rgba(48, 208, 134, 0.13) 0%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, rgba(11, 24, 30, 0.7) 24%, rgba(11, 24, 30, 0.7) 76%, transparent 100%);
+    radial-gradient(ellipse 68% 64% at 88% 28%, rgba(79, 209, 155, 0.14) 0%, transparent 72%),
+    radial-gradient(ellipse 60% 58% at 10% 72%, rgba(199, 238, 79, 0.09) 0%, transparent 72%),
+    linear-gradient(180deg, transparent 0%, rgba(12, 22, 17, 0.72) 24%, rgba(12, 22, 17, 0.72) 76%, transparent 100%);
 }
 
 .kasku-lp-band-b {
   background:
-    radial-gradient(ellipse 72% 56% at 50% 45%, rgba(20, 184, 166, 0.065) 0%, transparent 74%),
-    linear-gradient(180deg, transparent 0%, rgba(250, 253, 252, 0.75) 24%, rgba(250, 253, 252, 0.75) 76%, transparent 100%);
+    radial-gradient(ellipse 72% 56% at 50% 45%, rgba(253, 230, 138, 0.22) 0%, transparent 74%),
+    linear-gradient(180deg, transparent 0%, rgba(247, 251, 249, 0.75) 24%, rgba(247, 251, 249, 0.75) 76%, transparent 100%);
 }
 
 :root[data-theme="dark"] .kasku-lp-band-b {
   background:
-    radial-gradient(ellipse 72% 56% at 50% 45%, rgba(20, 184, 166, 0.11) 0%, transparent 74%),
-    linear-gradient(180deg, transparent 0%, rgba(13, 22, 27, 0.65) 24%, rgba(13, 22, 27, 0.65) 76%, transparent 100%);
+    radial-gradient(ellipse 72% 56% at 50% 45%, rgba(56, 189, 248, 0.09) 0%, transparent 74%),
+    linear-gradient(180deg, transparent 0%, rgba(11, 20, 16, 0.68) 24%, rgba(11, 20, 16, 0.68) 76%, transparent 100%);
 }
 
 .kasku-lp-band-c {
   background:
-    radial-gradient(ellipse 64% 62% at 12% 35%, rgba(48, 208, 134, 0.12) 0%, transparent 72%),
-    radial-gradient(ellipse 66% 62% at 90% 68%, rgba(14, 116, 144, 0.11) 0%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, rgba(226, 242, 239, 0.78) 24%, rgba(226, 242, 239, 0.78) 76%, transparent 100%);
+    radial-gradient(ellipse 64% 62% at 12% 35%, rgba(199, 238, 79, 0.16) 0%, transparent 72%),
+    radial-gradient(ellipse 66% 62% at 90% 68%, rgba(167, 243, 208, 0.34) 0%, transparent 72%),
+    linear-gradient(180deg, transparent 0%, rgba(232, 244, 239, 0.78) 24%, rgba(232, 244, 239, 0.78) 76%, transparent 100%);
 }
 
 :root[data-theme="dark"] .kasku-lp-band-c {
   background:
-    radial-gradient(ellipse 64% 62% at 12% 35%, rgba(48, 208, 134, 0.15) 0%, transparent 72%),
-    radial-gradient(ellipse 66% 62% at 90% 68%, rgba(14, 116, 144, 0.18) 0%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, rgba(9, 23, 28, 0.78) 24%, rgba(9, 23, 28, 0.78) 76%, transparent 100%);
+    radial-gradient(ellipse 64% 62% at 12% 35%, rgba(199, 238, 79, 0.10) 0%, transparent 72%),
+    radial-gradient(ellipse 66% 62% at 90% 68%, rgba(79, 209, 155, 0.14) 0%, transparent 72%),
+    linear-gradient(180deg, transparent 0%, rgba(10, 20, 15, 0.78) 24%, rgba(10, 20, 15, 0.78) 76%, transparent 100%);
 }
 
 .kasku-lp-band-d {
   background:
-    radial-gradient(ellipse 62% 56% at 18% 24%, rgba(59, 130, 246, 0.07) 0%, transparent 72%),
-    radial-gradient(ellipse 64% 58% at 84% 72%, rgba(20, 184, 166, 0.075) 0%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, rgba(238, 243, 248, 0.7) 24%, rgba(238, 243, 248, 0.55) 78%, transparent 100%);
+    radial-gradient(ellipse 62% 56% at 18% 24%, rgba(186, 230, 253, 0.30) 0%, transparent 72%),
+    radial-gradient(ellipse 64% 58% at 84% 72%, rgba(253, 230, 138, 0.24) 0%, transparent 72%),
+    linear-gradient(180deg, transparent 0%, rgba(238, 246, 243, 0.72) 24%, rgba(238, 246, 243, 0.58) 78%, transparent 100%);
 }
 
 :root[data-theme="dark"] .kasku-lp-band-d {
   background:
-    radial-gradient(ellipse 62% 56% at 18% 24%, rgba(59, 130, 246, 0.11) 0%, transparent 72%),
-    radial-gradient(ellipse 64% 58% at 84% 72%, rgba(20, 184, 166, 0.11) 0%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, rgba(11, 18, 24, 0.72) 24%, rgba(11, 18, 24, 0.55) 78%, transparent 100%);
+    radial-gradient(ellipse 62% 56% at 18% 24%, rgba(142, 155, 255, 0.08) 0%, transparent 72%),
+    radial-gradient(ellipse 64% 58% at 84% 72%, rgba(79, 209, 155, 0.11) 0%, transparent 72%),
+    linear-gradient(180deg, transparent 0%, rgba(10, 18, 14, 0.72) 24%, rgba(10, 18, 14, 0.55) 78%, transparent 100%);
 }
 
 .kasku-lp-footer {
-  background: linear-gradient(180deg, transparent 0%, rgba(14, 116, 144, 0.06) 100%), #F7FAFA;
+  background: linear-gradient(180deg, transparent 0%, rgba(167, 243, 208, 0.16) 100%), #F3F7F5;
 }
 
 :root[data-theme="dark"] .kasku-lp-footer {
-  background: linear-gradient(180deg, transparent 0%, rgba(7, 13, 16, 0.92) 100%), #091115;
+  background: linear-gradient(180deg, transparent 0%, rgba(6, 12, 9, 0.92) 100%), #09110D;
 }
 
 .kasku-lp-card {
-  background: #FFFFFF;
-  border: 1px solid rgba(13, 92, 99, 0.11);
-  box-shadow: 0 6px 24px rgba(10, 42, 48, 0.055), 0 1px 2px rgba(10, 42, 48, 0.03);
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid var(--glass-border-outer);
+  box-shadow: var(--shadow-card), var(--glass-highlight);
 }
 
 :root[data-theme="dark"] .kasku-lp-card {
-  background: #101D23;
-  border-color: rgba(139, 232, 211, 0.11);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: var(--glass-bg);
+  border-color: var(--glass-border-outer);
+  box-shadow: var(--shadow-card), var(--glass-highlight);
 }
 
 .kasku-lp-card-tinted {
-  background: rgba(239, 246, 246, 0.92);
-  border: 1px solid rgba(13, 92, 99, 0.12);
-  box-shadow: 0 4px 18px rgba(10, 42, 48, 0.04);
+  background: color-mix(in oklab, var(--bg-subtle) 78%, transparent);
+  border: 1px solid var(--glass-border-outer);
+  box-shadow: 0 4px 18px rgba(10, 38, 30, 0.045);
 }
 
 :root[data-theme="dark"] .kasku-lp-card-tinted {
-  background: #121E24;
-  border-color: rgba(255, 255, 255, 0.09);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: rgba(18, 31, 25, 0.76);
+  border-color: rgba(199, 238, 79, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34), var(--glass-highlight);
 }
 
 .kasku-lp-subtile {
-  background: #FFFFFF;
-  border: 1px solid rgba(13, 92, 99, 0.10);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border-outer);
 }
 
 :root[data-theme="dark"] .kasku-lp-subtile {
-  background: #0C1418;
+  background: rgba(12, 22, 17, 0.85);
   border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Lightweight skeleton shimmer (disabled on low-end perf mode & reduced motion) */
+.kasku-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-subtle) 25%,
+    color-mix(in srgb, var(--border-strong) 45%, var(--bg-subtle)) 50%,
+    var(--bg-subtle) 75%
+  );
+  background-size: 200% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-perf="low"]) .kasku-skeleton {
+    animation: kaskuShimmer 1.3s ease-in-out infinite;
+  }
 }
 
 /* Forced colors high contrast support */

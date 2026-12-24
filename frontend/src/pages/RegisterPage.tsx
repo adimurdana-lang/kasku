@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Eye, EyeOff, ArrowLeft, ShieldCheck, Lock, Ticket } from 'lucide-react'
+import { Eye, EyeOff, ArrowLeft, ShieldCheck, Lock, Ticket, Loader2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { usePreferences } from '../lib/preferences'
 import { CustomSelect } from '../components/ui/CustomSelect'
@@ -54,6 +54,17 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [touchedEmail, setTouchedEmail] = useState(false)
+  const [touchedName, setTouchedName] = useState(false)
+  const emailTrim = email.trim()
+  const emailHintError =
+    touchedEmail && emailTrim.length > 0 && (!emailTrim.includes('@') || !emailTrim.includes('.'))
+      ? bi('Format email belum lengkap (contoh: nama@gmail.com).', 'Incomplete email format (e.g. you@gmail.com).')
+      : ''
+  const nameHintError =
+    touchedName && name.trim().length === 0
+      ? bi('Nama wajib diisi.', 'Name is required.')
+      : ''
 
   useEffect(() => {
     let active = true
@@ -286,10 +297,15 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
                       autoComplete="name"
                       autoFocus
                       value={name}
+                      aria-invalid={Boolean(nameHintError)}
                       onChange={(e) => setName(e.target.value)}
+                      onBlur={() => setTouchedName(true)}
                       placeholder={bi('Nama tampilan', 'Display name')}
-                      className="input-field"
+                      className={`input-field ${nameHintError ? '!border-[var(--neg-bar)]' : ''}`}
                     />
+                    {nameHintError && (
+                      <p className="text-[11px] font-medium text-[var(--neg-text)] mt-1 leading-snug">{nameHintError}</p>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="reg-cur" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-2">
@@ -319,10 +335,15 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
                     type="email"
                     autoComplete="email"
                     value={email}
+                    aria-invalid={Boolean(emailHintError)}
                     onChange={(e) => setEmail(e.target.value)}
+                    onBlur={() => setTouchedEmail(true)}
                     placeholder={bi('nama@email.com', 'you@example.com')}
-                    className="input-field"
+                    className={`input-field ${emailHintError ? '!border-[var(--neg-bar)]' : ''}`}
                   />
+                  {emailHintError && (
+                    <p className="text-[11px] font-medium text-[var(--neg-text)] mt-1 leading-snug">{emailHintError}</p>
+                  )}
                 </div>
 
                 <div>
@@ -357,12 +378,23 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
                   </div>
                 )}
 
+                {loading && (
+                  <div className="kasku-shimmer-bar" aria-hidden="true" />
+                )}
+
                 <button
                   type="submit"
                   disabled={loading}
-                  className="btn btn-primary rounded-full min-h-[44px] w-full mt-1"
+                  className="btn btn-primary rounded-full min-h-[44px] w-full mt-1 gap-2"
                 >
-                  {loading ? bi('Membuat akun...', 'Creating account...') : bi('Daftar & Mulai Setup', 'Sign Up & Setup')}
+                  {loading ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                      <span>{bi('Membuat akun...', 'Creating account...')}</span>
+                    </>
+                  ) : (
+                    bi('Daftar & Mulai Setup', 'Sign Up & Setup')
+                  )}
                 </button>
 
                 {policy?.google_enabled && (

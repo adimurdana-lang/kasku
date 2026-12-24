@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
   Plus,
   ArrowLeftRight,
@@ -51,7 +51,7 @@ import { WeeklySummaryCard } from '../components/WeeklySummaryCard'
 import { FutureSelfSimulator } from '../components/FutureSelfSimulator'
 import { KasKuMascot } from '../components/KasKuMascot'
 import { KasKuLogo } from '../components/KasKuLogo'
-import { VaultCard3D, WalletDeck3D } from '../components/ui/WalletStack3D'
+import { ContactlessSvg, EmvChipSvg, VaultCard3D, WalletDeck3D } from '../components/ui/WalletStack3D'
 import { AnimatedMoney } from '../components/ui/AnimatedMoney'
 import type { DashSection } from '../lib/routing'
 import { DASH_SECTIONS } from '../lib/routing'
@@ -209,6 +209,8 @@ export function DashboardPage({
     else setInternalDashSection(next)
   }
   const [showCalc, setShowCalc] = useState(false)
+  const [mobCardIdx, setMobCardIdx] = useState(0)
+  const mobCarouselRafRef = useRef<number | null>(null)
   const today = todayIso()
   const dailyStorageKey = `kasku_daily_done_${userId}_${today}`
   const [manualDailyDone, setManualDailyDone] = useState<string[]>(() => {
@@ -235,6 +237,7 @@ export function DashboardPage({
   const firstName = useMemo(() => {
     const clean = userName.trim()
     if (!clean) return bi('Teman', 'there')
+    if (clean.toLowerCase().startsWith('akun demo')) return bi('Pengunjung Demo', 'Demo Guest')
     return clean.split(/\s+/)[0]
   }, [userName, bi])
 
@@ -441,59 +444,8 @@ export function DashboardPage({
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
-      {/* Finstack Top Section Pill Switcher + Greeting Row */}
+      {/* Greeting Row + Top Section Pill Switcher */}
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-center w-full">
-          <div
-            data-tour="dash-sections"
-            role="tablist"
-            aria-label={bi('Bagian dashboard', 'Dashboard sections')}
-            onKeyDown={handleTabKeyDown}
-            className="finstack-tab-strip"
-          >
-            {(
-              [
-                { id: 'overview' as DashSection, label: bi('Ringkasan', 'Overview'), short: bi('Ringkas', 'Home') },
-                { id: 'buckets' as DashSection, label: bi('Pos & Dompet', 'Envelopes & Wallets'), short: bi('Pos', 'Envelopes') },
-                { id: 'analytics' as DashSection, label: bi('Analitik & Simulasi', 'Analytics & Sim'), short: bi('Analitik', 'Charts') },
-                {
-                  id: 'focus' as DashSection,
-                  label: bi('Fokus & Radar', 'Focus & Radar'),
-                  short: bi('Fokus', 'Focus'),
-                  badge: focusBadgeCount > 0 ? focusBadgeCount : undefined,
-                },
-              ]
-            ).map((t) => {
-              const selected = dashSection === t.id
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => setDashSection(t.id)}
-                  className="finstack-tab-pill"
-                >
-                  <span className="sm:hidden">{t.short}</span>
-                  <span className="hidden sm:inline">{t.label}</span>
-                  {t.badge !== undefined && (
-                    <span
-                      className={`text-[10.5px] font-bold font-mono-num px-1.5 py-0.5 rounded-full leading-none ${
-                        selected
-                          ? 'bg-[#2EC37C] text-[#0E0F12]'
-                          : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
-                      }`}
-                    >
-                      {t.badge}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
         {/* Finstack Signature Greeting Row */}
         <div className="flex flex-wrap items-end justify-between gap-3 pt-0.5">
           <div className="min-w-0">
@@ -566,6 +518,58 @@ export function DashboardPage({
                 </div>
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Centered 4-Section Pill Switcher right below Greeting */}
+        <div className="flex items-center justify-center w-full">
+          <div
+            data-tour="dash-sections"
+            role="tablist"
+            aria-label={bi('Bagian dashboard', 'Dashboard sections')}
+            onKeyDown={handleTabKeyDown}
+            className="finstack-tab-strip"
+          >
+            {(
+              [
+                { id: 'overview' as DashSection, label: bi('Ringkasan', 'Overview'), short: bi('Ringkas', 'Home') },
+                { id: 'buckets' as DashSection, label: bi('Pos & Dompet', 'Envelopes & Wallets'), short: bi('Pos', 'Envelopes') },
+                { id: 'analytics' as DashSection, label: bi('Analitik & Simulasi', 'Analytics & Sim'), short: bi('Analitik', 'Charts') },
+                {
+                  id: 'focus' as DashSection,
+                  label: bi('Fokus & Radar', 'Focus & Radar'),
+                  short: bi('Fokus', 'Focus'),
+                  badge: focusBadgeCount > 0 ? focusBadgeCount : undefined,
+                },
+              ]
+            ).map((t) => {
+              const selected = dashSection === t.id
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setDashSection(t.id)}
+                  className="finstack-tab-pill"
+                >
+                  <span className="sm:hidden">{t.short}</span>
+                  <span className="hidden sm:inline">{t.label}</span>
+                  {t.badge !== undefined && (
+                    <span
+                      className={`text-[10.5px] font-bold font-mono-num px-1.5 py-0.5 rounded-full leading-none ${
+                        selected
+                          ? 'bg-[#2EC37C] text-[#0E0F12]'
+                          : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                      }`}
+                    >
+                      {t.badge}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
           </div>
         </div>
       </div>
@@ -692,12 +696,12 @@ export function DashboardPage({
             {/* Total Balance Hero Card (6 cols) */}
             <section
               data-tour="kpi-balance"
-              className="lg:col-span-6 surface-card p-5 sm:p-6 flex flex-col justify-between gap-5"
+              className="lg:col-span-6 surface-card kasku-card-spring p-5 sm:p-6 flex flex-col justify-between gap-5"
             >
               <div className="flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-medium text-[var(--ink-muted)]">
-                    {bi('Total Saldo', 'Total Balance')}
+                    {bi('Kekayaan Bersih', 'Net Worth')}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg-subtle)] text-[11.5px] font-semibold text-[var(--ink-secondary)]">
@@ -709,80 +713,121 @@ export function DashboardPage({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <span
-                    data-tour="mob-balance"
-                    className={`text-[30px] sm:text-[36px] font-bold font-mono-num tracking-[-0.03em] leading-none money-val truncate ${
-                      (summary?.net_worth_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    <AnimatedMoney
-                      value={summary?.net_worth_minor || 0}
-                      format={(n) => formatMoney(n, cur, lang)}
-                    />
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onTogglePrivacy}
-                    aria-label={privacyMode ? bi('Tampilkan nominal', 'Show amounts') : bi('Sembunyikan nominal', 'Hide amounts')}
-                    className="w-8 h-8 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-secondary)] flex items-center justify-center border-0 cursor-pointer transition-colors shrink-0"
-                  >
-                    {privacyMode ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
-                  </button>
-                </div>
-
-                {(() => {
-                  const netWorthMinor = summary?.net_worth_minor || 0
-                  const netSavingsMinor = summary?.net_savings_minor || 0
-                  const cashflowWorse = netDelta < 0 || (netDelta === 0 && (netSavingsMinor < 0 || netWorthMinor < 0))
-                  const cashflowFlat = !cashflowWorse && netDelta === 0 && netSavingsMinor === 0 && netWorthMinor >= 0
-                  return (
-                    <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
-                        <span
-                          className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px] font-bold ${
-                            cashflowWorse
-                              ? 'bg-[var(--neg-bar)] text-[var(--neg-bar-ink)]'
-                              : cashflowFlat
-                              ? 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
-                              : 'bg-[#30D086] text-[#0E0F12]'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {cashflowWorse ? '↘' : cashflowFlat ? '→' : '↗'}
-                        </span>
-                        <span
-                          className={`font-mono-num ${
-                            cashflowWorse
-                              ? 'text-[var(--neg-text)]'
-                              : cashflowFlat
-                              ? 'text-[var(--ink-secondary)]'
-                              : 'text-[var(--pos-text)]'
-                          }`}
-                        >
-                          {cashflowWorse
-                            ? netDelta < 0
-                              ? `-${Math.abs(netDelta).toFixed(1)}%`
-                              : bi('Defisit', 'Deficit')
-                            : cashflowFlat
-                            ? '0.0%'
-                            : `+${Math.abs(netDelta).toFixed(1)}%`}
-                        </span>
+                {!summary ? (
+                  <div className="flex flex-col gap-2.5 py-1" aria-busy="true" aria-label={bi('Memuat saldo...', 'Loading balance...')}>
+                    <div className="kasku-skeleton h-[34px] w-[220px] max-w-[80%] rounded-[10px]" />
+                    <div className="kasku-skeleton h-[16px] w-[190px] max-w-[70%] rounded-[8px]" />
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-3">
+                      <span
+                        data-tour="mob-balance"
+                        className={`text-[30px] sm:text-[36px] font-bold font-mono-num tracking-[-0.03em] leading-none money-val truncate ${
+                          (summary.net_worth_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        <AnimatedMoney
+                          value={summary.net_worth_minor || 0}
+                          format={(n) => formatMoney(n, cur, lang)}
+                        />
                       </span>
-                      <span className="text-[var(--ink-muted)]">
-                        {cashflowWorse
-                          ? bi('arus kas bersih memburuk dibanding bulan lalu', 'net cashflow worsened vs last month')
-                          : cashflowFlat
-                          ? bi('arus kas bersih stabil dibanding bulan lalu', 'net cashflow steady vs last month')
-                          : bi('arus kas bersih membaik dibanding bulan lalu', 'net cashflow improved vs last month')}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={onTogglePrivacy}
+                        aria-label={privacyMode ? bi('Tampilkan nominal', 'Show amounts') : bi('Sembunyikan nominal', 'Hide amounts')}
+                        className="w-8 h-8 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] text-[var(--ink-secondary)] flex items-center justify-center border-0 cursor-pointer transition-colors shrink-0"
+                      >
+                        {privacyMode ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+                      </button>
                     </div>
-                  )
-                })()}
+
+                    {((summary.total_debt_minor || 0) > 0 || (summary.total_receivables_minor || 0) > 0) && (
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] font-mono-num text-[var(--ink-muted)] money-val">
+                        <span>
+                          {bi('Kas', 'Assets')}: <strong className="text-[var(--ink-secondary)] font-semibold">{formatCompact(summary.total_assets_minor ?? summary.net_worth_minor, cur, lang)}</strong>
+                        </span>
+                        {(summary.total_receivables_minor || 0) > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <button
+                              type="button"
+                              onClick={() => onNavigate('debts')}
+                              className="bg-transparent border-0 p-0 cursor-pointer text-[11.5px] font-mono-num text-[var(--pos-text)] hover:underline"
+                            >
+                              + {bi('Piutang', 'Owed to you')} {formatCompact(summary.total_receivables_minor || 0, cur, lang)}
+                            </button>
+                          </>
+                        )}
+                        {(summary.total_debt_minor || 0) > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <button
+                              type="button"
+                              onClick={() => onNavigate('debts')}
+                              className="bg-transparent border-0 p-0 cursor-pointer text-[11.5px] font-mono-num text-[var(--neg-text)] hover:underline"
+                            >
+                              - {bi('Utang', 'Debt')} {formatCompact(summary.total_debt_minor || 0, cur, lang)}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    {(() => {
+                      const netWorthMinor = summary.net_worth_minor || 0
+                      const netSavingsMinor = summary.net_savings_minor || 0
+                      const cashflowWorse = netDelta < 0 || (netDelta === 0 && (netSavingsMinor < 0 || netWorthMinor < 0))
+                      const cashflowFlat = !cashflowWorse && netDelta === 0 && netSavingsMinor === 0 && netWorthMinor >= 0
+                      return (
+                        <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
+                            <span
+                              className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px] font-bold ${
+                                cashflowWorse
+                                  ? 'bg-[var(--neg-bar)] text-[var(--neg-bar-ink)]'
+                                  : cashflowFlat
+                                  ? 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                                  : 'bg-[#30D086] text-[#0E0F12]'
+                              }`}
+                              aria-hidden="true"
+                            >
+                              {cashflowWorse ? '↘' : cashflowFlat ? '→' : '↗'}
+                            </span>
+                            <span
+                              className={`font-mono-num ${
+                                cashflowWorse
+                                  ? 'text-[var(--neg-text)]'
+                                  : cashflowFlat
+                                  ? 'text-[var(--ink-secondary)]'
+                                  : 'text-[var(--pos-text)]'
+                              }`}
+                            >
+                              {cashflowWorse
+                                ? netDelta < 0
+                                  ? `-${Math.abs(netDelta).toFixed(1)}%`
+                                  : bi('Defisit', 'Deficit')
+                                : cashflowFlat
+                                ? '0.0%'
+                                : `+${Math.abs(netDelta).toFixed(1)}%`}
+                            </span>
+                          </span>
+                          <span className="text-[var(--ink-muted)]">
+                            {cashflowWorse
+                              ? bi('arus kas bersih memburuk dibanding bulan lalu', 'net cashflow worsened vs last month')
+                              : cashflowFlat
+                              ? bi('arus kas bersih stabil dibanding bulan lalu', 'net cashflow steady vs last month')
+                              : bi('arus kas bersih membaik dibanding bulan lalu', 'net cashflow improved vs last month')}
+                          </span>
+                        </div>
+                      )
+                    })()}
+                  </>
+                )}
               </div>
 
-              {/* Finstack 3-Pill Inline Action Strip */}
-              <div className="flex flex-wrap items-center gap-2">
+              {/* Desktop Inline Action Strip */}
+              <div className="hidden sm:flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onOpenNewTx({ type: 'expense' })}
@@ -816,7 +861,146 @@ export function DashboardPage({
                   </span>
                 </button>
               </div>
+
+              {/* Zentra & Modern Finance Frosted Mobile 4-Button Quick Action Grid */}
+              <div className="grid grid-cols-4 gap-2.5 sm:hidden pt-1">
+                {[
+                  { key: 'add', label: bi('Catat', 'Add'), Icon: Plus, onClick: () => onOpenNewTx({ type: 'expense' }), primary: true },
+                  { key: 'xfer', label: 'Transfer', Icon: ArrowLeftRight, onClick: () => onOpenNewTx({ type: 'transfer' }), primary: false },
+                  { key: 'bill', label: bi('Tagihan', 'Bills'), Icon: Repeat, onClick: () => onNavigate('recurring'), primary: false },
+                  { key: 'debt', label: bi('Utang', 'Debts'), Icon: CreditCard, onClick: () => onNavigate('debts'), primary: false },
+                ].map((act) => (
+                  <button
+                    key={act.key}
+                    type="button"
+                    onClick={act.onClick}
+                    className="kasku-card-spring flex flex-col items-center gap-1.5 bg-transparent border-0 p-1 cursor-pointer"
+                  >
+                    <span
+                      className={`w-12 h-12 rounded-[18px] flex items-center justify-center transition-colors ${
+                        act.primary
+                          ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] shadow-[0_8px_20px_rgba(10,38,30,0.22)]'
+                          : 'kasku-glass-chrome bg-[var(--glass-bg-strong)] text-[var(--ink-primary)] border border-[var(--glass-border-outer)] shadow-[var(--glass-highlight)]'
+                      }`}
+                    >
+                      <act.Icon size={19} strokeWidth={2.15} aria-hidden="true" />
+                    </span>
+                    <span className="text-[11px] font-semibold text-[var(--ink-secondary)] leading-tight">
+                      {act.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </section>
+
+            {/* Fynn-Inspired Swipeable Mobile Wallet Card Carousel */}
+            {activeAccounts.length > 0 && (
+              <div className="sm:hidden flex flex-col gap-2.5">
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-[12.5px] font-bold text-[var(--ink-primary)]">
+                    {bi('Kartu & Dompet', 'Cards & Wallets')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('accounts')}
+                    className="inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-[var(--accent-primary)] bg-transparent border-0 p-0 cursor-pointer"
+                  >
+                    <span>{bi('Kelola', 'Manage')}</span>
+                    <ArrowUpRight size={13} aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div
+                  role="region"
+                  aria-label={bi('Daftar kartu dompet', 'Wallet cards carousel')}
+                  className="kasku-mobile-carousel"
+                  onScroll={(e) => {
+                    const el = e.currentTarget
+                    if (mobCarouselRafRef.current !== null) return
+                    mobCarouselRafRef.current = window.requestAnimationFrame(() => {
+                      mobCarouselRafRef.current = null
+                      const cardW = el.firstElementChild ? (el.firstElementChild as HTMLElement).offsetWidth + 14 : 300
+                      const nextIdx = Math.max(0, Math.min(activeAccounts.length - 1, Math.round(el.scrollLeft / cardW)))
+                      setMobCardIdx(nextIdx)
+                    })
+                  }}
+                >
+                  {activeAccounts.map((acct, idx) => {
+                    const isLimeFlagship = idx === 0
+                    const isDarkForest = idx === 1
+                    const isMintGlass = idx === 2
+                    const cardBg = isLimeFlagship
+                      ? 'linear-gradient(135deg, #E2FA84 0%, #C7EE4F 54%, #7CE8B5 100%)'
+                      : isDarkForest
+                      ? 'radial-gradient(ellipse 72% 68% at 92% 100%, rgba(199, 238, 79, 0.22) 0%, transparent 66%), linear-gradient(155deg, #13251C 0%, #09120D 100%)'
+                      : isMintGlass
+                      ? 'linear-gradient(145deg, rgba(224, 247, 236, 0.92) 0%, rgba(204, 236, 250, 0.92) 100%)'
+                      : 'linear-gradient(145deg, #112B2D 0%, #0B191E 100%)'
+                    const lightInk = isLimeFlagship || isMintGlass
+                    return (
+                      <button
+                        key={acct.id}
+                        type="button"
+                        onClick={() => onNavigate('accounts')}
+                        className="kasku-mobile-carousel-card kasku-card-spring kasku-card-sheen rounded-[22px] p-5 text-left flex flex-col justify-between min-h-[154px] border cursor-pointer shadow-[0_12px_28px_rgba(10,38,30,0.14)]"
+                        style={{
+                          background: cardBg,
+                          borderColor: isLimeFlagship
+                            ? 'rgba(10, 20, 15, 0.10)'
+                            : isMintGlass
+                            ? 'rgba(255, 255, 255, 0.80)'
+                            : 'rgba(199, 238, 79, 0.22)',
+                          color: lightInk ? '#0A140F' : '#F4F7F2',
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <EmvChipSvg tone={isLimeFlagship ? 'gold' : isMintGlass ? 'silver' : 'emerald'} />
+                            <ContactlessSvg dark={lightInk} />
+                          </div>
+                          <span
+                            className={`text-[10.5px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
+                              lightInk ? 'bg-[#0A140F]/10 text-[#0A140F]' : 'bg-white/14 text-[#C7EE4F]'
+                            }`}
+                          >
+                            {acct.currency}
+                          </span>
+                        </div>
+
+                        <div className="pt-3 flex items-end justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className={`text-[11.5px] font-medium truncate ${lightInk ? 'text-[#0A140F]/72' : 'text-white/70'}`}>
+                              {localizeAccountName(acct.name, lang)} · {localizeAccountType(acct.type, lang)}
+                            </div>
+                            <div className="text-[22px] font-bold font-mono-num tracking-[-0.03em] leading-tight mt-0.5 money-val truncate">
+                              {formatMoney(acct.balance_minor, acct.currency, lang)}
+                            </div>
+                          </div>
+                          <span className={`text-[11px] font-mono-num font-semibold shrink-0 ${lightInk ? 'text-[#0A140F]/65' : 'text-white/60'}`}>
+                            {idx + 1}/{activeAccounts.length}
+                          </span>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {activeAccounts.length > 1 && (
+                  <div className="flex items-center justify-center gap-1.5" aria-hidden="true">
+                    {activeAccounts.map((a, idx) => (
+                      <span
+                        key={a.id}
+                        className={`h-1.5 rounded-full transition-all duration-200 ${
+                          mobCardIdx === idx
+                            ? 'w-5 bg-[var(--accent-primary)]'
+                            : 'w-1.5 bg-[var(--border-strong)]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Mint & Rose Gradient KPI Sparkline Cards (side-by-side on mobile too!) */}
             <div className="lg:col-span-6 grid grid-cols-2 gap-3.5 sm:gap-5">
@@ -982,15 +1166,13 @@ export function DashboardPage({
                     {bi('Belum ada transaksi bulan ini.', 'No transactions yet this month.')}
                   </p>
                 ) : (
-                  <div className="flex flex-col gap-1">
-                    {recentTx.slice(0, 4).map((t, idx) => {
+                  <div className="flex flex-col gap-2">
+                    {recentTx.slice(0, 4).map((t) => {
                       const isInc = t.type === 'income'
                       return (
                         <div
                           key={t.id}
-                          className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-[12px] transition-colors ${
-                            idx % 2 === 1 ? 'bg-[var(--bg-subtle)]/55' : 'bg-transparent'
-                          } hover:bg-[var(--bg-subtle)]`}
+                          className="kasku-card-spring flex items-center justify-between gap-3 px-3.5 py-3 rounded-[16px] bg-[var(--bg-subtle)]/75 border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle-hover)]"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div
@@ -1183,6 +1365,8 @@ export function DashboardPage({
                 spentMinor={exp}
                 recurringMinor={summary?.safe_to_spend.unpaid_recurring_minor || 0}
                 netWorthMinor={summary?.net_worth_minor || 0}
+                receivablesMinor={summary?.total_receivables_minor || 0}
+                debtMinor={summary?.total_debt_minor || 0}
                 currency={cur}
                 onNavigate={onNavigate}
               />

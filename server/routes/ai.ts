@@ -550,7 +550,7 @@ function sanitizeActions(raw: unknown, en: boolean) {
   return out
 }
 
-function matchAccount(low: string, accounts: { id: string; name: string; currency: string }[]) {
+function matchAccount<T extends { id: string; name: string; currency: string }>(low: string, accounts: T[]): T | null {
   for (const a of accounts) if (low.includes(a.name.toLowerCase())) return a
   if (low.includes('cash') || low.includes('tunai')) {
     const f = accounts.find((a) => a.name.toLowerCase().includes('tunai') || a.name.toLowerCase().includes('cash'))
@@ -661,7 +661,7 @@ async function loadUserSnapshot(db: DbClient, userId: string, baseCurrency: stri
         args: [userId],
       }),
       db.execute({
-        sql: "SELECT name, remaining_minor, monthly_payment_minor, currency FROM debts WHERE user_id = ? AND status = 'active' LIMIT 10",
+        sql: "SELECT name, remaining_minor, monthly_installment_minor, currency FROM debts WHERE user_id = ? AND status = 'active' LIMIT 10",
         args: [userId],
       }).catch(() => ({ rows: [] as any[] })),
       db.execute({
@@ -725,7 +725,7 @@ async function loadUserSnapshot(db: DbClient, userId: string, baseCurrency: stri
   for (const r of debtsRes.rows) {
     const cur = String(r.currency || baseCurrency)
     const [, remBase] = await convertToBaseForUser(db, userId, Number(r.remaining_minor ?? 0), cur, baseCurrency)
-    const [, moBase] = await convertToBaseForUser(db, userId, Number(r.monthly_payment_minor ?? 0), cur, baseCurrency)
+    const [, moBase] = await convertToBaseForUser(db, userId, Number(r.monthly_installment_minor ?? 0), cur, baseCurrency)
     debtsTotal += remBase
     debtsMonthly += moBase
   }
@@ -832,6 +832,110 @@ export function buildOutOfScopeReply(
   return 'Maaf ya, AI KasKu khusus buat keuangan pribadi. Coba ketik transaksi singkat seperti "kopi 28rb", scan struk, atau cek pos anggaranmu.'
 }
 
+export interface RemainderTransferResult {
+  matched: true
+  source: { id: string; name: string; currency: string; balance_minor: number }
+  dest: { id: string; name: string; currency: string; balance_minor: number } | null
+  statedRemaining: number
+  transferMinor: number
+  insufficient: boolean
+  answer: string
+  note: string
+}
+
+/**
+ * Handles Indonesian/English remainder-transfer phrasing such as:
+ * "sisa uangku sekarang 2000, sisanya tadi aku transfer ke bank"
+ * Computes transferMinor = source.balance_minor - statedRemaining instead of using statedRemaining.
+ */
+export function tryParseRemainderTransfer(
+  prompt: string,
+  accounts: Array<{ id: string; name: string; currency: string; balance_minor: number }>,
+  en: boolean,
+): RemainderTransferResult | null {
+  const low = prompt.toLowerCase()
+  const hasRemainder = /\b(sisa(?:nya)?|tersisa|tinggal|left|remaining|the rest)\b/.test(low)
+  const hasTransfer = /\b(transfer|pindah|pindahin|tf|kirim|setor|move|send)\b/.test(low)
+  if (!hasRemainder || !hasTransfer || accounts.length === 0) return null
+
+  // Extract stated remaining balance (handles "habis" / "0" / "2000" / "2rb" / "5.000")
+  let statedRemaining: number | null = null
+  if (/\b(habis|kosong|ludes|nol|zero)\b/.test(low)) {
+    statedRemaining = 0
+  } else {
+    const afterCue = /(?:sisa(?:nya)?|tersisa|tinggal|remaining|left|sekarang(?:\s+ini)?(?:\s+ada)?)\s*(?:di\s+[a-z0-9\s]{1,24}?\s*)?(?:ada|is|cuma|hanya|sebesar)?\s*([^\s,.;!?]+(?:\s*(?:rb|ribu|k|jt|juta))?)/i.exec(prompt)
+    if (afterCue?.[1]) {
+      const snippet = afterCue[1].trim()
+      if (/^0+$/.test(snippet.replace(/[.,]/g, ''))) {
+        statedRemaining = 0
+      } else {
+        const parsed = extractAmount(snippet)
+        if (parsed) statedRemaining = parsed[0]
+      }
+    }
+    if (statedRemaining === null) {
+      const fallbackAmt = extractAmount(prompt)
+      if (fallbackAmt) statedRemaining = fallbackAmt[0]
+    }
+  }
+  if (statedRemaining === null) return null
+
+  // Identify destination account from "ke <acct>" / "to <acct>"
+  const destMatch = /\b(?:ke|to)\s+([a-z0-9\s]+?)(?:[,.;!?]|$)/i.exec(prompt)
+  const destRaw = destMatch?.[1]?.trim().toLowerCase() || ''
+  const dest = destRaw ? matchAccount(destRaw, accounts) : null
+
+  // Identify source account (prefer phrase before transfer/sisa cue, exclude dest)
+  const otherAccounts = dest ? accounts.filter((a) => a.id !== dest.id) : accounts
+  const transferIdx = low.search(/\b(sisanya|transfer|pindah|pindahin|tf|kirim|setor|the rest|move|send)\b/)
+  const leftPart = transferIdx > 0 ? low.slice(0, transferIdx) : low
+  let source = matchAccount(leftPart, otherAccounts)
+  if (!source) {
+    source = otherAccounts.find((a) => a.name.toLowerCase().includes('tunai') || a.name.toLowerCase().includes('cash')) ?? null
+  }
+  if (!source) {
+    source = otherAccounts[0] ?? accounts[0]
+  }
+  if (!source) return null
+
+  const transferMinor = source.balance_minor - statedRemaining
+  const cur = source.currency
+  const srcBalFmt = formatMoneySimple(source.balance_minor, cur)
+  const remFmt = formatMoneySimple(statedRemaining, cur)
+  const destLabel = dest ? dest.name : en ? 'destination wallet' : 'dompet tujuan'
+
+  if (transferMinor <= 0) {
+    return {
+      matched: true,
+      source,
+      dest,
+      statedRemaining,
+      transferMinor: 0,
+      insufficient: true,
+      note: en ? `Transfer remainder from ${source.name} to ${destLabel}` : `Transfer sisa dari ${source.name} ke ${destLabel}`,
+      answer: en
+        ? `Your ${source.name} balance is currently ${srcBalFmt}, which is not higher than your stated remaining ${remFmt}. Double-check the wallet or balance first before logging a transfer.`
+        : `Saldo ${source.name} tercatat ${srcBalFmt}, tidak lebih besar dari sisa yang kamu sebut (${remFmt}). Cek ulang dompet atau saldo terbarunya dulu sebelum mencatat transfer.`,
+    }
+  }
+
+  const xferFmt = formatMoneySimple(transferMinor, cur)
+  return {
+    matched: true,
+    source,
+    dest,
+    statedRemaining,
+    transferMinor,
+    insufficient: false,
+    note: en
+      ? `Transfer remainder to ${destLabel} (left ${remFmt})`
+      : `Transfer sisa ke ${destLabel} (sisa ${remFmt})`,
+    answer: en
+      ? `Since ${source.name} had ${srcBalFmt} and ${remFmt} is left, the transferred amount is ${srcBalFmt} - ${remFmt} = ${xferFmt}. Review the draft before saving.`
+      : `Karena saldo ${source.name} tercatat ${srcBalFmt} dan sekarang tersisa ${remFmt}, nominal yang ditransfer adalah ${srcBalFmt} - ${remFmt} = ${xferFmt}. Cek draft dulu sebelum disimpan.`,
+  }
+}
+
 export async function aiCommand(
   c: Context,
   db: DbClient,
@@ -869,6 +973,7 @@ export async function aiCommand(
   const promptLow = prompt.toLowerCase()
   const localIntent = classifyIntent(prompt)
   const snap = await loadUserSnapshot(db, user.id, user.base_currency)
+  const remainderRes = tryParseRemainderTransfer(prompt, snap.accounts, en)
 
   const gemini = await resolveGeminiKey(db, env, user.id)
   if (gemini) {
@@ -896,6 +1001,7 @@ export async function aiCommand(
     const sysPrompt = `You are KasKu's smart personal finance advisor. ${langDir}
 STRICT SCOPE GUARDRAIL: You are ONLY allowed to help with personal finance inside KasKu (recording transactions, 4-bucket budgets, wallets, recurring bills, debts/PayLater, receipt scanning, cashflow insights, and behavioral finance education). If the user asks for anything outside personal finance (coding, Python, algorithms, homework, essays, math problems, recipes, trivia, or general chat), REFUSE politely in 1-2 short sentences explaining KasKu AI is only for personal finance, and return intent="out_of_scope", actions=[], auto_navigate=null, verdict=null, suggest_cooling=false, draft=null.
 CRITICAL FORMATTING: ALWAYS format every money number with thousand separators (IDR: "Rp 1.160.000" using dots; USD/SGD/EUR: "$1,250.00" or "USD 1,250.00"). NEVER output raw unformatted digits like "1160000" or "Rp1160000".
+REMAINDER TRANSFER RULE: If the user says they don't know the exact transfer amount and only states their REMAINING balance (e.g. "sisa uangku sekarang 2000, sisanya transfer ke bank" / "remaining cash 2000, transferred the rest to bank"), NEVER use the stated remaining balance as amount_minor! Instead compute transfer_amount = source_wallet.balance_minor - stated_remaining and create intent="draft_transaction", type="transfer" with that difference. Show the subtraction clearly in your answer.
 Today: ${snap.today} (month: ${snap.month}). Base currency: ${cur}. 48h threshold: ${formatMoneySimple(user.cooling_threshold_minor, cur)}.
 Wallets: ${JSON.stringify(walletsCtx)}
 Categories: ${JSON.stringify(snap.cats)}
@@ -978,6 +1084,40 @@ User input: ${prompt}`
           const localAmt = extractAmount(prompt)
           const rawAmt = Number(gd.amount_minor ?? 0)
           const amtMinor = rawAmt > 0 && rawAmt <= MAX_AMOUNT_MINOR ? Math.trunc(rawAmt) : localAmt?.[0] ?? 0
+          // Guardrail: override Gemini if it mistakenly put the stated remaining balance as the transfer amount
+          if (remainderRes && !remainderRes.insufficient && amtMinor === remainderRes.statedRemaining) {
+            return c.json({
+              intent: 'draft_transaction',
+              engine: 'local',
+              answer: remainderRes.answer,
+              actions: [act('transactions', en)],
+              ...quotaMeta,
+              draft: {
+                type: 'transfer',
+                amount_minor: remainderRes.transferMinor,
+                currency: remainderRes.source.currency,
+                account_id: remainderRes.source.id,
+                account_name: remainderRes.source.name,
+                to_account_id: remainderRes.dest?.id ?? null,
+                to_account_name: remainderRes.dest?.name ?? null,
+                category_id: null,
+                category_name: null,
+                occurred_at: extractDate(promptLow),
+                note: remainderRes.note,
+                source: 'ai_text',
+                wallet_explicit: true,
+              },
+            })
+          }
+          if (remainderRes && remainderRes.insufficient) {
+            return c.json({
+              intent: 'insight',
+              engine: 'local',
+              answer: remainderRes.answer,
+              actions: [act('accounts', en)],
+              ...quotaMeta,
+            })
+          }
           if (amtMinor > 0) {
             const txType = ['income', 'expense', 'transfer'].includes(gd.type) ? gd.type : detectTxType(prompt)
             const cur = (SUPPORTED_CURRENCIES as readonly string[]).includes(gd.currency)
@@ -1071,6 +1211,40 @@ User input: ${prompt}`
   }
 
   // Local fallback engine
+  if (remainderRes) {
+    if (remainderRes.insufficient) {
+      return c.json({
+        intent: 'insight',
+        engine: 'local',
+        answer: remainderRes.answer,
+        actions: [act('accounts', en)],
+        ...quotaMeta,
+      })
+    }
+    return c.json({
+      intent: 'draft_transaction',
+      engine: 'local',
+      answer: remainderRes.answer,
+      draft: {
+        type: 'transfer',
+        amount_minor: remainderRes.transferMinor,
+        currency: remainderRes.source.currency,
+        account_id: remainderRes.source.id,
+        account_name: remainderRes.source.name,
+        to_account_id: remainderRes.dest?.id ?? null,
+        to_account_name: remainderRes.dest?.name ?? null,
+        category_id: null,
+        category_name: null,
+        occurred_at: extractDate(promptLow),
+        note: remainderRes.note,
+        source: 'ai_text',
+        wallet_explicit: true,
+      },
+      actions: [act('transactions', en)],
+      ...quotaMeta,
+    })
+  }
+
   if (localIntent === 'navigate') {
     const target = detectNavigateTarget(promptLow) ?? 'overview'
     const lbl = routeLabel(target, en)
@@ -1329,6 +1503,7 @@ export async function aiChat(
   }
 
   const snap = await loadUserSnapshot(db, user.id, user.base_currency)
+  const chatRemainder = tryParseRemainderTransfer(lastUser, snap.accounts, en)
   const gemini = await resolveGeminiKey(db, env, user.id)
   if (gemini) {
     const langDir = en
@@ -1355,6 +1530,7 @@ export async function aiChat(
     const sysText = `You are KasKu's full AI financial assistant. ${langDir}
 STRICT SCOPE GUARDRAIL: You ONLY answer questions about personal finance, budgeting, transactions, debts/PayLater, savings, bills, and financial habits inside KasKu. If the user asks for coding, Python, algorithms, homework, essays, math problems, recipes, trivia, or any non-finance task, REFUSE politely in 1-2 short sentences stating KasKu AI is strictly for personal finance, and return out_of_scope=true, highlights=[], actions=[], draft=null.
 CRITICAL FORMATTING: ALWAYS format every money number with thousand separators (IDR: "Rp 1.160.000" using dots; USD/SGD/EUR: "$1,250.00" or "USD 1,250.00"). NEVER output raw unformatted digits like "1160000" or "Rp1160000".
+REMAINDER TRANSFER RULE: If the user states their remaining balance after a transfer (e.g. "sisa uangku sekarang 2000, sisanya transfer ke bank"), NEVER treat 2000 as the transfer amount! Compute source_wallet.balance_minor - stated_remaining and explain the subtraction clearly.
 Today: ${snap.today} (month ${snap.month}). Base currency: ${cur}.
 Wallets: ${JSON.stringify(walletsCtx)}
 Categories: ${JSON.stringify(snap.cats)}
@@ -1423,6 +1599,43 @@ Return STRICT JSON only:
   }
 
   // Contextual local fallback
+  if (chatRemainder) {
+    const cur = chatRemainder.source.currency
+    return c.json({
+      engine: 'local',
+      reply: chatRemainder.answer,
+      highlights: chatRemainder.insufficient
+        ? [{ label: chatRemainder.source.name, value: formatMoneySimple(chatRemainder.source.balance_minor, cur), tone: 'warn' }]
+        : [
+            { label: en ? 'Before' : 'Saldo Awal', value: formatMoneySimple(chatRemainder.source.balance_minor, cur), tone: 'neutral' },
+            { label: en ? 'Left' : 'Sisa Sekarang', value: formatMoneySimple(chatRemainder.statedRemaining, cur), tone: 'neutral' },
+            { label: en ? 'Transferred' : 'Ditransfer', value: formatMoneySimple(chatRemainder.transferMinor, cur), tone: 'pos' },
+          ],
+      actions: [act('transactions', en), act('accounts', en)],
+      suggested_followups: en
+        ? ['Audit my spending this month', 'Check my remaining budget']
+        : ['Cek pos paling boros bulan ini', 'Cek sisa anggaranku'],
+      draft: chatRemainder.insufficient
+        ? null
+        : {
+            type: 'transfer',
+            amount_minor: chatRemainder.transferMinor,
+            currency: cur,
+            account_id: chatRemainder.source.id,
+            account_name: chatRemainder.source.name,
+            to_account_id: chatRemainder.dest?.id ?? null,
+            to_account_name: chatRemainder.dest?.name ?? null,
+            category_id: null,
+            category_name: null,
+            occurred_at: todayIso(),
+            note: chatRemainder.note,
+            source: 'ai_text',
+            wallet_explicit: true,
+          },
+      ...quotaMeta,
+    })
+  }
+
   const low = lastUser.toLowerCase()
   const cur = user.base_currency
   if (low.includes('bagi') || low.includes('split') || low.includes('bonus') || low.includes('gaji')) {

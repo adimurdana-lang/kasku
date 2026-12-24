@@ -82,10 +82,10 @@ export function VaultCard3D({
       <button
         type="button"
         onClick={onClick}
-        className="w-full relative text-left card-obsidian rounded-[22px] p-5 sm:p-6 flex flex-col justify-between gap-5 cursor-pointer border border-[#8BE8D3]/18 [transform-style:preserve-3d]"
+        className="w-full relative text-left card-obsidian kasku-card-spring kasku-card-sheen rounded-[22px] p-5 sm:p-6 flex flex-col justify-between gap-5 cursor-pointer border border-[#C7EE4F]/22 [transform-style:preserve-3d]"
         style={{
           background:
-            'radial-gradient(ellipse 68% 72% at 92% 100%, rgba(48, 208, 134, 0.26) 0%, transparent 66%), radial-gradient(ellipse 52% 48% at 14% 0%, rgba(14, 116, 144, 0.28) 0%, transparent 68%), linear-gradient(155deg, #0E232A 0%, #081216 100%)',
+            'radial-gradient(ellipse 68% 72% at 92% 100%, rgba(199, 238, 79, 0.24) 0%, transparent 66%), radial-gradient(ellipse 52% 48% at 14% 0%, rgba(79, 209, 155, 0.22) 0%, transparent 68%), linear-gradient(155deg, #12241C 0%, #09120D 100%)',
         }}
       >
         <div className="kasku-3d-z2 flex items-center justify-between gap-2 relative z-10">
@@ -153,28 +153,28 @@ interface WalletDeck3DProps {
 export function getWalletCardStyle(idx: number) {
   const palette = [
     {
-      bg: 'radial-gradient(ellipse 68% 68% at 96% 100%, rgba(48, 208, 134, 0.26) 0%, transparent 66%), linear-gradient(155deg, #0D232A 0%, #091317 100%)',
-      dark: true,
+      bg: 'linear-gradient(135deg, #E2FA84 0%, #C7EE4F 54%, #7CE8B5 100%)',
+      dark: false,
       chip: 'gold' as const,
-      border: 'border-[#8BE8D3]/22',
+      border: 'border-[#0A140F]/12',
     },
     {
-      bg: 'radial-gradient(ellipse 75% 70% at 88% 100%, rgba(48, 208, 134, 0.24) 0%, transparent 72%), linear-gradient(155deg, #0E4E56 0%, #092E33 100%)',
+      bg: 'radial-gradient(ellipse 75% 70% at 88% 100%, rgba(199, 238, 79, 0.22) 0%, transparent 72%), linear-gradient(155deg, #13251C 0%, #09120D 100%)',
       dark: true,
       chip: 'emerald' as const,
-      border: 'border-[#30D086]/32',
+      border: 'border-[#C7EE4F]/28',
     },
     {
-      bg: 'linear-gradient(155deg, #FFFFFF 34%, #E6F8EE 86%, #D7F3E4 100%)',
+      bg: 'linear-gradient(145deg, #E6F9EF 0%, #D2EEFA 100%)',
       dark: false,
       chip: 'silver' as const,
       border: 'border-[#22A055]/24',
     },
     {
-      bg: 'linear-gradient(155deg, #FFFFFF 34%, #E8F5F7 86%, #D4ECF0 100%)',
-      dark: false,
+      bg: 'linear-gradient(155deg, #112B2D 0%, #0B191E 100%)',
+      dark: true,
       chip: 'silver' as const,
-      border: 'border-[#476EF2]/22',
+      border: 'border-[#4FD19B]/26',
     },
   ]
   return palette[idx % palette.length]

@@ -786,25 +786,25 @@ export function GuidedTour({ open, route, initialSelector = null, onClose, onCom
       {rect ? (
         <>
           <div
-            className="fixed left-0 right-0 top-0 bg-[#101921]/52"
+            className="fixed left-0 right-0 top-0 bg-[#101921]/52 backdrop-blur-[6px]"
             style={{ height: `${rect.top}px` }}
             onClick={onClose}
             aria-hidden="true"
           />
           <div
-            className="fixed left-0 right-0 bottom-0 bg-[#101921]/52"
+            className="fixed left-0 right-0 bottom-0 bg-[#101921]/52 backdrop-blur-[6px]"
             style={{ top: `${rect.top + rect.height}px` }}
             onClick={onClose}
             aria-hidden="true"
           />
           <div
-            className="fixed left-0 bg-[#101921]/52"
+            className="fixed left-0 bg-[#101921]/52 backdrop-blur-[6px]"
             style={{ top: `${rect.top}px`, width: `${rect.left}px`, height: `${rect.height}px` }}
             onClick={onClose}
             aria-hidden="true"
           />
           <div
-            className="fixed right-0 bg-[#101921]/52"
+            className="fixed right-0 bg-[#101921]/52 backdrop-blur-[6px]"
             style={{ top: `${rect.top}px`, left: `${rect.left + rect.width}px`, height: `${rect.height}px` }}
             onClick={onClose}
             aria-hidden="true"
@@ -821,7 +821,7 @@ export function GuidedTour({ open, route, initialSelector = null, onClose, onCom
         </>
       ) : (
         <div
-          className="fixed inset-0 bg-[#101921]/52"
+          className="fixed inset-0 bg-[#101921]/52 backdrop-blur-[6px]"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -840,7 +840,7 @@ export function GuidedTour({ open, route, initialSelector = null, onClose, onCom
       >
         <div
           key={step.selector}
-          className="kasku-popover-enter relative surface-card p-4 border-[var(--border-strong)] shadow-[var(--shadow-float)]"
+          className="kasku-popover-enter kasku-glass-overlay relative rounded-[22px] p-4 border-[var(--border-strong)]"
         >
           {arrowStyle && (
             <span

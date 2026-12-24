@@ -186,7 +186,7 @@ export function CustomSelect({
           role="listbox"
           aria-label={ariaLabel}
           style={panelStyle}
-          className={`kasku-top-popover fixed z-[999] max-h-[240px] overflow-y-auto list-none p-1.5 m-0 rounded-[14px] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[var(--shadow-float)] ${
+          className={`kasku-top-popover kasku-glass-overlay fixed z-[999] max-h-[240px] overflow-y-auto list-none p-1.5 m-0 rounded-[14px] border-[var(--border-strong)] ${
             openUp ? 'kasku-popover-up' : 'kasku-popover-enter'
           }`}
         >

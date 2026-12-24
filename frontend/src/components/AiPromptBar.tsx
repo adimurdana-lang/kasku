@@ -682,7 +682,7 @@ export function AiPromptBar({
     <div
       role="menu"
       aria-label={bi('Pilih sumber foto struk', 'Choose receipt photo source')}
-      className="kasku-popover-up absolute bottom-[calc(100%+8px)] left-0 z-50 w-[210px] surface-card p-1.5 shadow-[var(--shadow-float)] border-[var(--border-strong)] flex flex-col gap-1"
+      className="kasku-popover-up kasku-glass-overlay absolute bottom-[calc(100%+8px)] left-0 z-50 w-[210px] rounded-[16px] p-1.5 border-[var(--border-strong)] flex flex-col gap-1"
     >
       <button
         type="button"

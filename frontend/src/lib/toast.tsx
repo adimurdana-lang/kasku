@@ -84,7 +84,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={item.id}
               role={item.tone === 'error' ? 'alert' : 'status'}
-              className={`kasku-toast-enter pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-[14px] bg-[var(--bg-surface)] border ${borderColor} shadow-[var(--shadow-float)] text-[13px] font-medium text-[var(--ink-primary)]`}
+              className={`kasku-toast-enter kasku-glass-overlay pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-[14px] ${borderColor} text-[13px] font-medium text-[var(--ink-primary)]`}
             >
               <Icon size={17} className={`${iconColor} shrink-0 mt-0.5`} aria-hidden="true" />
               <span className="flex-1 leading-snug">{item.message}</span>

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Eye, EyeOff, ArrowLeft, ShieldCheck, Lock, KeyRound } from 'lucide-react'
+import { Eye, EyeOff, ArrowLeft, ShieldCheck, Lock, KeyRound, Loader2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { usePreferences } from '../lib/preferences'
 import { KasKuLogo } from '../components/KasKuLogo'
@@ -69,6 +69,16 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
 
   const trimmedId = identifier.trim()
   const detectedMode = trimmedId ? (trimmedId.includes('@') ? 'email' : 'username') : null
+  const [touchedId, setTouchedId] = useState(false)
+  const [touchedPw, setTouchedPw] = useState(false)
+  const idHintError =
+    touchedId && trimmedId.length > 0 && trimmedId.length < 2
+      ? bi('Minimal 2 karakter.', 'At least 2 characters.')
+      : ''
+  const pwHintError =
+    touchedPw && password.length === 0
+      ? bi('Password wajib diisi.', 'Password is required.')
+      : ''
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -187,16 +197,22 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
                   autoComplete="username"
                   autoFocus
                   value={identifier}
+                  aria-invalid={Boolean(idHintError)}
                   onChange={(e) => setIdentifier(e.target.value)}
+                  onBlur={() => setTouchedId(true)}
                   placeholder={bi('username atau nama@gmail.com', 'username or you@gmail.com')}
-                  className="input-field"
+                  className={`input-field ${idHintError ? '!border-[var(--neg-bar)]' : ''}`}
                 />
-                <p className="text-[11px] text-[var(--ink-muted)] mt-1.5 leading-snug">
-                  {bi(
-                    'Bisa pakai username atau email (tanpa @ otomatis cek username lalu @gmail.com).',
-                    'Use your username or email (without @ checks username then @gmail.com).',
-                  )}
-                </p>
+                {idHintError ? (
+                  <p className="text-[11px] font-medium text-[var(--neg-text)] mt-1.5 leading-snug">{idHintError}</p>
+                ) : (
+                  <p className="text-[11px] text-[var(--ink-muted)] mt-1.5 leading-snug">
+                    {bi(
+                      'Bisa pakai username atau email (tanpa @ otomatis cek username lalu @gmail.com).',
+                      'Use your username or email (without @ checks username then @gmail.com).',
+                    )}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -209,9 +225,11 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     value={password}
+                    aria-invalid={Boolean(pwHintError)}
                     onChange={(e) => setPassword(e.target.value)}
+                    onBlur={() => setTouchedPw(true)}
                     placeholder={bi('Masukkan password', 'Enter your password')}
-                    className="input-field pr-11"
+                    className={`input-field pr-11 ${pwHintError ? '!border-[var(--neg-bar)]' : ''}`}
                   />
                   <button
                     type="button"
@@ -222,6 +240,9 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
                     {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
                   </button>
                 </div>
+                {pwHintError && (
+                  <p className="text-[11px] font-medium text-[var(--neg-text)] mt-1.5 leading-snug">{pwHintError}</p>
+                )}
               </div>
 
               {error && (
@@ -230,12 +251,23 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
                 </div>
               )}
 
+              {loading && (
+                <div className="kasku-shimmer-bar" aria-hidden="true" />
+              )}
+
               <button
                 type="submit"
                 disabled={loading}
-                className="btn btn-primary rounded-full min-h-[44px] w-full mt-1"
+                className="btn btn-primary rounded-full min-h-[44px] w-full mt-1 gap-2"
               >
-                {loading ? bi('Memeriksa akun...', 'Signing in...') : bi('Masuk', 'Sign In')}
+                {loading ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    <span>{bi('Memeriksa akun...', 'Signing in...')}</span>
+                  </>
+                ) : (
+                  bi('Masuk', 'Sign In')
+                )}
               </button>
             </form>
 

@@ -316,6 +316,9 @@ export interface SummaryResponse {
   month: string
   compare_month: string
   base_currency: string
+  total_assets_minor?: number
+  total_debt_minor?: number
+  total_receivables_minor?: number
   net_worth_minor: number
   income_minor: number
   income_delta_pct: number

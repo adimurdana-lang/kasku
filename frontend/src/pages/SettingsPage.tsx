@@ -365,8 +365,8 @@ export function SettingsPage({
             </div>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5 m-0 leading-relaxed">
               {bi(
-                'Pos Anggaran · Hono + Turso SQLite · Enkripsi Argon2id · Asisten AI',
-                'Budget Envelopes · Hono + Turso SQLite · Argon2id Security · AI Assistant',
+                'Pos Anggaran · Hono + Turso SQLite · Hash Password Argon2id · Asisten AI',
+                'Budget Envelopes · Hono + Turso SQLite · Argon2id Password Hashing · AI Assistant',
               )}
             </p>
           </div>

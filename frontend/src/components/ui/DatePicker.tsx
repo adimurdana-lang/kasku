@@ -205,7 +205,7 @@ export function DatePicker({
           role="dialog"
           aria-label={ariaLabel || bi('Kalender pemilihan tanggal', 'Date picker calendar')}
           style={panelStyle}
-          className={`kasku-top-popover fixed z-[999] overflow-y-auto p-3.5 rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[var(--shadow-float)] ${
+          className={`kasku-top-popover kasku-glass-overlay fixed z-[999] overflow-y-auto p-3.5 rounded-[16px] border-[var(--border-strong)] ${
             openUp ? 'kasku-popover-up' : 'kasku-popover-enter'
           }`}
         >

@@ -94,18 +94,24 @@ export function FloatingAiWidget({
   return (
     <div ref={wrapRef} data-kasku-ai-widget="" className="relative flex items-center">
       {open && (
-        <section
-          role="dialog"
-          aria-label={bi('Asisten AI mengambang', 'Floating AI assistant')}
-          className={`kasku-popover-up fixed right-3 sm:right-5 bottom-[calc(134px+env(safe-area-inset-bottom,0px))] md:bottom-[70px] z-40 flex flex-col overflow-hidden surface-card shadow-[var(--shadow-float)] border-[var(--border-strong)] max-w-[calc(100vw-1.5rem)] transition-[width,height] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            expanded
-              ? 'w-[min(520px,calc(100vw-1.5rem))] h-[min(86dvh,820px)] max-h-[calc(100dvh-148px-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-86px)]'
-              : 'w-[min(440px,calc(100vw-1.5rem))] h-[min(78dvh,640px)] max-h-[calc(100dvh-148px-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-86px)]'
-          }`}
-          style={{ transformOrigin: 'bottom right' }}
-        >
-          {/* Sticky Top Header */}
-          <div className="shrink-0 px-4 pt-4 pb-3 border-b border-[var(--border-hairline)] flex flex-col gap-3 bg-[var(--bg-surface)]">
+        <>
+          <div
+            className="kasku-backdrop-enter kasku-overlay-backdrop fixed inset-0 z-30 md:hidden"
+            onClick={() => onOpenChange(false)}
+            aria-hidden="true"
+          />
+          <section
+            role="dialog"
+            aria-label={bi('Asisten AI mengambang', 'Floating AI assistant')}
+            className={`kasku-popover-up kasku-glass-overlay fixed right-3 sm:right-5 bottom-[calc(134px+env(safe-area-inset-bottom,0px))] md:bottom-[70px] z-40 flex flex-col overflow-hidden rounded-[22px] border-[var(--border-strong)] max-w-[calc(100vw-1.5rem)] transition-[width,height] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              expanded
+                ? 'w-[min(520px,calc(100vw-1.5rem))] h-[min(86dvh,820px)] max-h-[calc(100dvh-148px-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-86px)]'
+                : 'w-[min(440px,calc(100vw-1.5rem))] h-[min(78dvh,640px)] max-h-[calc(100dvh-148px-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-86px)]'
+            }`}
+            style={{ transformOrigin: 'bottom right' }}
+          >
+            {/* Sticky Top Header */}
+            <div className="shrink-0 px-4 pt-4 pb-3 border-b border-[var(--border-hairline)] flex flex-col gap-3 bg-transparent">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <KasKuMascot mood={geminiEnabled ? 'happy' : 'calm'} size={28} />
@@ -219,7 +225,8 @@ export function FloatingAiWidget({
               onDone={() => onOpenChange(false)}
             />
           </div>
-        </section>
+          </section>
+        </>
       )}
 
       <button

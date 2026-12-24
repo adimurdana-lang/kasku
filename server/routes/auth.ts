@@ -4,6 +4,7 @@ import type { DbClient } from '../db.js'
 import {
   DEMO_ACCOUNT_EMAIL,
   DEMO_ACCOUNT_NAME,
+  DEMO_INACTIVITY_TTL_SECS,
   createEphemeralDemoUser,
   deleteUserCascadeSafe,
   ensureDemoUser,
@@ -262,7 +263,7 @@ export async function login(
     }
     await purgeExpiredDemoSessions(db).catch(() => {})
     const ephemeralId = await createEphemeralDemoUser(db, pwHash)
-    const token = await createSession(db, ephemeralId)
+    const token = await createSession(db, ephemeralId, DEMO_INACTIVITY_TTL_SECS)
     const authUser = await loadAuthUser(db, ephemeralId)
     c.header('Set-Cookie', buildSessionCookie(token, env))
     return c.json({ user: authUser })

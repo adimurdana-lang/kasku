@@ -45,7 +45,7 @@ export function KasKuLoadingScreen() {
       className="min-h-dvh w-full flex items-center justify-center px-6 text-[var(--ink-primary)] overflow-x-hidden"
       style={{ background: 'var(--bg-canvas-gradient)' }}
     >
-      <div className="kasku-page-enter flex flex-col items-center gap-4 text-center">
+      <div className="kasku-page-enter kasku-glass-chrome rounded-[28px] bg-[var(--glass-bg-strong)] border border-[var(--glass-border)] shadow-[var(--shadow-float),var(--glass-highlight)] px-10 py-8 flex flex-col items-center gap-4 text-center">
         {/* Single calm rotating precision gear framing the stationary KasKu emblem */}
         <div className="relative w-[78px] h-[78px] flex items-center justify-center">
           <svg
@@ -61,7 +61,7 @@ export function KasKuLoadingScreen() {
                 <path
                   d={GEAR_PATH}
                   fill="var(--accent-primary)"
-                  fillOpacity="0.1"
+                  fillOpacity="0.12"
                   stroke="var(--accent-primary)"
                   strokeWidth="1.6"
                   strokeLinejoin="round"
@@ -70,14 +70,14 @@ export function KasKuLoadingScreen() {
                   r="25"
                   fill="none"
                   stroke="var(--accent-primary)"
-                  strokeOpacity="0.24"
+                  strokeOpacity="0.28"
                   strokeWidth="1"
                   strokeDasharray="3 4"
                 />
               </g>
             </g>
           </svg>
-          <div className="relative z-10 w-11 h-11 rounded-[13px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] flex items-center justify-center">
+          <div className="relative z-10 w-11 h-11 rounded-[13px] bg-[var(--bg-surface)] border border-[var(--glass-border-outer)] shadow-[var(--shadow-card)] flex items-center justify-center">
             <KasKuLogo size={30} />
           </div>
         </div>
@@ -91,12 +91,12 @@ export function KasKuLoadingScreen() {
           </span>
         </div>
 
-        <div className="h-1 w-32 rounded-full bg-[var(--bg-subtle)] overflow-hidden relative">
+        <div className="h-1.5 w-36 rounded-full bg-[var(--bg-subtle)] overflow-hidden relative">
           <div
-            className="kasku-boot-sweep h-full w-14 rounded-full"
+            className="kasku-boot-sweep h-full w-16 rounded-full"
             style={{
               background:
-                'linear-gradient(90deg, transparent 0%, var(--accent-mint-vivid) 50%, transparent 100%)',
+                'linear-gradient(90deg, transparent 0%, var(--accent-primary) 50%, transparent 100%)',
             }}
           />
         </div>

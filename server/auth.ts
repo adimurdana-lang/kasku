@@ -5,8 +5,11 @@ import type { Row } from '@libsql/client'
 import {
   DEMO_ACCOUNT_EMAIL,
   DEMO_AI_SESSION_LIMIT,
+  DEMO_INACTIVITY_TTL_SECS,
   USER_AI_SESSION_LIMIT,
+  deleteUserCascadeSafe,
   isDemoEmail,
+  isEphemeralDemoEmail,
   type DbClient,
   type DbExecutor,
 } from './db.js'
@@ -292,11 +295,15 @@ export function decryptSecret(
   }
 }
 
-export async function createSession(exec: DbExecutor, userId: string): Promise<string> {
+export async function createSession(
+  exec: DbExecutor,
+  userId: string,
+  ttlSecs: number = SESSION_TTL_SECS,
+): Promise<string> {
   const token = crypto.randomBytes(32).toString('hex')
   const tokenHash = hashToken(token)
   const now = nowUnix()
-  const expiresAt = now + SESSION_TTL_SECS
+  const expiresAt = now + ttlSecs
 
   await exec.execute({ sql: 'DELETE FROM sessions WHERE expires_at <= ?', args: [now] })
   await exec.execute({
@@ -458,15 +465,32 @@ export async function requireAuth(c: Context, db: DbClient): Promise<AuthUser> {
                  u.emergency_ratio_pct, u.savings_goal_name,
                  u.savings_goal_target_minor, u.savings_emergency_minor,
                  u.savings_locked_minor, u.is_disabled, u.must_change_password,
-                 s.ai_prompts_used
+                 s.ai_prompts_used, s.expires_at
           FROM sessions s
           JOIN users u ON u.id = s.user_id
-          WHERE s.token_hash = ? AND s.expires_at > ?`,
-    args: [tokenHash, now],
+          WHERE s.token_hash = ?`,
+    args: [tokenHash],
   })
   const row = res.rows[0]
   if (!row) {
     throw AppError.unauthorized('Sesi berakhir, silakan login kembali')
+  }
+  const rawEmail = String(row.email)
+  const expiresAt = Number(row.expires_at ?? 0)
+  const isEphemeralDemo = isEphemeralDemoEmail(rawEmail)
+  if (expiresAt <= now) {
+    await db.execute({ sql: 'DELETE FROM sessions WHERE token_hash = ?', args: [tokenHash] }).catch(() => {})
+    if (isEphemeralDemo) {
+      await deleteUserCascadeSafe(db, String(row.id)).catch(() => {})
+      throw AppError.unauthorized('Sesi demo berakhir setelah 5 menit tidak aktif. Silakan masuk demo lagi.')
+    }
+    throw AppError.unauthorized('Sesi berakhir, silakan login kembali')
+  }
+  if (isEphemeralDemo) {
+    await db.execute({
+      sql: 'UPDATE sessions SET expires_at = ? WHERE token_hash = ?',
+      args: [now + DEMO_INACTIVITY_TTL_SECS, tokenHash],
+    }).catch(() => {})
   }
   const user = rowToAuthUser(row)
   if (user.is_disabled) {

@@ -30,6 +30,7 @@ interface Props {
   baseCurrency: string
   avgNeeds3mMinor?: number
   monthlyIncomeMinor?: number
+  savingsWalletTotalMinor?: number
   onRefresh: () => void
   onUserUpdated: (u: User) => void
   onNavigate: (r: PageRoute) => void
@@ -48,6 +49,7 @@ export function BudgetsPage({
   baseCurrency,
   avgNeeds3mMinor = 0,
   monthlyIncomeMinor = 0,
+  savingsWalletTotalMinor = 0,
   onRefresh,
   onUserUpdated,
   onNavigate,
@@ -283,8 +285,37 @@ export function BudgetsPage({
   const totalPlanned = BUCKET_ORDER.reduce((acc, k) => acc + (getBucketItem(k)?.limit_minor || 0), 0)
   const emergMinor = user.savings_emergency_minor || 0
   const lockedMinor = user.savings_locked_minor || 0
+  const jarsTotalMinor = emergMinor + lockedMinor
+  const savingsDiffMinor = savingsWalletTotalMinor > 0 ? savingsWalletTotalMinor - jarsTotalMinor : 0
   const targetMinor = user.savings_goal_target_minor || 0
   const goalPct = targetMinor > 0 ? Math.min(100, Math.round((lockedMinor / targetMinor) * 100)) : 0
+
+  const handleSyncSavingsToWallet = async () => {
+    if (savingsWalletTotalMinor <= 0 || busy) return
+    const ratio = user.emergency_ratio_pct || 60
+    const nextEmerg = Math.round((savingsWalletTotalMinor * ratio) / 100)
+    const nextLocked = Math.max(0, savingsWalletTotalMinor - nextEmerg)
+    setErr('')
+    setBusy(true)
+    try {
+      const res = await api<{ user: User }>('/api/auth/savings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          emergency_ratio_pct: ratio,
+          savings_emergency_minor: nextEmerg,
+          savings_locked_minor: nextLocked,
+          savings_goal_name: user.savings_goal_name || '',
+          savings_goal_target_minor: user.savings_goal_target_minor || 0,
+        }),
+      })
+      onUserUpdated(res.user)
+      toast.success(bi('Kantong tabungan disamakan dengan saldo dompet.', 'Savings jars synced to wallet balance.'))
+    } catch (e: any) {
+      setErr(e?.message || bi('Gagal menyamakan saldo kantong.', 'Failed to sync jars.'))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -408,6 +439,37 @@ export function BudgetsPage({
             <span>{editingSavings ? bi('Tutup', 'Close') : bi('Atur Kantong', 'Edit Jars')}</span>
           </button>
         </div>
+
+        {savingsWalletTotalMinor > 0 && (
+          <div
+            className={`rounded-[12px] border px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+              Math.abs(savingsDiffMinor) > 0
+                ? 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)]'
+                : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
+            }`}
+          >
+            <span className="font-mono-num money-val">
+              {bi('Saldo dompet tabungan:', 'Savings wallet balance:')}{' '}
+              <strong className="text-[var(--ink-primary)]">{formatMoney(savingsWalletTotalMinor, baseCurrency, lang)}</strong>
+              {Math.abs(savingsDiffMinor) > 0
+                ? bi(
+                    ` · Selisih ${formatMoney(Math.abs(savingsDiffMinor), baseCurrency, lang)} dari total 2 kantong`,
+                    ` · Differs by ${formatMoney(Math.abs(savingsDiffMinor), baseCurrency, lang)} from jar total`,
+                  )
+                : bi(' · Sinkron dengan total 2 kantong', ' · Synced with jar total')}
+            </span>
+            {Math.abs(savingsDiffMinor) > 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleSyncSavingsToWallet}
+                className="btn btn-secondary rounded-full min-h-[30px] text-[11.5px] px-3"
+              >
+                {bi('Samakan ke saldo dompet', 'Sync to wallet')}
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-[14px] bg-[var(--pos-bg)] border border-[var(--pos-border)] p-5 flex flex-col gap-2">

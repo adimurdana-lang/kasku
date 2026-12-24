@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { X, Clock, AlertTriangle, Fuel } from 'lucide-react'
+import { X, Clock, AlertTriangle, Fuel, Loader2 } from 'lucide-react'
 import {
   BALI_FUEL_PRESETS,
   formatFuelNote,
@@ -405,6 +405,11 @@ export function TransactionSheet({
             placeholder={currency === 'IDR' ? '35.000' : '12.50'}
             className="input-field font-mono-num text-lg font-semibold"
           />
+          {amount.trim().length > 0 && liveAmountMinor <= 0 && editingTx?.type !== 'adjustment' && (
+            <p className="text-[11px] font-medium text-[var(--neg-text)] mt-1.5 leading-snug">
+              {bi('Masukkan nominal lebih besar dari 0.', 'Enter an amount greater than 0.')}
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -820,12 +825,25 @@ export function TransactionSheet({
           </div>
         )}
 
+        {saving && (
+          <div className="kasku-shimmer-bar" aria-hidden="true" />
+        )}
+
         <div className="pt-2 flex gap-2.5">
           <button type="button" className="btn btn-secondary flex-1" onClick={onClose}>
             {bi('Batal', 'Cancel')}
           </button>
-          <button type="submit" className="btn btn-primary flex-1" disabled={saving}>
-            {saving ? bi('Menyimpan...', 'Saving...') : isEditing ? bi('Simpan Perubahan', 'Save Changes') : bi('Simpan', 'Save')}
+          <button type="submit" className="btn btn-primary flex-1 gap-2" disabled={saving}>
+            {saving ? (
+              <>
+                <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                <span>{bi('Menyimpan...', 'Saving...')}</span>
+              </>
+            ) : isEditing ? (
+              bi('Simpan Perubahan', 'Save Changes')
+            ) : (
+              bi('Simpan', 'Save')
+            )}
           </button>
         </div>
       </form>

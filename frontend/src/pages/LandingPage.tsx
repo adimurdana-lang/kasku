@@ -5,6 +5,7 @@ import {
   Check,
   Clock,
   Layers,
+  Loader2,
   Lock,
   Menu,
   ShieldCheck,
@@ -18,10 +19,11 @@ import { usePreferences } from '../lib/preferences'
 import { KasKuLogo } from '../components/KasKuLogo'
 import { CashflowChart } from '../components/CashflowChart'
 import { AnimatedMoney } from '../components/ui/AnimatedMoney'
-import type { AuthPolicy } from '../types'
+import type { AuthPolicy, User } from '../types'
 import heroKaskuImg from '../assets/3d/hero-kasku-3d.jpg'
 
 interface Props {
+  onAuth?: (user: User) => void
   onGoLogin: () => void
   onGoRegister: (prefillEmail?: string, prefillInvite?: string) => void
   onGoAdmin?: () => void
@@ -121,12 +123,14 @@ function formatCompact(n: number, lang: 'id' | 'en'): string {
   return `Rp ${Math.round(n / 1_000)}${lang === 'en' ? 'k' : 'rb'}`
 }
 
-export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
+export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Props) {
   const { lang, setLang, isDark, bi } = usePreferences()
   const [policy, setPolicy] = useState<AuthPolicy | null>(null)
   const [heroEmail, setHeroEmail] = useState('')
   const [inviteInput, setInviteInput] = useState('')
   const [ctaError, setCtaError] = useState('')
+  const [demoBusy, setDemoBusy] = useState(false)
+  const [demoError, setDemoError] = useState('')
   const [income, setIncome] = useState(3_000_000)
   const [checkIdx, setCheckIdx] = useState(2)
   const [bills, setBills] = useState(INITIAL_BILLS)
@@ -281,6 +285,30 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
 
   const cycleWallet = () => {
     setActiveWalletIdx((prev) => (prev + 1) % PREVIEW_WALLETS.length)
+  }
+
+  const handleTryDemo = async () => {
+    if (demoBusy) return
+    setDemoError('')
+    setDemoBusy(true)
+    try {
+      const res = await api<{ user: User }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ identifier: 'demo@kasku.local', password: 'kasku123' }),
+      })
+      if (onAuth) {
+        onAuth(res.user)
+      } else {
+        onGoLogin()
+      }
+    } catch (err: any) {
+      setDemoError(
+        err?.message ||
+          bi('Gagal menyiapkan akun demo. Coba lagi sebentar.', 'Failed to launch demo sandbox. Please try again.'),
+      )
+    } finally {
+      setDemoBusy(false)
+    }
   }
 
   const incomeIdx = Math.max(0, INCOME_PRESETS.findIndex((p) => p.value === income))
@@ -456,6 +484,20 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
         <div className="relative z-10 max-w-[1220px] w-full mx-auto px-5 sm:px-8 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center py-6 lg:py-10">
           {/* Left Copy Column (widened so H1 stays on exactly 2 crisp lines) */}
           <div className="lg:col-span-6 flex flex-col items-start gap-6">
+            {(needsInvite || isClosed) && (
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.07] border border-white/15 px-3.5 py-1.5 text-[11.5px] font-medium text-[#D6EAE8]">
+                {isClosed ? (
+                  <Lock size={12} className="text-[#FDA4AF] shrink-0" aria-hidden="true" />
+                ) : (
+                  <Ticket size={12} className="text-[#FCD34D] shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {isClosed
+                    ? bi('Server Privat · Pendaftaran sedang ditutup', 'Private Server · Registration closed')
+                    : bi('Server Privat · Daftar pakai kode undangan', 'Private Server · Invite-only access')}
+                </span>
+              </div>
+            )}
             <h1 className="text-[38px] sm:text-[48px] lg:text-[54px] font-semibold leading-[1.06] tracking-[-0.035em] text-white m-0">
               <span className="block">{bi('Keuangan tenang,', 'Effortless cash,')}</span>
               <span className="block overflow-hidden min-h-[1.12em] text-[#8BE8D3]">
@@ -487,14 +529,40 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                 />
               </button>
 
+              {onAuth && (
+                <button
+                  type="button"
+                  onClick={handleTryDemo}
+                  disabled={demoBusy}
+                  className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-full bg-white/[0.1] hover:bg-white/16 border border-[#8BE8D3]/35 text-white text-[13.5px] font-semibold cursor-pointer transition-colors disabled:opacity-70"
+                >
+                  {demoBusy ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin text-[#8BE8D3]" aria-hidden="true" />
+                      <span>{bi('Menyiapkan demo...', 'Starting demo...')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={14} className="text-[#8BE8D3]" aria-hidden="true" />
+                      <span>{bi('Coba Demo', 'Try Demo')}</span>
+                    </>
+                  )}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={(e) => scrollToSection(e, 'layanan')}
-                className="inline-flex items-center justify-center min-h-[46px] px-5 rounded-full bg-white/[0.06] hover:bg-white/12 border border-white/18 text-white text-[13.5px] font-semibold cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center min-h-[46px] px-4 rounded-full bg-transparent hover:bg-white/[0.06] border border-white/14 text-white/85 text-[13.5px] font-medium cursor-pointer transition-colors"
               >
                 {bi('Lihat Fitur', 'Explore Features')}
               </button>
             </div>
+            {demoError && (
+              <div role="alert" className="text-[12px] font-medium text-[#FECDD3] bg-[#F06D78]/15 border border-[#F06D78]/30 rounded-[10px] px-3 py-2 max-w-[460px]">
+                {demoError}
+              </div>
+            )}
           </div>
 
           {/* Right KasKu-Native 3D 4-Envelope Vault Cards Stage */}
@@ -619,7 +687,7 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
               ].map((step) => (
                 <article
                   key={step.num}
-                  className="kasku-lp-card relative overflow-hidden rounded-[22px] p-7 flex flex-col justify-between gap-8"
+                  className="kasku-lp-card relative overflow-hidden rounded-[22px] p-7 flex flex-col justify-between gap-8 transition-transform duration-200 hover:-translate-y-1"
                 >
                   <span
                     aria-hidden="true"
@@ -1026,33 +1094,37 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center flex-1">
-                  {/* Smooth Interactive Flip/Stack Deck */}
-                  <div className="relative h-[184px] flex items-center justify-center select-none">
+                  {/* Smooth Interactive Hover-Selectable 4-Card 3D Fan Deck */}
+                  <div className="relative h-[222px] flex items-end justify-center pb-2 select-none">
                     {PREVIEW_WALLETS.map((wallet, idx) => {
                       const offset = (idx - activeWalletIdx + PREVIEW_WALLETS.length) % PREVIEW_WALLETS.length
                       const isFront = offset === 0
-                      const translateY = offset * -10
-                      const scale = 1 - offset * 0.055
-                      const rotate = offset === 0 ? 0 : offset % 2 === 1 ? -3 : 3
-                      const opacity = offset > 2 ? 0 : 1 - offset * 0.22
+                      const translateX = offset === 0 ? 0 : offset === 1 ? 14 : offset === 2 ? -14 : 6
+                      const translateY = offset * -19
+                      const scale = 1 - offset * 0.045
+                      const rotate = offset === 0 ? 0 : offset === 1 ? 3 : offset === 2 ? -3 : 1.5
+                      const opacity = 1 - offset * 0.09
                       return (
                         <button
                           key={wallet.id}
                           type="button"
-                          onClick={cycleWallet}
-                          aria-label={bi(`Ganti kartu dompet (${idx + 1}/${PREVIEW_WALLETS.length}): ${wallet.nameId}`, `Switch wallet card (${idx + 1}/${PREVIEW_WALLETS.length}): ${wallet.nameEn}`)}
-                          className="kasku-lp-deck-card absolute w-[94%] max-w-[260px] h-[140px] rounded-[18px] p-4 text-left text-white cursor-pointer flex flex-col justify-between shadow-[0_16px_32px_rgba(7,13,16,0.28)]"
+                          onMouseEnter={() => setActiveWalletIdx(idx)}
+                          onFocus={() => setActiveWalletIdx(idx)}
+                          onClick={() => (isFront ? cycleWallet() : setActiveWalletIdx(idx))}
+                          aria-pressed={isFront}
+                          aria-label={bi(`Pilih kartu dompet (${idx + 1}/${PREVIEW_WALLETS.length}): ${wallet.nameId}`, `Select wallet card (${idx + 1}/${PREVIEW_WALLETS.length}): ${wallet.nameEn}`)}
+                          className="kasku-lp-deck-card absolute w-[92%] max-w-[260px] h-[136px] rounded-[18px] p-4 text-left text-white cursor-pointer flex flex-col justify-between shadow-[0_16px_32px_rgba(7,13,16,0.28)] transition-[transform,opacity,box-shadow,border-color] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]"
                           style={{
                             background: wallet.bg,
-                            border: `1px solid ${wallet.border}`,
+                            border: isFront ? '1.5px solid #30D086' : `1px solid ${wallet.border}`,
                             zIndex: PREVIEW_WALLETS.length - offset,
                             opacity,
-                            transform: `translate3d(0, ${translateY}px, 0) scale(${scale}) rotate(${rotate}deg)`,
-                            pointerEvents: isFront ? 'auto' : 'none',
+                            transform: `translate3d(${translateX}px, ${translateY}px, 0) scale(${scale}) rotate(${rotate}deg)`,
+                            pointerEvents: 'auto',
                           }}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[12px] font-semibold text-white/90 truncate">
+                            <span className="text-[12px] font-semibold text-white/95 truncate">
                               {lang === 'en' ? wallet.nameEn : wallet.nameId}
                             </span>
                             <span className="text-[10px] font-mono-num text-[#8BE8D3] shrink-0">
@@ -1063,8 +1135,8 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                             <div className="text-[21px] font-bold font-mono-num tracking-[-0.02em] text-white">
                               {wallet.balance}
                             </div>
-                            <div className="text-[10.5px] text-white/55 mt-0.5">
-                              {bi('Ketuk kartu untuk ganti', 'Tap card to flip')} · {idx + 1}/{PREVIEW_WALLETS.length}
+                            <div className="text-[10.5px] text-white/60 mt-0.5">
+                              {isFront ? bi('Hover atau ketuk kartu', 'Hover or tap card') : bi('Arahkan untuk pilih', 'Hover to bring front')} · {idx + 1}/{PREVIEW_WALLETS.length}
                             </div>
                           </div>
                         </button>
@@ -1166,12 +1238,12 @@ export function LandingPage({ onGoLogin, onGoRegister, onGoAdmin }: Props) {
                 },
                 {
                   num: '03',
-                  title: bi('Enkripsi Sandi & Sesi Modern', 'Modern Auth & Secret Encryption'),
+                  title: bi('Hash Password & Enkripsi Kunci AI', 'Password Hashing & AI Key Encryption'),
                   userDesc: bi(
-                    'Password dan kunci AI pribadimu dilindungi enkripsi berlapis, plus tombol ekspor penuh CSV dan JSON kapan saja.',
-                    'Passwords and personal AI keys stay encrypted at rest, paired with one-click CSV and JSON exports anytime.',
+                    'Password di-hash satu arah dengan Argon2id sehingga tidak bisa dibalik, sedangkan kunci AI pribadimu dienkripsi AES-256-GCM saat disimpan. Tersedia ekspor penuh CSV dan JSON kapan saja.',
+                    'Passwords use one-way Argon2id hashing that cannot be reversed, while personal AI keys are encrypted at rest with AES-256-GCM. Full CSV and JSON exports remain available anytime.',
                   ),
-                  techSpec: 'Argon2id PHC · HttpOnly SameSite=Lax · AES-256-GCM Keys · Rate Limit',
+                  techSpec: 'Argon2id One-Way Hash · HttpOnly SameSite=Lax · AES-256-GCM Keys · Rate Limit',
                 },
               ].map((item) => (
                 <article

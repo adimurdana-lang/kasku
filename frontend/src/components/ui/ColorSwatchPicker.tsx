@@ -379,7 +379,7 @@ export function ColorSwatchPicker({
           role="dialog"
           aria-label={ariaLabel}
           style={panelStyle}
-          className={`kasku-top-popover fixed z-[999] overflow-y-auto p-3 rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[var(--shadow-float)] flex flex-col gap-3 w-[272px] ${
+          className={`kasku-top-popover kasku-glass-overlay fixed z-[999] overflow-y-auto p-3 rounded-[16px] border-[var(--border-strong)] flex flex-col gap-3 w-[272px] ${
             openUp ? 'kasku-popover-up' : 'kasku-popover-enter'
           }`}
         >

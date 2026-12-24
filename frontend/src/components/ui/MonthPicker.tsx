@@ -120,7 +120,7 @@ export function MonthPicker({
         onClick={() => setOpen((v) => !v)}
         className={
           variant === 'pill'
-            ? `flex items-center h-[38px] rounded-full px-2.5 sm:px-3 gap-1 sm:gap-1.5 border cursor-pointer transition-colors ${
+            ? `flex items-center h-[36px] sm:h-[38px] rounded-full px-2 sm:px-3 gap-1 sm:gap-1.5 border cursor-pointer transition-colors ${
                 open
                   ? 'bg-[var(--bg-surface)] border-[var(--accent-primary)] ring-3 ring-[var(--accent-primary)]/18'
                   : 'bg-[var(--bg-surface)] border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
@@ -161,7 +161,7 @@ export function MonthPicker({
           role="dialog"
           aria-label={ariaLabel || bi('Pilih bulan dan tahun', 'Pick month and year')}
           style={panelStyle}
-          className={`kasku-top-popover fixed z-[999] overflow-y-auto p-3.5 rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-[var(--shadow-float)] ${
+          className={`kasku-top-popover kasku-glass-overlay fixed z-[999] overflow-y-auto p-3.5 rounded-[16px] border-[var(--border-strong)] ${
             openUp ? 'kasku-popover-up' : 'kasku-popover-enter'
           }`}
         >

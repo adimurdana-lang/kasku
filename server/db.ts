@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { createClient, type Client, type InArgs, type InStatement, type Row } from '@libsql/client'
+import { createClient, type Client, type InArgs, type InStatement, type InValue, type Row } from '@libsql/client'
 
 export type DbClient = Client
 
@@ -546,7 +546,10 @@ export const DEMO_ACCOUNT_EMAIL = 'demo@kasku.local'
 export const DEMO_ACCOUNT_NAME = 'Akun Demo KasKu'
 export const DEMO_AI_SESSION_LIMIT = 3
 export const USER_AI_SESSION_LIMIT = 50
-export const DEMO_SEED_VERSION = 'v3_6m_sandbox'
+export const DEMO_SEED_VERSION = 'v4_6m_reconciled'
+export const DEMO_INACTIVITY_TTL_SECS = 5 * 60
+export const DEMO_SAVINGS_EMERGENCY_MINOR = 4_472_500
+export const DEMO_SAVINGS_LOCKED_MINOR = 2_408_200
 
 export function isEphemeralDemoEmail(email: string): boolean {
   return /^demo\+[a-f0-9-]+@kasku\.local$/i.test(email.trim().toLowerCase())
@@ -594,7 +597,7 @@ export async function deleteUserCascadeSafe(exec: DbExecutor, userId: string): P
 }
 
 /**
- * Purges orphaned/expired ephemeral demo sandbox users (sessions expired or older than 12 hours).
+ * Purges orphaned/expired ephemeral demo sandbox users (inactive > 5 min or older than 12 hours).
  */
 export async function purgeExpiredDemoSessions(client: DbClient): Promise<void> {
   const now = Math.floor(Date.now() / 1000)
@@ -626,7 +629,34 @@ export async function purgeExpiredDemoSessions(client: DbClient): Promise<void> 
 }
 
 /**
- * Seeds the 6-month positive-balance demo preset dataset for a given userId.
+ * Helper to build chunked multi-row INSERT statements (<= 40 rows per stmt)
+ * to keep remote Turso HTTP round-trips minimal.
+ */
+function pushChunkedInserts(
+  stmts: InStatement[],
+  tableAndCols: string,
+  rowPlaceholder: string,
+  rows: InValue[][],
+  prefixSql = 'INSERT INTO',
+  chunkSize = 40,
+): void {
+  for (let i = 0; i < rows.length; i += chunkSize) {
+    const chunk = rows.slice(i, i + chunkSize)
+    const placeholders = chunk.map(() => rowPlaceholder).join(', ')
+    const flatArgs: InValue[] = []
+    for (const r of chunk) {
+      flatArgs.push(...r)
+    }
+    stmts.push({
+      sql: `${prefixSql} ${tableAndCols} VALUES ${placeholders}`,
+      args: flatArgs,
+    })
+  }
+}
+
+/**
+ * Seeds the 6-month positive-balance demo preset dataset for a given userId
+ * using chunked multi-row INSERTs inside a single batch call.
  */
 async function seedDemoDatasetForUser(tx: DbExecutor, userId: string): Promise<void> {
   const now = Math.floor(Date.now() / 1000)
@@ -643,26 +673,37 @@ async function seedDemoDatasetForUser(tx: DbExecutor, userId: string): Promise<v
     return `${ym}-${String(clamped).padStart(2, '0')}`
   }
 
+  const stmts: InStatement[] = []
+
   // 1. Four strictly positive wallets
   const bankId = crypto.randomUUID()
   const savingsId = crypto.randomUUID()
   const ewalletId = crypto.randomUUID()
   const cashId = crypto.randomUUID()
+  const created180d = now - 180 * 86400
   const demoAccounts: Array<[string, string, string, number, number, string, string]> = [
     [bankId, 'Bank Utama', 'bank', 3_200_000, 3.5, 'monthly', 'exempt'],
     [savingsId, 'Tabungan Darurat', 'savings', 2_800_000, 4.0, 'monthly', 'exempt'],
     [ewalletId, 'E-Wallet Jajan', 'ewallet', 650_000, 0, 'none', 'auto_id'],
     [cashId, 'Tunai', 'cash', 450_000, 0, 'none', 'auto_id'],
   ]
-  for (const [id, name, type, initBal, ratePa, payout, taxMode] of demoAccounts) {
-    await tx.execute({
-      sql: `INSERT INTO accounts (
-              id, user_id, name, type, currency, initial_balance_minor, is_archived,
-              interest_rate_pa, interest_payout, interest_tax_mode, last_interest_date, created_at
-            ) VALUES (?, ?, ?, ?, 'IDR', ?, 0, ?, ?, ?, ?, ?)`,
-      args: [id, userId, name, type, initBal, ratePa, payout, taxMode, todayStr, now - 180 * 86400],
-    })
-  }
+  pushChunkedInserts(
+    stmts,
+    'accounts (id, user_id, name, type, currency, initial_balance_minor, is_archived, interest_rate_pa, interest_payout, interest_tax_mode, last_interest_date, created_at)',
+    "(?, ?, ?, ?, 'IDR', ?, 0, ?, ?, ?, ?, ?)",
+    demoAccounts.map(([id, name, type, initBal, ratePa, payout, taxMode]) => [
+      id,
+      userId,
+      name,
+      type,
+      initBal,
+      ratePa,
+      payout,
+      taxMode,
+      todayStr,
+      created180d,
+    ]),
+  )
 
   // 2. Standard Indonesian categories
   const catDefs: Array<[string, 'income' | 'expense', string | null, string, string]> = [
@@ -684,15 +725,18 @@ async function seedDemoDatasetForUser(tx: DbExecutor, userId: string): Promise<v
     ['Lainnya', 'income', null, '#4E5560', 'plus-circle'],
   ]
   const catMap = new Map<string, string>()
+  const catRows: InValue[][] = []
   for (const [name, kind, bucket, color, icon] of catDefs) {
     const cid = crypto.randomUUID()
     catMap.set(name, cid)
-    await tx.execute({
-      sql: `INSERT INTO categories (id, user_id, name, kind, bucket, color, icon, is_archived)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0)`,
-      args: [cid, userId, name, kind, bucket, color, icon],
-    })
+    catRows.push([cid, userId, name, kind, bucket, color, icon])
   }
+  pushChunkedInserts(
+    stmts,
+    'categories (id, user_id, name, kind, bucket, color, icon, is_archived)',
+    '(?, ?, ?, ?, ?, ?, ?, 0)',
+    catRows,
+  )
   const cId = (name: string) => catMap.get(name) || null
 
   // 3. Recurring rules (with price hike + free trial / cuttable showcase)
@@ -710,18 +754,17 @@ async function seedDemoDatasetForUser(tx: DbExecutor, userId: string): Promise<v
     [cloudRuleId, 'Kerja & AI', 'Cloud & AI Tools', 149_000, 129_000, 12, null, 1],
     [musicRuleId, 'Jajan & Nongkrong', 'Streaming Musik (Trial)', 55_000, 0, 24, trialEnds, 0],
   ]
-  for (const [rid, catName, rName, amt, prevAmt, dom, trialAt, essential] of recurringSeeds) {
-    const nextMonthOff = dom >= currentDay ? 0 : 1
-    const { ym: nextYm } = shiftYearMonth(baseY, baseM, nextMonthOff)
-    const nextDue = `${nextYm}-${String(dom).padStart(2, '0')}`
-    await tx.execute({
-      sql: `INSERT INTO recurring_rules (
-              id, user_id, account_id, category_id, name, amount_minor, previous_amount_minor,
-              currency, frequency, day_of_month, next_due_date, trial_ends_at, is_essential, is_active, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'IDR', 'monthly', ?, ?, ?, ?, 1, ?)`,
-      args: [rid, userId, bankId, cId(catName), rName, amt, prevAmt, dom, nextDue, trialAt, essential, now - 180 * 86400],
-    })
-  }
+  pushChunkedInserts(
+    stmts,
+    'recurring_rules (id, user_id, account_id, category_id, name, amount_minor, previous_amount_minor, currency, frequency, day_of_month, next_due_date, trial_ends_at, is_essential, is_active, created_at)',
+    "(?, ?, ?, ?, ?, ?, ?, 'IDR', 'monthly', ?, ?, ?, ?, 1, ?)",
+    recurringSeeds.map(([rid, catName, rName, amt, prevAmt, dom, trialAt, essential]) => {
+      const nextMonthOff = dom >= currentDay ? 0 : 1
+      const { ym: nextYm } = shiftYearMonth(baseY, baseM, nextMonthOff)
+      const nextDue = `${nextYm}-${String(dom).padStart(2, '0')}`
+      return [rid, userId, bankId, cId(catName), rName, amt, prevAmt, dom, nextDue, trialAt, essential, created180d]
+    }),
+  )
 
   // 4. Six months of budgets + rich positive-balance transactions
   const monthlySpecs = [
@@ -733,7 +776,9 @@ async function seedDemoDatasetForUser(tx: DbExecutor, userId: string): Promise<v
     { off: 0, salary: 4_200_000, bonus: 650_000, saveXfer: 800_000, cloud: 149_000, coffee: 28_000, food: 27_000, fuel: 32_000, edu: 135_000, interest: 18_200, funNote: 'Jajan camilan sore QRIS', eduNote: 'Modul praktik jaringan', payInstall: false },
   ]
 
-  const addTx = async (
+  const budgetRows: InValue[][] = []
+  const txRows: InValue[][] = []
+  const queueTx = (
     type: 'income' | 'expense' | 'transfer',
     acctId: string,
     toAcctId: string | null,
@@ -744,30 +789,23 @@ async function seedDemoDatasetForUser(tx: DbExecutor, userId: string): Promise<v
     worth: 'worth' | 'neutral' | 'regret' | null,
     recId: string | null = null,
   ) => {
-    await tx.execute({
-      sql: `INSERT INTO transactions (
-              id, user_id, type, account_id, to_account_id, category_id, recurring_rule_id,
-              amount_minor, currency, to_amount_minor, fx_rate_to_base, base_amount_minor,
-              occurred_at, note, source, worth_it, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'IDR', ?, 1.0, ?, ?, ?, ?, ?, ?)`,
-      args: [
-        crypto.randomUUID(),
-        userId,
-        type,
-        acctId,
-        toAcctId,
-        catName ? cId(catName) : null,
-        recId,
-        amount,
-        type === 'transfer' ? amount : null,
-        amount,
-        occurredAt,
-        note,
-        recId ? 'recurring' : 'manual',
-        worth,
-        now - Math.max(0, Math.floor((Date.now() - new Date(occurredAt).getTime()) / 1000)),
-      ],
-    })
+    txRows.push([
+      crypto.randomUUID(),
+      userId,
+      type,
+      acctId,
+      toAcctId,
+      catName ? cId(catName) : null,
+      recId,
+      amount,
+      type === 'transfer' ? amount : null,
+      amount,
+      occurredAt,
+      note,
+      recId ? 'recurring' : 'manual',
+      worth,
+      now - Math.max(0, Math.floor((Date.now() - new Date(occurredAt).getTime()) / 1000)),
+    ])
   }
 
   for (const sp of monthlySpecs) {
@@ -779,70 +817,90 @@ async function seedDemoDatasetForUser(tx: DbExecutor, userId: string): Promise<v
       ['savings', 850_000],
     ]
     for (const [b, lim] of budgetDefs) {
-      await tx.execute({
-        sql: `INSERT OR IGNORE INTO monthly_budgets (id, user_id, month, bucket, category_id, limit_minor, priority)
-              VALUES (?, ?, ?, ?, NULL, ?, 2)`,
-        args: [crypto.randomUUID(), userId, ym, b, lim],
-      })
+      budgetRows.push([crypto.randomUUID(), userId, ym, b, lim])
     }
 
-    await addTx('income', bankId, null, 'Gaji / Proyek', sp.salary, dateFor(sp.off, 1), 'Gaji bulanan', null)
+    queueTx('income', bankId, null, 'Gaji / Proyek', sp.salary, dateFor(sp.off, 1), 'Gaji bulanan', null)
     if (sp.bonus > 0) {
-      await addTx('income', bankId, null, 'Lainnya', sp.bonus, dateFor(sp.off, 14), 'Bonus proyek freelance', null)
+      queueTx('income', bankId, null, 'Lainnya', sp.bonus, dateFor(sp.off, 14), 'Bonus proyek freelance', null)
     }
-    await addTx('income', savingsId, null, 'Bunga Bank', sp.interest, dateFor(sp.off, 27), 'Bunga Tabungan Darurat (4% p.a.)', null)
+    queueTx('income', savingsId, null, 'Bunga Bank', sp.interest, dateFor(sp.off, 27), 'Bunga Tabungan Darurat (4% p.a.)', null)
 
-    await addTx('transfer', bankId, savingsId, null, sp.saveXfer, dateFor(sp.off, 2), 'Setor rutin Dana Darurat', null)
-    await addTx('transfer', bankId, ewalletId, null, 450_000, dateFor(sp.off, 2), 'Top up E-Wallet Jajan', null)
-    await addTx('transfer', bankId, cashId, null, 450_000, dateFor(sp.off, 3), 'Tarik tunai harian', null)
+    queueTx('transfer', bankId, savingsId, null, sp.saveXfer, dateFor(sp.off, 2), 'Setor rutin Dana Darurat', null)
+    queueTx('transfer', bankId, ewalletId, null, 450_000, dateFor(sp.off, 2), 'Top up E-Wallet Jajan', null)
+    queueTx('transfer', bankId, cashId, null, 450_000, dateFor(sp.off, 3), 'Tarik tunai harian', null)
 
-    await addTx('expense', bankId, null, 'Kuota & Utilitas', 950_000, dateFor(sp.off, 2), 'Kos & Listrik Bulanan', 'worth', kosRuleId)
-    await addTx('expense', bankId, null, 'Kuota & Utilitas', 165_000, dateFor(sp.off, 8), 'Paket WiFi & Kuota', 'worth', wifiRuleId)
-    await addTx('expense', bankId, null, 'Kerja & AI', sp.cloud, dateFor(sp.off, 12), 'Langganan Cloud & AI Tools', 'worth', cloudRuleId)
-    await addTx('expense', bankId, null, 'Tools & Hardware', sp.edu, dateFor(sp.off, 16), sp.eduNote, 'worth')
+    queueTx('expense', bankId, null, 'Kuota & Utilitas', 950_000, dateFor(sp.off, 2), 'Kos & Listrik Bulanan', 'worth', kosRuleId)
+    queueTx('expense', bankId, null, 'Kuota & Utilitas', 165_000, dateFor(sp.off, 8), 'Paket WiFi & Kuota', 'worth', wifiRuleId)
+    queueTx('expense', bankId, null, 'Kerja & AI', sp.cloud, dateFor(sp.off, 12), 'Langganan Cloud & AI Tools', 'worth', cloudRuleId)
+    queueTx('expense', bankId, null, 'Tools & Hardware', sp.edu, dateFor(sp.off, 16), sp.eduNote, 'worth')
     if (sp.payInstall) {
-      await addTx('expense', bankId, null, 'Cicilan & Utang', 200_000, dateFor(sp.off, 19), 'Cicilan Upgrade SSD NVMe (SPayLater)', 'worth')
+      queueTx('expense', bankId, null, 'Cicilan & Utang', 200_000, dateFor(sp.off, 19), 'Cicilan Upgrade SSD NVMe (SPayLater)', 'worth')
     }
 
-    await addTx('expense', ewalletId, null, 'Jajan & Nongkrong', sp.coffee, dateFor(sp.off, 4), 'Es kopi susu QRIS', 'neutral')
-    await addTx('expense', ewalletId, null, 'Jajan & Nongkrong', sp.coffee + 2_000, dateFor(sp.off, 9), 'Kopi gula aren QRIS', sp.off >= -1 ? 'regret' : 'neutral')
-    await addTx('expense', ewalletId, null, 'Makan & Minum', sp.food * 2, dateFor(sp.off, 13), 'Makan siang rice bowl QRIS', 'worth')
-    await addTx('expense', ewalletId, null, 'Jajan & Nongkrong', 65_000, dateFor(sp.off, 18), sp.funNote, sp.off === -2 ? 'regret' : 'neutral')
-    await addTx('expense', ewalletId, null, 'Jajan & Nongkrong', sp.coffee + 4_000, dateFor(sp.off, 22), 'Es teh & camilan QRIS', 'neutral')
+    queueTx('expense', ewalletId, null, 'Jajan & Nongkrong', sp.coffee, dateFor(sp.off, 4), 'Es kopi susu QRIS', 'neutral')
+    queueTx('expense', ewalletId, null, 'Jajan & Nongkrong', sp.coffee + 2_000, dateFor(sp.off, 9), 'Kopi gula aren QRIS', sp.off >= -1 ? 'regret' : 'neutral')
+    queueTx('expense', ewalletId, null, 'Makan & Minum', sp.food * 2, dateFor(sp.off, 13), 'Makan siang rice bowl QRIS', 'worth')
+    queueTx('expense', ewalletId, null, 'Jajan & Nongkrong', 65_000, dateFor(sp.off, 18), sp.funNote, sp.off === -2 ? 'regret' : 'neutral')
+    queueTx('expense', ewalletId, null, 'Jajan & Nongkrong', sp.coffee + 4_000, dateFor(sp.off, 22), 'Es teh & camilan QRIS', 'neutral')
 
-    await addTx('expense', cashId, null, 'Makan & Minum', sp.food * 3, dateFor(sp.off, 5), 'Warteg makan siang (3x)', 'worth')
-    await addTx('expense', cashId, null, 'Bensin & Transport', sp.fuel, dateFor(sp.off, 7), 'Isi Pertalite 2.5 L', 'worth')
-    await addTx('expense', cashId, null, 'Makan & Minum', sp.food * 3 + 6_000, dateFor(sp.off, 15), 'Nasi padang & sayur', 'worth')
-    await addTx('expense', cashId, null, 'Bensin & Transport', sp.fuel, dateFor(sp.off, 20), 'Isi Pertalite 2.5 L', 'worth')
-    await addTx('expense', cashId, null, 'Skincare & Perawatan', 48_000, dateFor(sp.off, 23), 'Sabun muka & kebutuhan mandi', 'worth')
+    queueTx('expense', cashId, null, 'Makan & Minum', sp.food * 3, dateFor(sp.off, 5), 'Warteg makan siang (3x)', 'worth')
+    queueTx('expense', cashId, null, 'Bensin & Transport', sp.fuel, dateFor(sp.off, 7), 'Isi Pertalite 2.5 L', 'worth')
+    queueTx('expense', cashId, null, 'Makan & Minum', sp.food * 3 + 6_000, dateFor(sp.off, 15), 'Nasi padang & sayur', 'worth')
+    queueTx('expense', cashId, null, 'Bensin & Transport', sp.fuel, dateFor(sp.off, 20), 'Isi Pertalite 2.5 L', 'worth')
+    queueTx('expense', cashId, null, 'Skincare & Perawatan', 48_000, dateFor(sp.off, 23), 'Sabun muka & kebutuhan mandi', 'worth')
   }
+
+  pushChunkedInserts(
+    stmts,
+    'monthly_budgets (id, user_id, month, bucket, category_id, limit_minor, priority)',
+    '(?, ?, ?, ?, NULL, ?, 2)',
+    budgetRows,
+    'INSERT OR IGNORE INTO',
+  )
+  pushChunkedInserts(
+    stmts,
+    'transactions (id, user_id, type, account_id, to_account_id, category_id, recurring_rule_id, amount_minor, currency, to_amount_minor, fx_rate_to_base, base_amount_minor, occurred_at, note, source, worth_it, created_at)',
+    "(?, ?, ?, ?, ?, ?, ?, ?, 'IDR', ?, 1.0, ?, ?, ?, ?, ?, ?)",
+    txRows,
+  )
 
   // 5. One safe PayLater debt (< 10% of Rp 4.2jt income => Rp 200rb/bln = 4.8% "PayLater Aman")
   const debtId = crypto.randomUUID()
   const nextInstDue = dateFor(1, 19)
-  await tx.execute({
+  const created65d = now - 65 * 86400
+  stmts.push({
     sql: `INSERT INTO debts (
             id, user_id, name, lender, kind, principal_minor, remaining_minor,
             monthly_installment_minor, interest_rate_pct, currency, due_date, note, status, created_at
           ) VALUES (?, ?, 'Upgrade SSD NVMe 1TB', 'SPayLater', 'paylater', 600000, 200000, 200000, 0.0, 'IDR', ?, 'Tenor 3 bulan promo 0% (sisa 1 cicilan)', 'active', ?)`,
-    args: [debtId, userId, nextInstDue, now - 65 * 86400],
+    args: [debtId, userId, nextInstDue, created65d],
   })
   const instSpecs: Array<[number, string, number, number, string, string | null]> = [
     [1, dateFor(-2, 19), 200_000, 200_000, 'paid', dateFor(-2, 19)],
     [2, dateFor(-1, 19), 200_000, 200_000, 'paid', dateFor(-1, 19)],
     [3, nextInstDue, 200_000, 0, 'pending', null],
   ]
-  for (const [no, due, amt, paid, st, paidAt] of instSpecs) {
-    await tx.execute({
-      sql: `INSERT INTO debt_installments (
-              id, debt_id, user_id, installment_no, due_date, amount_minor, paid_minor, status, paid_at, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [crypto.randomUUID(), debtId, userId, no, due, amt, paid, st, paidAt, now - 65 * 86400],
-    })
-  }
+  pushChunkedInserts(
+    stmts,
+    'debt_installments (id, debt_id, user_id, installment_no, due_date, amount_minor, paid_minor, status, paid_at, created_at)',
+    '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    instSpecs.map(([no, due, amt, paid, st, paidAt]) => [
+      crypto.randomUUID(),
+      debtId,
+      userId,
+      no,
+      due,
+      amt,
+      paid,
+      st,
+      paidAt,
+      created65d,
+    ]),
+  )
 
   // 6. One open split-bill receivable
-  await tx.execute({
+  stmts.push({
     sql: `INSERT INTO receivables (
             id, user_id, title, person_name, total_bill_minor, amount_minor, paid_minor,
             currency, due_date, note, status, created_at
@@ -856,13 +914,29 @@ async function seedDemoDatasetForUser(tx: DbExecutor, userId: string): Promise<v
     ['Mouse Wireless RGB', 320_000, 'Mouse lama masih responsif, tahan impulsif', now - 20 * 86400, 'skipped', 'Tools & Hardware'],
     ['TWS ANC Promo', 550_000, 'Headset kabel masih jernih untuk kuliah', now - 45 * 86400, 'skipped', 'Hobi & Game'],
   ]
-  for (const [name, amt, reason, unlockAt, status, catName] of coolDefs) {
-    await tx.execute({
-      sql: `INSERT INTO cooling_items (
-              id, user_id, category_id, name, amount_minor, currency, reason, unlock_at, status, created_at
-            ) VALUES (?, ?, ?, ?, ?, 'IDR', ?, ?, ?, ?)`,
-      args: [crypto.randomUUID(), userId, cId(catName), name, amt, reason, unlockAt, status, unlockAt - 48 * 3600],
-    })
+  pushChunkedInserts(
+    stmts,
+    'cooling_items (id, user_id, category_id, name, amount_minor, currency, reason, unlock_at, status, created_at)',
+    "(?, ?, ?, ?, ?, 'IDR', ?, ?, ?, ?)",
+    coolDefs.map(([name, amt, reason, unlockAt, status, catName]) => [
+      crypto.randomUUID(),
+      userId,
+      cId(catName),
+      name,
+      amt,
+      reason,
+      unlockAt,
+      status,
+      unlockAt - 48 * 3600,
+    ]),
+  )
+
+  if (typeof tx.batch === 'function') {
+    await tx.batch(stmts)
+  } else {
+    for (const stmt of stmts) {
+      await tx.execute(stmt)
+    }
   }
 }
 
@@ -886,8 +960,8 @@ export async function createEphemeralDemoUser(
               is_admin, onboarding_completed, monthly_income_minor,
               emergency_ratio_pct, savings_goal_name, savings_goal_target_minor,
               savings_emergency_minor, savings_locked_minor, is_disabled, must_change_password, created_at
-            ) VALUES (?, ?, ?, ?, 'IDR', 150000, 0, 1, 4200000, 65, 'Dana Darurat 6 Bulan', 12000000, 7200000, 1800000, 0, 0, ?)`,
-      args: [ephemeralId, DEMO_ACCOUNT_NAME, ephemeralEmail, passwordHash, now],
+            ) VALUES (?, ?, ?, ?, 'IDR', 150000, 0, 1, 4200000, 65, 'Dana Darurat 6 Bulan', 12000000, ?, ?, 0, 0, ?)`,
+      args: [ephemeralId, DEMO_ACCOUNT_NAME, ephemeralEmail, passwordHash, DEMO_SAVINGS_EMERGENCY_MINOR, DEMO_SAVINGS_LOCKED_MINOR, now],
     })
     await seedDemoDatasetForUser(tx, ephemeralId)
     await tx.commit()
@@ -964,10 +1038,10 @@ export async function ensureDemoUser(
                 name = ?, password_hash = ?, base_currency = 'IDR', cooling_threshold_minor = ?,
                 is_admin = 0, onboarding_completed = 1, monthly_income_minor = 4200000,
                 emergency_ratio_pct = 65, savings_goal_name = 'Dana Darurat 6 Bulan',
-                savings_goal_target_minor = 12000000, savings_emergency_minor = 7200000,
-                savings_locked_minor = 1800000, must_change_password = 0
+                savings_goal_target_minor = 12000000, savings_emergency_minor = ?,
+                savings_locked_minor = ?, must_change_password = 0
               WHERE id = ?`,
-        args: [DEMO_ACCOUNT_NAME, passwordHash, cooling, userId],
+        args: [DEMO_ACCOUNT_NAME, passwordHash, cooling, DEMO_SAVINGS_EMERGENCY_MINOR, DEMO_SAVINGS_LOCKED_MINOR, userId],
       })
     } else {
       userId = crypto.randomUUID()
@@ -977,8 +1051,8 @@ export async function ensureDemoUser(
                 is_admin, onboarding_completed, monthly_income_minor,
                 emergency_ratio_pct, savings_goal_name, savings_goal_target_minor,
                 savings_emergency_minor, savings_locked_minor, is_disabled, must_change_password, created_at
-              ) VALUES (?, ?, ?, ?, 'IDR', ?, 0, 1, 4200000, 65, 'Dana Darurat 6 Bulan', 12000000, 7200000, 1800000, 0, 0, ?)`,
-        args: [userId, DEMO_ACCOUNT_NAME, DEMO_ACCOUNT_EMAIL, passwordHash, cooling, now - 180 * 86400],
+              ) VALUES (?, ?, ?, ?, 'IDR', ?, 0, 1, 4200000, 65, 'Dana Darurat 6 Bulan', 12000000, ?, ?, 0, 0, ?)`,
+        args: [userId, DEMO_ACCOUNT_NAME, DEMO_ACCOUNT_EMAIL, passwordHash, cooling, DEMO_SAVINGS_EMERGENCY_MINOR, DEMO_SAVINGS_LOCKED_MINOR, now - 180 * 86400],
       })
     }
 
