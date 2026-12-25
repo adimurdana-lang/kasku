@@ -489,12 +489,14 @@ export function TransactionsPage({
                       </td>
                       <td
                         data-label={bi('Nominal', 'Amount')}
-                        className={`text-right font-mono-num font-semibold whitespace-nowrap money-val ${
+                        className={`text-right font-mono-num font-semibold whitespace-nowrap ${
                           t.type === 'income' ? 'text-[var(--pos-text)]' : t.type === 'expense' ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-secondary)]'
                         }`}
                       >
-                        {t.type === 'income' ? '+' : t.type === 'expense' ? '-' : t.amount_minor >= 0 && t.type === 'adjustment' ? '+' : ''}
-                        {formatMoney(t.type === 'adjustment' ? t.amount_minor : Math.abs(t.amount_minor), t.currency, lang)}
+                        <span className="money-val inline-block">
+                          {t.type === 'income' ? '+' : t.type === 'expense' ? '-' : t.amount_minor >= 0 && t.type === 'adjustment' ? '+' : ''}
+                          {formatMoney(t.type === 'adjustment' ? t.amount_minor : Math.abs(t.amount_minor), t.currency, lang)}
+                        </span>
                       </td>
                       <td data-label={bi('Aksi', 'Action')} className="text-right">
                         <div className="inline-flex items-center justify-end gap-0.5">

@@ -10,6 +10,7 @@ import {
   EyeOff,
   Repeat,
   AlertTriangle,
+  Calendar,
   TrendingDown,
   Clock,
   Receipt,
@@ -435,51 +436,31 @@ export function DashboardPage({
   }, [summary, bucketMeta, bi])
 
   return (
-    <div className="flex flex-col gap-5 sm:gap-6">
-      {/* Greeting Row (Greeting left, Jatah/Hari right; centered sticky 4-tab pill aligns onto same row at xl+) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5 xl:min-h-[68px]">
-        <div className="min-w-0 xl:max-w-[260px]">
-          <div className="text-[12px] font-medium text-[var(--ink-muted)] tracking-[0.005em]">
-            {greetingDate}
-          </div>
-          <h2 className="text-[22px] sm:text-[26px] font-bold tracking-[-0.03em] leading-[1.15] text-[var(--ink-primary)] m-0 mt-0.5">
-            <span className="block text-[14.5px] sm:text-[15.5px] font-semibold text-[var(--ink-secondary)]">
+    <div className="@container flex flex-col gap-5 sm:gap-6">
+      {/* Greeting Row: strictly 2 lines left, Date pill right; sticky centered 4-tab pill follows full-page scroll */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5 @[960px]:min-h-[68px]">
+        <div className="min-w-0 max-w-full @[960px]:max-w-[245px] @[1140px]:max-w-[320px]">
+          <h2 className="m-0 flex flex-col gap-0.5 tracking-[-0.035em] text-[var(--ink-primary)] min-w-0">
+            <span className="block text-[20px] sm:text-[22px] @[1140px]:text-[24px] font-semibold leading-[1.22] text-[var(--ink-secondary)] truncate max-w-full">
               {bi('Selamat Datang,', 'Welcome Back,')}
             </span>
-            <span className="block break-words">{firstName}</span>
+            <span
+              title={firstName}
+              className="block text-[23px] sm:text-[24px] @[1140px]:text-[29px] font-extrabold leading-[1.26] pb-1 -mb-1 truncate max-w-full"
+            >
+              {firstName}
+            </span>
           </h2>
         </div>
 
-        <button
-          type="button"
-          aria-expanded={showCalc}
-          onClick={() => setShowCalc((v) => !v)}
-          className="kasku-glass-chrome inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[var(--glass-bg-strong)] border border-[var(--glass-border)] shadow-[var(--shadow-card),var(--glass-highlight)] hover:border-[var(--border-strong)] cursor-pointer transition-colors shrink-0"
-        >
-          <span className="w-2 h-2 rounded-full bg-[#30D086] shrink-0" aria-hidden="true" />
-          <span className="text-[12px] font-medium text-[var(--ink-muted)]">
-            {bi('Jatah / Hari', 'Daily Limit')}
-          </span>
-          <span
-            className={`text-[13px] font-bold font-mono-num money-val ${
-              (summary?.safe_to_spend.daily_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
-            }`}
-          >
-            <AnimatedMoney
-              value={summary?.safe_to_spend.daily_minor || 0}
-              format={(n) => formatMoney(n, cur, lang)}
-            />
-          </span>
-          {showCalc ? (
-            <ChevronUp size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
-          ) : (
-            <ChevronDown size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
-          )}
-        </button>
+        <div className="kasku-glass-chrome inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--glass-bg-strong)] border border-[var(--glass-border-outer)] shadow-[var(--shadow-card),var(--glass-highlight)] text-[12px] font-semibold text-[var(--ink-secondary)] max-w-full shrink-0">
+          <Calendar size={14} className="text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
+          <span className="whitespace-nowrap">{greetingDate}</span>
+        </div>
       </div>
 
-      {/* Sticky Top Gliding 4-Section Pill Switcher (aligned vertically on same row at xl+, stacks below at <xl, sticks on scroll) */}
-      <div className="sticky top-[calc(max(1rem,env(safe-area-inset-top))+60px)] md:top-3 z-[15] flex items-center justify-center w-full pointer-events-none -mt-1 xl:-mt-[82px] xl:mb-[10px]">
+      {/* Sticky Centered 4-Section Pill Switcher (direct sibling so position: sticky follows full page scroll) */}
+      <div className="sticky top-[calc(max(1rem,env(safe-area-inset-top))+56px)] md:top-3 z-[15] flex items-center justify-center w-full pointer-events-none @[960px]:-mt-[82px] @[960px]:mb-[10px]">
         <GlidingTabs
           dataTour="dash-sections"
           variant="finstack"
@@ -488,7 +469,7 @@ export function DashboardPage({
           value={dashSection}
           onChange={(id) => setDashSection(id)}
           className="pointer-events-auto"
-          buttonClassName="xl:!px-2.5 2xl:!px-3.5 xl:!text-[12px] 2xl:!text-[12.5px]"
+          buttonClassName="!px-2.5 sm:!px-3 @[960px]:!px-2.5 @[1140px]:!px-3.5 !text-[12px] @[1140px]:!text-[12.5px]"
           items={[
             { id: 'overview', label: bi('Ringkasan', 'Overview'), shortLabel: bi('Ringkas', 'Home') },
             { id: 'buckets', label: bi('Pos & Dompet', 'Envelopes & Wallets'), shortLabel: bi('Pos', 'Envelopes') },
@@ -512,52 +493,6 @@ export function DashboardPage({
             },
           ]}
         />
-      </div>
-
-      {/* Expandable Safe-to-Spend Calc Breakdown (renders below aligned tab row so it never collides) */}
-      <div className={`kasku-expand ${showCalc ? '' : '-mt-5 sm:-mt-6'}`} data-open={showCalc} aria-hidden={!showCalc}>
-        <div className="kasku-expand-inner">
-          {summary && (
-            <div className="surface-card p-4 grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs font-mono-num money-val">
-              <div>
-                <div className="text-[var(--ink-muted)]">{bi('Rencana', 'Planned')}</div>
-                <div className="font-bold text-[var(--ink-primary)] mt-0.5">
-                  <AnimatedMoney value={summary.safe_to_spend.planned_base_minor} format={(n) => formatCompact(n, cur, lang)} />
-                </div>
-              </div>
-              <div>
-                <div className="text-[var(--ink-muted)]">{bi('- Tabungan', '- Savings')}</div>
-                <div className="font-bold text-[var(--ink-primary)] mt-0.5">
-                  <AnimatedMoney value={summary.safe_to_spend.savings_reserved_minor} format={(n) => formatCompact(n, cur, lang)} />
-                </div>
-              </div>
-              <div>
-                <div className="text-[var(--ink-muted)]">{bi('- Rutin', '- Recurring')}</div>
-                <div className="font-bold text-[var(--ink-primary)] mt-0.5">
-                  <AnimatedMoney value={summary.safe_to_spend.unpaid_recurring_minor} format={(n) => formatCompact(n, cur, lang)} />
-                </div>
-              </div>
-              <div>
-                <div className="text-[var(--ink-muted)]">{bi('- Cicilan', '- Debts')}</div>
-                <div className="font-bold text-[var(--ink-primary)] mt-0.5">
-                  <AnimatedMoney value={summary.safe_to_spend.unpaid_debt_minor || 0} format={(n) => formatCompact(n, cur, lang)} />
-                </div>
-              </div>
-              <div>
-                <div className="text-[var(--ink-muted)]">{bi('- Terpakai', '- Spent')}</div>
-                <div className="font-bold text-[var(--ink-primary)] mt-0.5">
-                  <AnimatedMoney value={exp} format={(n) => formatCompact(n, cur, lang)} />
-                </div>
-              </div>
-              <div>
-                <div className="text-[var(--accent-primary)] font-semibold">÷ {summary.safe_to_spend.remaining_days} {bi('hr', 'd')}</div>
-                <div className={`font-bold mt-0.5 ${summary.safe_to_spend.daily_minor < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--accent-primary)]'}`}>
-                  <AnimatedMoney value={summary.safe_to_spend.daily_minor} format={(n) => formatCompact(n, cur, lang)} />
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
       </div>
 
       {/* High-Priority System Warnings (visible across all dashboard sections) */}
@@ -685,18 +620,41 @@ export function DashboardPage({
               className="lg:col-span-6 surface-card p-5 sm:p-6 flex flex-col justify-between gap-5"
             >
               <div className="flex flex-col gap-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-medium text-[var(--ink-muted)]">
-                    {bi('Kekayaan Bersih', 'Net Worth')}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg-subtle)] text-[11.5px] font-semibold text-[var(--ink-secondary)]">
-                      {cur}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-[13px] font-medium text-[var(--ink-muted)]">
+                      {bi('Kekayaan Bersih', 'Net Worth')}
                     </span>
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[var(--bg-subtle)] text-[11.5px] font-medium text-[var(--ink-muted)]">
-                      {month}
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[11px] font-semibold text-[var(--ink-muted)] whitespace-nowrap">
+                      {cur} · {month}
                     </span>
                   </div>
+                  <button
+                    type="button"
+                    aria-expanded={showCalc}
+                    onClick={() => setShowCalc((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-subtle-hover)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] cursor-pointer transition-colors shrink-0"
+                  >
+                    <span className="w-2 h-2 rounded-full bg-[#30D086] shrink-0" aria-hidden="true" />
+                    <span className="text-[11.5px] font-medium text-[var(--ink-muted)]">
+                      {bi('Jatah / Hari', 'Daily Limit')}
+                    </span>
+                    <span
+                      className={`text-[12px] font-bold font-mono-num money-val ${
+                        (summary?.safe_to_spend.daily_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      <AnimatedMoney
+                        value={summary?.safe_to_spend.daily_minor || 0}
+                        format={(n) => formatMoney(n, cur, lang)}
+                      />
+                    </span>
+                    {showCalc ? (
+                      <ChevronUp size={13} className="text-[var(--ink-muted)]" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown size={13} className="text-[var(--ink-muted)]" aria-hidden="true" />
+                    )}
+                  </button>
                 </div>
 
                 {!summary ? (
@@ -1120,6 +1078,52 @@ export function DashboardPage({
                   </div>
                 </div>
               </button>
+            </div>
+          </div>
+
+          {/* Expandable Safe-to-Spend Calc Breakdown (unfolds cleanly under Row 1 when Jatah / Hari is clicked) */}
+          <div className={`kasku-expand ${showCalc ? '' : '-mt-5'}`} data-open={showCalc} aria-hidden={!showCalc}>
+            <div className="kasku-expand-inner">
+              {summary && (
+                <div className="surface-card p-4 grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs font-mono-num">
+                  <div>
+                    <div className="text-[var(--ink-muted)]">{bi('Rencana', 'Planned')}</div>
+                    <div className="font-bold text-[var(--ink-primary)] mt-0.5 money-val inline-block">
+                      <AnimatedMoney value={summary.safe_to_spend.planned_base_minor} format={(n) => formatCompact(n, cur, lang)} />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[var(--ink-muted)]">{bi('- Tabungan', '- Savings')}</div>
+                    <div className="font-bold text-[var(--ink-primary)] mt-0.5 money-val inline-block">
+                      <AnimatedMoney value={summary.safe_to_spend.savings_reserved_minor} format={(n) => formatCompact(n, cur, lang)} />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[var(--ink-muted)]">{bi('- Rutin', '- Recurring')}</div>
+                    <div className="font-bold text-[var(--ink-primary)] mt-0.5 money-val inline-block">
+                      <AnimatedMoney value={summary.safe_to_spend.unpaid_recurring_minor} format={(n) => formatCompact(n, cur, lang)} />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[var(--ink-muted)]">{bi('- Cicilan', '- Debts')}</div>
+                    <div className="font-bold text-[var(--ink-primary)] mt-0.5 money-val inline-block">
+                      <AnimatedMoney value={summary.safe_to_spend.unpaid_debt_minor || 0} format={(n) => formatCompact(n, cur, lang)} />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[var(--ink-muted)]">{bi('- Terpakai', '- Spent')}</div>
+                    <div className="font-bold text-[var(--ink-primary)] mt-0.5 money-val inline-block">
+                      <AnimatedMoney value={exp} format={(n) => formatCompact(n, cur, lang)} />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[var(--accent-primary)] font-semibold">÷ {summary.safe_to_spend.remaining_days} {bi('hr', 'd')}</div>
+                    <div className={`font-bold mt-0.5 money-val inline-block ${summary.safe_to_spend.daily_minor < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--accent-primary)]'}`}>
+                      <AnimatedMoney value={summary.safe_to_spend.daily_minor} format={(n) => formatCompact(n, cur, lang)} />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

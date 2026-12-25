@@ -119,8 +119,12 @@ export function AppShell({
   const [finOpen, setFinOpen] = useState(true)
   const [planOpen, setPlanOpen] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [mobileHubTab, setMobileHubTab] = useState<null | 'finance' | 'plan' | 'tools' | 'all'>(null)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const lastSectionRouteRef = useRef<{ finance: PageRoute; plan: PageRoute; tools: PageRoute }>({
+    finance: 'transactions',
+    plan: 'budgets',
+    tools: 'ai',
+  })
   const [bellOpen, setBellOpen] = useState(false)
   const [searchText, setSearchText] = useState('')
   const mainRef = useRef<HTMLElement>(null)
@@ -381,26 +385,9 @@ export function AppShell({
     }
   }, [bellOpen])
 
-  useEffect(() => {
-    if (!mobileHubTab) return
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMobileHubTab(null)
-      }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.body.style.overflow = prevOverflow
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [mobileHubTab])
-
   const navigate = (r: PageRoute) => {
     onNavigate(r)
     setDrawerOpen(false)
-    setMobileHubTab(null)
     setBellOpen(false)
   }
 
@@ -427,8 +414,47 @@ export function AppShell({
       : []),
   ]
   const inTools = toolItems.some((it) => it.id === route)
-  const totalFeatureCount = 1 + financeItems.length + planItems.length + toolItems.length
   const planAlertTotal = overBudgetCount + coolingWaitingCount + debtsCount
+
+  useEffect(() => {
+    if (inFin) lastSectionRouteRef.current.finance = route
+    else if (inPlan) lastSectionRouteRef.current.plan = route
+    else if (inTools) lastSectionRouteRef.current.tools = route
+  }, [route, inFin, inPlan, inTools])
+
+  const mobileSectionKey = inFin ? 'finance' : inPlan ? 'plan' : inTools ? 'tools' : null
+  const mobileSectionTabs = inFin
+    ? financeItems.map((it) => ({
+        id: it.id,
+        label: it.short,
+      }))
+    : inPlan
+    ? planItems.map((it) => ({
+        id: it.id,
+        label: it.short,
+        badge:
+          it.badge !== undefined ? (
+            <span
+              className={`text-[10px] font-bold font-mono-num px-1.5 py-0.5 rounded-full leading-none ${
+                route === it.id
+                  ? 'bg-[var(--nav-active-chip-bg)] text-[var(--btn-primary-text)]'
+                  : it.tone === 'neg'
+                  ? 'bg-[var(--neg-bg)] text-[var(--neg-text)]'
+                  : it.tone === 'warn'
+                  ? 'bg-[var(--warn-bg)] text-[var(--warn-text)]'
+                  : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+              }`}
+            >
+              {it.badge}
+            </span>
+          ) : undefined,
+      }))
+    : inTools
+    ? toolItems.map((it) => ({
+        id: it.id,
+        label: it.id === 'ai' ? 'AI' : it.short,
+      }))
+    : []
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault()
@@ -851,7 +877,7 @@ export function AppShell({
             {/* Desktop sidebar collapse hamburger (lg+) */}
             <button
               type="button"
-              className="hidden lg:inline-flex icon-square-btn"
+              className="hidden lg:inline-flex kasku-header-btn"
               onClick={() => setSidebarOpen((v) => !v)}
               aria-expanded={sidebarOpen}
               aria-label={sidebarOpen ? bi('Sembunyikan sidebar', 'Hide sidebar') : bi('Tampilkan sidebar', 'Show sidebar')}
@@ -864,7 +890,7 @@ export function AppShell({
             <button
               ref={mobileMenuBtnRef}
               type="button"
-              className="hidden md:inline-flex lg:hidden icon-square-btn"
+              className="hidden md:inline-flex lg:hidden kasku-header-btn"
               onClick={() => setDrawerOpen((v) => !v)}
               aria-expanded={drawerOpen}
               aria-label={drawerOpen ? bi('Tutup menu navigasi', 'Close navigation menu') : bi('Buka menu navigasi', 'Open navigation menu')}
@@ -907,7 +933,7 @@ export function AppShell({
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder={bi('Cari transaksi', 'Search transactions')}
-                className="w-full h-[38px] rounded-[8px] bg-[var(--bg-surface)] border border-[var(--border-strong)] pl-3 pr-9 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:outline-none focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-primary)]/15"
+                className="kasku-glass-chrome w-full h-[38px] rounded-full bg-[var(--glass-bg-strong)] border border-[var(--glass-border-outer)] pl-4 pr-9 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] shadow-[var(--glass-highlight)] transition-colors focus:outline-none focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-primary)]/15"
               />
               <button
                 type="submit"
@@ -935,7 +961,7 @@ export function AppShell({
             <button
               type="button"
               onClick={(e) => toggleLang(e)}
-              className="hidden sm:inline-flex icon-square-btn w-auto px-2.5 text-[12px] font-bold tracking-wide overflow-hidden"
+              className="hidden sm:inline-flex kasku-header-btn !w-auto px-3 text-[12px] font-bold tracking-wide overflow-hidden"
               title={bi('Ganti bahasa ke English', 'Switch language to Bahasa Indonesia')}
               aria-label={bi('Ganti bahasa ke English', 'Switch language to Bahasa Indonesia')}
             >
@@ -944,17 +970,17 @@ export function AppShell({
               </span>
             </button>
 
-            {/* Notification Bell Square Button with unread dot */}
+            {/* Notification Bell Circular Button with unread dot */}
             <div className="relative" ref={bellRef}>
               <button
                 type="button"
-                className="icon-square-btn"
+                className="kasku-header-btn"
                 onClick={() => setBellOpen((v) => !v)}
                 aria-expanded={bellOpen}
                 aria-label={bi('Notifikasi & pengingat', 'Notifications & alerts')}
                 title={bi('Notifikasi & pengingat', 'Notifications & alerts')}
               >
-                <Bell size={17} strokeWidth={1.8} aria-hidden="true" />
+                <Bell size={16} strokeWidth={1.8} aria-hidden="true" />
                 {alerts.length > 0 && (
                   <span
                     aria-hidden="true"
@@ -964,22 +990,22 @@ export function AppShell({
               </button>
             </div>
 
-            {/* Privacy Eye Square Button */}
+            {/* Privacy Eye Circular Button (visible on mobile & desktop for 1-tap blur) */}
             <button
               type="button"
-              className="hidden sm:inline-flex icon-square-btn"
+              className="inline-flex kasku-header-btn"
               onClick={onTogglePrivacy}
               aria-pressed={privacyMode}
               title={privacyMode ? bi('Tampilkan nominal', 'Show amounts') : bi('Sembunyikan nominal', 'Hide amounts')}
               aria-label={privacyMode ? bi('Tampilkan nominal', 'Show amounts') : bi('Sembunyikan nominal', 'Hide amounts')}
             >
-              {privacyMode ? <EyeOff size={17} strokeWidth={1.8} aria-hidden="true" /> : <Eye size={17} strokeWidth={1.8} aria-hidden="true" />}
+              {privacyMode ? <EyeOff size={16} strokeWidth={1.8} aria-hidden="true" /> : <Eye size={16} strokeWidth={1.8} aria-hidden="true" />}
             </button>
 
             {/* Primary + Catat button (desktop) */}
             <button
               type="button"
-              className="hidden sm:inline-flex btn btn-primary"
+              className="hidden sm:inline-flex btn btn-primary rounded-full !min-h-[38px] h-[38px] px-4"
               onClick={onOpenNewTx}
             >
               <Plus size={16} aria-hidden="true" />
@@ -1141,6 +1167,29 @@ export function AppShell({
 
         {/* Scrollable Main Area — airy non-full-bleed mobile gutters (20px sides & top) */}
         <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 md:overflow-y-auto pb-44 md:pb-24 focus:outline-none relative z-10">
+          {/* Uniform Sticky Mobile Section Sub-Pill Strip (direct intra-section navigation, zero popup modal) */}
+          {mobileSectionKey && (
+            <div
+              key={mobileSectionKey}
+              className="md:hidden sticky top-[calc(max(1rem,env(safe-area-inset-top))+56px)] z-[15] px-3 min-[390px]:px-5 pt-4 pb-1 flex items-center justify-center pointer-events-none"
+            >
+              <GlidingTabs
+                variant="finstack"
+                ariaLabel={
+                  mobileSectionKey === 'finance'
+                    ? bi('Menu Keuangan', 'Finance sections')
+                    : mobileSectionKey === 'plan'
+                    ? bi('Menu Rencana', 'Planning sections')
+                    : bi('Menu Alat', 'Tools sections')
+                }
+                value={route}
+                onChange={(id) => navigate(id)}
+                className="pointer-events-auto max-w-full"
+                buttonClassName="!px-2 min-[390px]:!px-2.5 !text-[11.5px] min-[390px]:!text-[12px] !min-h-[34px]"
+                items={mobileSectionTabs}
+              />
+            </div>
+          )}
           <div
             key={route}
             className="kasku-page-enter max-w-[1360px] mx-auto px-5 sm:px-7 pt-5 pb-6 sm:py-6"
@@ -1240,283 +1289,38 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Compact 13-Feature Mobile Frosted Bottom Hub Sheet */}
-      {mobileHubTab && (
-        <div
-          data-kasku-overlay-open="true"
-          className="kasku-backdrop-enter kasku-overlay-backdrop md:hidden fixed inset-0 z-30"
-          onClick={() => setMobileHubTab(null)}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-label={bi('Pusat fitur KasKu', 'KasKu feature hub')}
-            onClick={(e) => e.stopPropagation()}
-            className="kasku-popover-up kasku-glass-overlay fixed bottom-[calc(88px+env(safe-area-inset-bottom))] inset-x-5 z-40 max-w-[420px] mx-auto max-h-[72dvh] flex flex-col overflow-hidden rounded-[26px] border-[var(--glass-border)]"
-          >
-            {/* Sheet Header: Quick Category Switcher + Close */}
-            <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 pt-3 pb-2.5 border-b border-[var(--border-hairline)]">
-              <div className="min-w-0 flex-1 overflow-x-auto">
-                <GlidingTabs
-                  variant="compact"
-                  ariaLabel={bi('Kategori menu', 'Menu categories')}
-                  value={mobileHubTab}
-                  onChange={(id) => setMobileHubTab(id)}
-                  items={[
-                    { id: 'finance', label: bi('Keuangan', 'Finance') },
-                    { id: 'plan', label: bi('Rencana', 'Plan') },
-                    { id: 'tools', label: bi('Alat', 'Tools') },
-                    { id: 'all', label: bi(`Semua ${totalFeatureCount}`, `All ${totalFeatureCount}`) },
-                  ]}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => setMobileHubTab(null)}
-                aria-label={bi('Tutup menu', 'Close menu')}
-                className="w-8 h-8 rounded-full bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border-0 inline-flex items-center justify-center cursor-pointer shrink-0"
-              >
-                <X size={15} aria-hidden="true" />
-              </button>
-            </div>
-
-            {/* Sheet Body */}
-            <div className="flex-1 overflow-y-auto overscroll-contain p-3.5">
-              {mobileHubTab !== 'all' ? (
-                <div className="grid grid-cols-2 gap-2.5">
-                  {(mobileHubTab === 'finance' ? financeItems : mobileHubTab === 'plan' ? planItems : toolItems).map((item) => {
-                    const active = route === item.id
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => navigate(item.id)}
-                        aria-current={active ? 'page' : undefined}
-                        className={`kasku-card-spring rounded-[18px] p-3.5 text-left flex flex-col gap-2.5 border cursor-pointer transition-colors ${
-                          active
-                            ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary)]/45 text-[var(--ink-primary)]'
-                            : 'bg-[var(--bg-subtle)]/75 border-[var(--border-hairline)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle-hover)]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`w-9 h-9 rounded-[12px] inline-flex items-center justify-center shrink-0 ${
-                              active
-                                ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
-                                : 'bg-[var(--bg-surface)] text-[var(--accent-primary)] border border-[var(--border-hairline)]'
-                            }`}
-                          >
-                            <item.Icon size={17} aria-hidden="true" />
-                          </span>
-                          {item.badge !== undefined && (
-                            <span
-                              className={`text-[10.5px] font-bold font-mono-num px-1.5 py-0.5 rounded-full leading-none ${
-                                item.tone === 'neg'
-                                  ? 'bg-[var(--neg-bg)] text-[var(--neg-text)]'
-                                  : item.tone === 'warn'
-                                  ? 'bg-[var(--warn-bg)] text-[var(--warn-text)]'
-                                  : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border border-[var(--border-hairline)]'
-                              }`}
-                            >
-                              {item.badge}
-                            </span>
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[13px] font-bold leading-tight truncate">{item.label}</div>
-                          <div className="text-[11px] text-[var(--ink-muted)] mt-0.5 truncate">{item.hint}</div>
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              ) : (
-                <div className="flex flex-col gap-3.5">
-                  {/* Compact inline transaction search */}
-                  <form
-                    onSubmit={(e) => {
-                      handleSearch(e)
-                      setMobileHubTab(null)
-                    }}
-                    noValidate
-                    className="relative"
-                  >
-                    <label htmlFor="hub-search" className="sr-only">{bi('Cari transaksi', 'Search transactions')}</label>
-                    <input
-                      id="hub-search"
-                      type="search"
-                      value={searchText}
-                      onChange={(e) => setSearchText(e.target.value)}
-                      placeholder={bi('Cari transaksi...', 'Search transactions...')}
-                      className="input-field !min-h-[38px] !py-1.5 !text-[12.5px] pr-9 rounded-full"
-                    />
-                    <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none" aria-hidden="true" />
-                  </form>
-
-                  {/* Quick Overview pill so literally all 13 features are visible in one place */}
-                  <button
-                    type="button"
-                    onClick={() => navigate('overview')}
-                    aria-current={route === 'overview' ? 'page' : undefined}
-                    className={`w-full rounded-[14px] px-3 py-2 flex items-center justify-between gap-2 border cursor-pointer transition-colors ${
-                      route === 'overview'
-                        ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary)]/45 text-[var(--accent-primary)]'
-                        : 'bg-[var(--bg-subtle)]/75 border-[var(--border-hairline)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle-hover)]'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2 text-[12.5px] font-bold">
-                      <LayoutDashboard size={16} aria-hidden="true" />
-                      <span>Overview / {bi('Beranda', 'Home')}</span>
-                    </span>
-                    <ChevronRight size={14} className="opacity-65" aria-hidden="true" />
-                  </button>
-
-                  {[
-                    { key: 'fin', title: bi('Keuangan', 'Finance'), items: financeItems },
-                    { key: 'plan', title: bi('Perencanaan', 'Planning'), items: planItems },
-                    { key: 'tools', title: bi('Alat & Akun', 'Tools & Account'), items: toolItems },
-                  ].map((group) => (
-                    <div key={group.key} className="flex flex-col gap-1.5">
-                      <div className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--ink-muted)] px-1">
-                        {group.title}
-                      </div>
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {group.items.map((item) => {
-                          const active = route === item.id
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => navigate(item.id)}
-                              aria-current={active ? 'page' : undefined}
-                              className={`kasku-card-spring relative rounded-[14px] px-1 py-2 min-h-[68px] flex flex-col items-center justify-center gap-1.5 border cursor-pointer transition-colors ${
-                                active
-                                  ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary)]/45 text-[var(--accent-primary)]'
-                                  : 'bg-[var(--bg-subtle)]/65 border-[var(--border-hairline)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle-hover)]'
-                              }`}
-                            >
-                              {item.badge !== undefined && (
-                                <span
-                                  aria-hidden="true"
-                                  className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${
-                                    item.tone === 'neg'
-                                      ? 'bg-[var(--neg-bar)]'
-                                      : item.tone === 'warn'
-                                      ? 'bg-[var(--warn-bar)]'
-                                      : 'bg-[var(--accent-primary)]'
-                                  }`}
-                                />
-                              )}
-                              <item.Icon size={17} strokeWidth={active ? 2.2 : 1.9} aria-hidden="true" />
-                              <span className="text-[10.5px] font-semibold leading-tight text-center truncate w-full px-0.5">
-                                {item.short}
-                              </span>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Security & Utility Footer Strip */}
-            <div className="shrink-0 px-3.5 py-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[var(--ink-muted)] min-w-0 truncate">
-                <Lock size={12} className="text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {user.is_demo
-                    ? bi('Sesi Demo', 'Demo Session')
-                    : bi('Sesi Terlindungi', 'Protected Session')}
-                </span>
-              </span>
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={onTogglePrivacy}
-                  aria-pressed={privacyMode}
-                  aria-label={privacyMode ? bi('Tampilkan nominal', 'Show amounts') : bi('Mode privasi', 'Privacy mode')}
-                  title={privacyMode ? bi('Tampilkan nominal', 'Show amounts') : bi('Mode privasi', 'Privacy mode')}
-                  className={`h-8 px-2 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                    privacyMode
-                      ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] border-[var(--accent-primary)]/40'
-                      : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-hairline)]'
-                  }`}
-                >
-                  {privacyMode ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
-                  <span>{privacyMode ? bi('Buka', 'Show') : bi('Blur', 'Hide')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => toggleLang(e)}
-                  aria-label={bi('Ganti bahasa', 'Switch language')}
-                  className="h-8 px-2 rounded-full bg-[var(--bg-surface)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] text-[11px] font-bold cursor-pointer"
-                >
-                  {lang.toUpperCase()}
-                </button>
-                {onStartTour && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileHubTab(null)
-                      onStartTour()
-                    }}
-                    aria-label={bi('Mulai tur panduan', 'Start quick tour')}
-                    className="w-8 h-8 rounded-full bg-[var(--bg-surface)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] inline-flex items-center justify-center cursor-pointer"
-                  >
-                    <HelpCircle size={14} aria-hidden="true" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileHubTab(null)
-                    onLogout()
-                  }}
-                  aria-label={bi('Keluar akun', 'Sign out')}
-                  className="w-8 h-8 rounded-full bg-[var(--neg-bg)] text-[var(--neg-text)] border border-[var(--neg-border)] inline-flex items-center justify-center cursor-pointer"
-                >
-                  <LogOut size={13} aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </section>
-        </div>
-      )}
-
-      {/* Airy Non-Full-Bleed Frosted Pill Mobile Bottom Dock — 5-Pillar Smart Hub (all 13 features) */}
+      {/* Airy Non-Full-Bleed Frosted Pill Mobile Bottom Dock — Direct Section Navigation */}
       <nav
         aria-label={bi('Navigasi bawah', 'Bottom navigation')}
-        className="kasku-glass-chrome md:hidden fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-5 z-40 max-w-[420px] mx-auto rounded-[28px] bg-[var(--dock-bg)] border border-[var(--glass-border)] shadow-[var(--shadow-float),var(--glass-highlight)] px-2 py-1.5 grid grid-cols-5 items-center gap-0.5"
+        className="kasku-glass-chrome md:hidden fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-5 z-40 max-w-[420px] mx-auto rounded-[28px] bg-[var(--dock-bg)] border border-[var(--glass-border-outer)] shadow-[var(--shadow-float),var(--glass-highlight)] px-2 py-1.5 grid grid-cols-5 items-center gap-0.5"
       >
         {/* Slot 1: Home */}
         <button
           type="button"
           onClick={() => navigate('overview')}
-          aria-current={route === 'overview' && !mobileHubTab ? 'page' : undefined}
+          aria-current={route === 'overview' ? 'page' : undefined}
           className={`flex flex-col items-center justify-center min-h-[46px] rounded-[20px] text-[10.5px] font-semibold gap-0.5 cursor-pointer border-0 active:scale-[0.94] transition-all duration-150 ${
-            route === 'overview' && !mobileHubTab
+            route === 'overview'
               ? 'text-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
               : 'text-[var(--ink-muted)] bg-transparent'
           }`}
         >
-          <LayoutDashboard size={18} strokeWidth={route === 'overview' && !mobileHubTab ? 2.2 : 1.9} aria-hidden="true" />
+          <LayoutDashboard size={18} strokeWidth={route === 'overview' ? 2.2 : 1.9} aria-hidden="true" />
           <span className="leading-none">Home</span>
         </button>
 
-        {/* Slot 2: Keuangan (4 features) */}
+        {/* Slot 2: Keuangan (direct jump to last visited Finance page) */}
         <button
           type="button"
-          aria-expanded={mobileHubTab === 'finance'}
-          onClick={() => setMobileHubTab((t) => (t === 'finance' ? null : 'finance'))}
+          onClick={() => navigate(inFin ? route : lastSectionRouteRef.current.finance)}
+          aria-current={inFin ? 'page' : undefined}
           className={`flex flex-col items-center justify-center min-h-[46px] rounded-[20px] text-[10.5px] font-semibold gap-0.5 cursor-pointer border-0 active:scale-[0.94] transition-all duration-150 ${
-            mobileHubTab === 'finance' || (inFin && !mobileHubTab)
+            inFin
               ? 'text-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
               : 'text-[var(--ink-muted)] bg-transparent'
           }`}
         >
-          <Wallet size={18} strokeWidth={mobileHubTab === 'finance' || inFin ? 2.2 : 1.9} aria-hidden="true" />
+          <Wallet size={18} strokeWidth={inFin ? 2.2 : 1.9} aria-hidden="true" />
           <span className="leading-none">{bi('Keuangan', 'Finance')}</span>
         </button>
 
@@ -1525,10 +1329,7 @@ export function AppShell({
           <button
             type="button"
             data-tour="mob-plus-btn"
-            onClick={() => {
-              setMobileHubTab(null)
-              onOpenQuickCapture()
-            }}
+            onClick={onOpenQuickCapture}
             aria-label={bi('Catat cepat atau tanya AI', 'Quick add or ask AI')}
             className="kasku-card-spring -mt-4 w-[52px] h-[52px] rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] flex items-center justify-center shadow-[0_12px_26px_rgba(10,38,30,0.28)] border-[3px] border-[var(--bg-canvas)] cursor-pointer active:scale-95"
           >
@@ -1536,13 +1337,13 @@ export function AppShell({
           </button>
         </div>
 
-        {/* Slot 4: Rencana (4 features) */}
+        {/* Slot 4: Rencana (direct jump to last visited Plan page) */}
         <button
           type="button"
-          aria-expanded={mobileHubTab === 'plan'}
-          onClick={() => setMobileHubTab((t) => (t === 'plan' ? null : 'plan'))}
+          onClick={() => navigate(inPlan ? route : lastSectionRouteRef.current.plan)}
+          aria-current={inPlan ? 'page' : undefined}
           className={`relative flex flex-col items-center justify-center min-h-[46px] rounded-[20px] text-[10.5px] font-semibold gap-0.5 cursor-pointer border-0 active:scale-[0.94] transition-all duration-150 ${
-            mobileHubTab === 'plan' || (inPlan && !mobileHubTab)
+            inPlan
               ? 'text-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
               : 'text-[var(--ink-muted)] bg-transparent'
           }`}
@@ -1553,24 +1354,24 @@ export function AppShell({
               className="absolute top-2 right-3 w-1.5 h-1.5 rounded-full bg-[var(--warn-bar)]"
             />
           )}
-          <Target size={18} strokeWidth={mobileHubTab === 'plan' || inPlan ? 2.2 : 1.9} aria-hidden="true" />
+          <Target size={18} strokeWidth={inPlan ? 2.2 : 1.9} aria-hidden="true" />
           <span className="leading-none">{bi('Rencana', 'Plan')}</span>
         </button>
 
-        {/* Slot 5: Menu Hub (Semua 13 fitur) */}
+        {/* Slot 5: Alat (direct jump to last visited Tools page) */}
         <button
           type="button"
           data-tour="mob-menu-btn"
-          aria-expanded={mobileHubTab === 'all' || mobileHubTab === 'tools'}
-          onClick={() => setMobileHubTab((t) => (t === 'all' || t === 'tools' ? null : 'all'))}
+          onClick={() => navigate(inTools ? route : lastSectionRouteRef.current.tools)}
+          aria-current={inTools ? 'page' : undefined}
           className={`flex flex-col items-center justify-center min-h-[46px] rounded-[20px] text-[10.5px] font-semibold gap-0.5 cursor-pointer border-0 active:scale-[0.94] transition-all duration-150 ${
-            mobileHubTab === 'all' || mobileHubTab === 'tools' || (inTools && !mobileHubTab)
+            inTools
               ? 'text-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
               : 'text-[var(--ink-muted)] bg-transparent'
           }`}
         >
-          <LayoutGrid size={18} strokeWidth={mobileHubTab === 'all' || mobileHubTab === 'tools' || inTools ? 2.2 : 1.9} aria-hidden="true" />
-          <span className="leading-none">Menu</span>
+          <LayoutGrid size={18} strokeWidth={inTools ? 2.2 : 1.9} aria-hidden="true" />
+          <span className="leading-none">{bi('Alat', 'Tools')}</span>
         </button>
       </nav>
       {bellOpen &&

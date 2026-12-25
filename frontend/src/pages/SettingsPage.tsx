@@ -537,49 +537,49 @@ export function SettingsPage({
               <h2 className="text-base font-bold m-0">{bi('Preferensi Tampilan', 'Display Preferences')}</h2>
             </div>
 
-            <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-[160px] flex-1">
-                <span className="w-9 h-9 rounded-[10px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-                  <Languages size={17} aria-hidden="true" />
+            <div className="p-3 sm:p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex items-center justify-between gap-2.5 sm:gap-3 flex-nowrap">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                  <Languages size={16} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold text-[var(--ink-primary)]">{bi('Bahasa Aplikasi', 'Language')}</div>
-                  <div className="text-xs text-[var(--ink-muted)] mt-0.5">
+                  <div className="text-[13px] sm:text-sm font-semibold text-[var(--ink-primary)] leading-tight">{bi('Bahasa Aplikasi', 'Language')}</div>
+                  <div className="hidden min-[420px]:block text-xs text-[var(--ink-muted)] mt-0.5 truncate">
                     {bi('Indonesia atau English.', 'Indonesian or English.')}
                   </div>
                 </div>
               </div>
-              <GlidingTabs
-                variant="seg"
-                roleMode="group"
-                ariaLabel={bi('Pilih bahasa', 'Select language')}
-                value={lang}
-                onChange={(id, e) => setLang(id, e)}
-                items={[
-                  { id: 'id', label: 'ID' },
-                  { id: 'en', label: 'EN' },
-                ]}
-              />
+              <button
+                type="button"
+                aria-label={bi('Ganti bahasa aplikasi', 'Switch app language')}
+                onClick={(e) => setLang(lang === 'id' ? 'en' : 'id', e)}
+                className="btn btn-secondary rounded-full shrink-0 !min-h-[36px] h-[36px] min-w-[104px] px-3 text-xs justify-center"
+              >
+                <Languages size={14} aria-hidden="true" />
+                <span key={lang} className="kasku-icon-swap">
+                  {lang === 'id' ? 'Indonesia' : 'English'}
+                </span>
+              </button>
             </div>
 
-            <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-[160px] flex-1">
-                <span className="w-9 h-9 rounded-[10px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+            <div className="p-3 sm:p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex items-center justify-between gap-2.5 sm:gap-3 flex-nowrap">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                   {themeMode === 'system' ? (
-                    <Monitor size={17} aria-hidden="true" />
+                    <Monitor size={16} aria-hidden="true" />
                   ) : isDark ? (
-                    <Sun size={17} aria-hidden="true" />
+                    <Sun size={16} aria-hidden="true" />
                   ) : (
-                    <Moon size={17} aria-hidden="true" />
+                    <Moon size={16} aria-hidden="true" />
                   )}
                 </span>
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold text-[var(--ink-primary)]">{bi('Tema Tampilan', 'Appearance')}</div>
-                  <div className="text-xs text-[var(--ink-muted)] mt-0.5">
+                  <div className="text-[13px] sm:text-sm font-semibold text-[var(--ink-primary)] leading-tight">{bi('Tema Tampilan', 'Appearance')}</div>
+                  <div className="hidden min-[420px]:block text-xs text-[var(--ink-muted)] mt-0.5 truncate">
                     {themeMode === 'system'
                       ? bi(
-                          `Ikuti sistem (saat ini ${isDark ? 'gelap' : 'terang'}).`,
-                          `Following device (currently ${isDark ? 'dark' : 'light'}).`,
+                          `Ikuti sistem (${isDark ? 'gelap' : 'terang'}).`,
+                          `Device theme (${isDark ? 'dark' : 'light'}).`,
                         )
                       : isDark
                       ? bi('Mode gelap aktif.', 'Dark mode active.')
@@ -587,34 +587,51 @@ export function SettingsPage({
                   </div>
                 </div>
               </div>
-              <GlidingTabs
-                variant="seg"
-                roleMode="group"
-                ariaLabel={bi('Pilih tema tampilan', 'Select theme')}
-                value={themeMode}
-                onChange={(id, e) => setThemeMode(id as ThemeMode, e)}
-                items={[
-                  { id: 'system', label: bi('Sistem', 'System') },
-                  { id: 'light', label: bi('Terang', 'Light') },
-                  { id: 'dark', label: bi('Gelap', 'Dark') },
-                ]}
-              />
+              <button
+                type="button"
+                aria-label={bi('Ganti tema tampilan', 'Cycle appearance theme')}
+                onClick={(e) => {
+                  const nextTheme: ThemeMode =
+                    themeMode === 'system' ? 'light' : themeMode === 'light' ? 'dark' : 'system'
+                  setThemeMode(nextTheme, e)
+                }}
+                className="btn btn-secondary rounded-full shrink-0 !min-h-[36px] h-[36px] min-w-[104px] px-3 text-xs justify-center"
+              >
+                {themeMode === 'system' ? (
+                  <Monitor size={14} aria-hidden="true" />
+                ) : themeMode === 'light' ? (
+                  <Sun size={14} aria-hidden="true" />
+                ) : (
+                  <Moon size={14} aria-hidden="true" />
+                )}
+                <span key={themeMode} className="kasku-icon-swap">
+                  {themeMode === 'system'
+                    ? bi('Sistem', 'System')
+                    : themeMode === 'light'
+                    ? bi('Terang', 'Light')
+                    : bi('Gelap', 'Dark')}
+                </span>
+              </button>
             </div>
 
-            <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-[160px] flex-1">
-                <span className="w-9 h-9 rounded-[10px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-                  {privacyMode ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+            <div className="p-3 sm:p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex items-center justify-between gap-2.5 sm:gap-3 flex-nowrap">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                  {privacyMode ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
                 </span>
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold text-[var(--ink-primary)]">{bi('Mode Privasi Nominal', 'Privacy Blur')}</div>
-                  <div className="text-xs text-[var(--ink-muted)] mt-0.5">
+                  <div className="text-[13px] sm:text-sm font-semibold text-[var(--ink-primary)] leading-tight">{bi('Mode Privasi', 'Privacy Blur')}</div>
+                  <div className="hidden min-[420px]:block text-xs text-[var(--ink-muted)] mt-0.5 truncate">
                     {bi('Samarkan angka di tempat umum.', 'Blur balances in public.')}
                   </div>
                 </div>
               </div>
-              <button type="button" className={privacyMode ? 'btn btn-primary rounded-full shrink-0' : 'btn btn-secondary rounded-full shrink-0'} onClick={onTogglePrivacy}>
-                {privacyMode ? <EyeOff size={15} /> : <Eye size={15} />}
+              <button
+                type="button"
+                className={`${privacyMode ? 'btn btn-primary' : 'btn btn-secondary'} rounded-full shrink-0 !min-h-[36px] h-[36px] min-w-[104px] px-3 text-xs justify-center`}
+                onClick={onTogglePrivacy}
+              >
+                {privacyMode ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
                 <span>{privacyMode ? bi('Aktif', 'On') : bi('Mati', 'Off')}</span>
               </button>
             </div>
@@ -683,8 +700,8 @@ export function SettingsPage({
             </div>
           </section>
 
-          <div className="lg:col-span-12 surface-card p-5 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-[200px] flex-1">
+          <div className="lg:col-span-12 surface-card p-5 flex items-center justify-between gap-3 flex-nowrap">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
               <span className="w-9 h-9 rounded-[10px] bg-[var(--neg-bg)] text-[var(--neg-text)] flex items-center justify-center shrink-0">
                 <LogOut size={17} aria-hidden="true" />
               </span>

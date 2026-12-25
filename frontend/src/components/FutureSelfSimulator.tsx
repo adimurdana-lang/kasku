@@ -575,18 +575,22 @@ export function FutureSelfSimulator({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`text-xs font-semibold font-mono-num px-3 py-1 rounded-full money-val ${
+            className={`text-xs font-semibold font-mono-num px-3 py-1 rounded-full ${
               isDeficit
                 ? 'bg-[var(--neg-bg)] text-[var(--neg-text)]'
                 : 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
             }`}
           >
-            {effectiveMonthly >= 0 ? '+' : ''}
-            {formatCompact(effectiveMonthly, currency, lang)}/{bi('bln', 'mo')}
+            <span className="money-val inline-block">
+              {effectiveMonthly >= 0 ? '+' : ''}
+              {formatCompact(effectiveMonthly, currency, lang)}/{bi('bln', 'mo')}
+            </span>
           </span>
           {yieldMode === 'yield' && !isDeficit && finalGain > 0 && (
-            <span className="text-xs font-semibold font-mono-num px-3 py-1 rounded-full bg-[var(--pos-bg)] text-[var(--pos-text)] money-val">
-              +{formatCompact(finalGain, currency, lang)} {bi('imbal', 'return')}
+            <span className="text-xs font-semibold font-mono-num px-3 py-1 rounded-full bg-[var(--pos-bg)] text-[var(--pos-text)]">
+              <span className="money-val inline-block">
+                +{formatCompact(finalGain, currency, lang)} {bi('imbal', 'return')}
+              </span>
             </span>
           )}
           <span
