@@ -332,6 +332,14 @@ export function AppShell({
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  const handleDockSectionTap = (isActiveSection: boolean, target: PageRoute) => {
+    if (isActiveSection && (mainRef.current?.scrollTop || 0) > 40) {
+      scrollToTop()
+      return
+    }
+    navigate(target)
+  }
+
   const bindNavRef = (id: PageRoute) => (el: HTMLButtonElement | null) => {
     navItemRefs.current[id] = el
   }
@@ -1176,12 +1184,19 @@ export function AppShell({
         )}
 
         {/* Scrollable Main Area — airy non-full-bleed mobile gutters (20px sides & top) */}
-        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain pb-44 md:pb-24 focus:outline-none relative z-10">
-          {/* Uniform Sticky Mobile Section Sub-Pill Strip (direct intra-section navigation, zero popup modal) */}
+        <main
+          id="main-content"
+          ref={mainRef}
+          tabIndex={-1}
+          className={`flex-1 min-h-0 overflow-y-auto overscroll-y-contain ${
+            route === 'ai' ? 'pb-[92px] md:pb-8' : 'pb-44 md:pb-24'
+          } focus:outline-none relative z-10`}
+        >
+          {/* Mobile Section Sub-Pill Strip (scrolls naturally with page so inner sticky tabs never collide) */}
           {mobileSectionKey && (
             <div
               key={mobileSectionKey}
-              className="md:hidden sticky top-0 z-[15] px-3 min-[390px]:px-5 pt-3 pb-1 flex items-center justify-center pointer-events-none"
+              className="md:hidden relative z-[5] px-3 min-[390px]:px-5 pt-3 pb-0 flex items-center justify-center"
             >
               <GlidingTabs
                 variant="finstack"
@@ -1194,7 +1209,7 @@ export function AppShell({
                 }
                 value={route}
                 onChange={(id) => navigate(id)}
-                className="pointer-events-auto max-w-full"
+                className="max-w-full"
                 buttonClassName="!px-2 min-[390px]:!px-2.5 !text-[11.5px] min-[390px]:!text-[12px] !min-h-[34px]"
                 items={mobileSectionTabs}
               />
@@ -1264,7 +1279,7 @@ export function AppShell({
         </main>
 
         {/* Unified Responsive Bottom-Right Floating Utility Cluster: Scroll-to-Top (↑) + Guided Tour (?) + Floating AI */}
-        <div className="absolute right-5 bottom-[calc(94px+env(safe-area-inset-bottom,0px))] md:right-5 md:bottom-5 z-30 flex items-center gap-2">
+        <div className={`absolute right-5 bottom-[calc(94px+env(safe-area-inset-bottom,0px))] md:right-5 md:bottom-5 z-30 items-center gap-2 ${route === 'ai' ? 'hidden md:flex' : 'flex'}`}>
           {showScrollTop && (
             <button
               type="button"
@@ -1307,7 +1322,7 @@ export function AppShell({
         {/* Slot 1: Home */}
         <button
           type="button"
-          onClick={() => navigate('overview')}
+          onClick={() => handleDockSectionTap(route === 'overview', 'overview')}
           aria-current={route === 'overview' ? 'page' : undefined}
           className={`flex flex-col items-center justify-center min-h-[46px] rounded-[20px] text-[10.5px] font-semibold gap-0.5 cursor-pointer border-0 active:scale-[0.94] transition-all duration-150 ${
             route === 'overview'
@@ -1319,10 +1334,10 @@ export function AppShell({
           <span className="leading-none">Home</span>
         </button>
 
-        {/* Slot 2: Keuangan (direct jump to last visited Finance page) */}
+        {/* Slot 2: Keuangan (direct jump to last visited Finance page, or scroll top if already active) */}
         <button
           type="button"
-          onClick={() => navigate(inFin ? route : lastSectionRouteRef.current.finance)}
+          onClick={() => handleDockSectionTap(inFin, inFin ? route : lastSectionRouteRef.current.finance)}
           aria-current={inFin ? 'page' : undefined}
           className={`flex flex-col items-center justify-center min-h-[46px] rounded-[20px] text-[10.5px] font-semibold gap-0.5 cursor-pointer border-0 active:scale-[0.94] transition-all duration-150 ${
             inFin
@@ -1347,10 +1362,10 @@ export function AppShell({
           </button>
         </div>
 
-        {/* Slot 4: Rencana (direct jump to last visited Plan page) */}
+        {/* Slot 4: Rencana (direct jump to last visited Plan page, or scroll top if already active) */}
         <button
           type="button"
-          onClick={() => navigate(inPlan ? route : lastSectionRouteRef.current.plan)}
+          onClick={() => handleDockSectionTap(inPlan, inPlan ? route : lastSectionRouteRef.current.plan)}
           aria-current={inPlan ? 'page' : undefined}
           className={`relative flex flex-col items-center justify-center min-h-[46px] rounded-[20px] text-[10.5px] font-semibold gap-0.5 cursor-pointer border-0 active:scale-[0.94] transition-all duration-150 ${
             inPlan
@@ -1368,11 +1383,11 @@ export function AppShell({
           <span className="leading-none">{bi('Rencana', 'Plan')}</span>
         </button>
 
-        {/* Slot 5: Alat (direct jump to last visited Tools page) */}
+        {/* Slot 5: Alat (direct jump to last visited Tools page, or scroll top if already active) */}
         <button
           type="button"
           data-tour="mob-menu-btn"
-          onClick={() => navigate(inTools ? route : lastSectionRouteRef.current.tools)}
+          onClick={() => handleDockSectionTap(inTools, inTools ? route : lastSectionRouteRef.current.tools)}
           aria-current={inTools ? 'page' : undefined}
           className={`flex flex-col items-center justify-center min-h-[46px] rounded-[20px] text-[10.5px] font-semibold gap-0.5 cursor-pointer border-0 active:scale-[0.94] transition-all duration-150 ${
             inTools

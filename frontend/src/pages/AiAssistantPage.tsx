@@ -646,7 +646,7 @@ export function AiAssistantPage({
         data-tour="ai-workspace-input"
         onSubmit={handleSubmit}
         noValidate
-        className={`surface-card p-2.5 pl-4 flex items-center gap-2 sticky bottom-2 ${aiExhausted ? 'opacity-65' : ''}`}
+        className={`surface-card kasku-glass-chrome p-2.5 pl-4 flex items-center gap-2 sticky bottom-0 md:bottom-2 z-[45] shadow-[var(--shadow-float)] ${aiExhausted ? 'opacity-65' : ''}`}
       >
         <input
           ref={inputRef}
