@@ -54,16 +54,30 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+  const [touchedInvite, setTouchedInvite] = useState(false)
   const [touchedEmail, setTouchedEmail] = useState(false)
   const [touchedName, setTouchedName] = useState(false)
+  const [touchedPw, setTouchedPw] = useState(false)
+  const [errorSeq, setErrorSeq] = useState(0)
   const emailTrim = email.trim()
+  const isClosed = policy?.registration_mode === 'closed'
+  const needsInvite = policy?.registration_mode === 'invite_only'
+  const inviteHintError =
+    needsInvite && (touchedInvite || submitted) && !inviteCode.trim()
+      ? bi('Kode undangan wajib diisi.', 'Invite code is required.')
+      : ''
   const emailHintError =
-    touchedEmail && emailTrim.length > 0 && (!emailTrim.includes('@') || !emailTrim.includes('.'))
+    ((touchedEmail && emailTrim.length > 0) || submitted) && (!emailTrim.includes('@') || !emailTrim.includes('.'))
       ? bi('Format email belum lengkap (contoh: nama@gmail.com).', 'Incomplete email format (e.g. you@gmail.com).')
       : ''
   const nameHintError =
-    touchedName && name.trim().length === 0
+    (touchedName || submitted) && name.trim().length === 0
       ? bi('Nama wajib diisi.', 'Name is required.')
+      : ''
+  const pwHintError =
+    ((touchedPw && password.length > 0) || submitted) && !evaluatePassword(password).isStrongEnough
+      ? bi('Minimal 10 karakter dengan kombinasi 3 jenis huruf/angka/simbol.', 'At least 10 chars combining 3 character types.')
       : ''
 
   useEffect(() => {
@@ -106,7 +120,11 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
   const handleGoogleRegister = () => {
     setError('')
     if (needsInvite && !inviteCode.trim()) {
+      setSubmitted(true)
+      setTouchedInvite(true)
+      setErrorSeq((n) => n + 1)
       setError(bi('Isi kode undangan dulu sebelum klik Daftar dengan Google.', 'Enter your invite code first before continuing with Google.'))
+      document.getElementById('reg-invite')?.focus()
       return
     }
     const qs = new URLSearchParams({
@@ -117,32 +135,42 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
     window.location.href = `/api/auth/google?${qs.toString()}`
   }
 
-  const isClosed = policy?.registration_mode === 'closed'
-  const needsInvite = policy?.registration_mode === 'invite_only'
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
+    setSubmitted(true)
+    if (needsInvite && !inviteCode.trim()) {
+      setTouchedInvite(true)
+      setErrorSeq((n) => n + 1)
+      setError(bi('Kode undangan wajib diisi untuk server privat ini.', 'An invite code is required for this private server.'))
+      document.getElementById('reg-invite')?.focus()
+      return
+    }
     if (!name.trim()) {
+      setTouchedName(true)
+      setErrorSeq((n) => n + 1)
       setError(bi('Isi nama panggilanmu dulu.', 'Please enter your name first.'))
+      document.getElementById('reg-name')?.focus()
       return
     }
     const trimmedEmail = email.trim()
     if (!trimmedEmail || !trimmedEmail.includes('@') || !trimmedEmail.includes('.')) {
+      setTouchedEmail(true)
+      setErrorSeq((n) => n + 1)
       setError(bi('Masukkan alamat email yang valid.', 'Please enter a valid email address.'))
-      return
-    }
-    if (needsInvite && !inviteCode.trim()) {
-      setError(bi('Kode undangan wajib diisi untuk server privat ini.', 'An invite code is required for this private server.'))
+      document.getElementById('reg-email')?.focus()
       return
     }
     if (!evaluatePassword(password).isStrongEnough) {
+      setTouchedPw(true)
+      setErrorSeq((n) => n + 1)
       setError(
         bi(
           'Password minimal 10 karakter dengan kombinasi minimal 3 jenis: huruf besar, huruf kecil, angka, atau simbol.',
           'Password must be 10+ characters combining at least 3 of: uppercase, lowercase, number, or symbol.',
         ),
       )
+      document.getElementById('reg-password')?.focus()
       return
     }
     setLoading(true)
@@ -159,6 +187,7 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
       })
       onAuth(res.user)
     } catch (err: any) {
+      setErrorSeq((n) => n + 1)
       setError(err?.message || bi('Gagal membuat akun.', 'Failed to create account.'))
     } finally {
       setLoading(false)
@@ -274,10 +303,16 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
                       type="text"
                       autoComplete="off"
                       value={inviteCode}
+                      aria-invalid={Boolean(inviteHintError)}
+                      aria-describedby={inviteHintError ? 'reg-invite-error' : undefined}
                       onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                      onBlur={() => setTouchedInvite(true)}
                       placeholder="KASKU-XXXX-XXXX"
-                      className="input-field font-mono-num uppercase tracking-wider"
+                      className={`input-field font-mono-num uppercase tracking-wider ${inviteHintError ? '!border-[var(--neg-bar)]' : ''}`}
                     />
+                    {inviteHintError && (
+                      <p id="reg-invite-error" key={`inv-${inviteHintError}`} className="kasku-field-error text-[11px] font-medium text-[var(--neg-text)] mt-1 leading-snug">{inviteHintError}</p>
+                    )}
                     {fromInviteLink && inviteCode && (
                       <div className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--pos-text)] bg-[var(--pos-bg)] px-2.5 py-0.5 rounded-full">
                         {bi('Kode terisi otomatis dari link undangan', 'Code prefilled from invite link')}
@@ -298,13 +333,14 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
                       autoFocus
                       value={name}
                       aria-invalid={Boolean(nameHintError)}
+                      aria-describedby={nameHintError ? 'reg-name-error' : undefined}
                       onChange={(e) => setName(e.target.value)}
                       onBlur={() => setTouchedName(true)}
                       placeholder={bi('Nama tampilan', 'Display name')}
                       className={`input-field ${nameHintError ? '!border-[var(--neg-bar)]' : ''}`}
                     />
                     {nameHintError && (
-                      <p className="text-[11px] font-medium text-[var(--neg-text)] mt-1 leading-snug">{nameHintError}</p>
+                      <p id="reg-name-error" key={`name-${nameHintError}`} className="kasku-field-error text-[11px] font-medium text-[var(--neg-text)] mt-1 leading-snug">{nameHintError}</p>
                     )}
                   </div>
                   <div>
@@ -336,13 +372,14 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
                     autoComplete="email"
                     value={email}
                     aria-invalid={Boolean(emailHintError)}
+                    aria-describedby={emailHintError ? 'reg-email-error' : undefined}
                     onChange={(e) => setEmail(e.target.value)}
                     onBlur={() => setTouchedEmail(true)}
                     placeholder={bi('nama@email.com', 'you@example.com')}
                     className={`input-field ${emailHintError ? '!border-[var(--neg-bar)]' : ''}`}
                   />
                   {emailHintError && (
-                    <p className="text-[11px] font-medium text-[var(--neg-text)] mt-1 leading-snug">{emailHintError}</p>
+                    <p id="reg-email-error" key={`email-${emailHintError}`} className="kasku-field-error text-[11px] font-medium text-[var(--neg-text)] mt-1 leading-snug">{emailHintError}</p>
                   )}
                 </div>
 
@@ -356,9 +393,12 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="new-password"
                       value={password}
+                      aria-invalid={Boolean(pwHintError)}
+                      aria-describedby={pwHintError ? 'reg-pw-error' : undefined}
                       onChange={(e) => setPassword(e.target.value)}
+                      onBlur={() => setTouchedPw(true)}
                       placeholder={bi('Minimal 10 karakter kombinasi', '10+ mixed characters')}
-                      className="input-field pr-11"
+                      className={`input-field pr-11 ${pwHintError ? '!border-[var(--neg-bar)]' : ''}`}
                     />
                     <button
                       type="button"
@@ -369,11 +409,14 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
                       {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
                     </button>
                   </div>
+                  {pwHintError && (
+                    <p id="reg-pw-error" key={`pw-${pwHintError}`} className="kasku-field-error text-[11px] font-medium text-[var(--neg-text)] mt-1 leading-snug">{pwHintError}</p>
+                  )}
                   <PasswordStrengthMeter password={password} />
                 </div>
 
                 {error && (
-                  <div role="alert" className="text-xs font-medium text-[var(--neg-text)] bg-[var(--neg-bg)] border border-[var(--neg-border)] px-3.5 py-2.5 rounded-[10px]">
+                  <div key={`${errorSeq}-${error}`} role="alert" className="kasku-field-error text-xs font-medium text-[var(--neg-text)] bg-[var(--neg-bg)] border border-[var(--neg-border)] px-3.5 py-2.5 rounded-[10px]">
                     {error}
                   </div>
                 )}
@@ -431,12 +474,12 @@ export function RegisterPage({ initialEmail = '', initialInviteCode = '', onAuth
 
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11.5px] text-[var(--ink-muted)]">
             <span className="inline-flex items-center gap-1.5">
-              <Lock size={12} aria-hidden="true" /> Argon2id
+              <Lock size={12} aria-hidden="true" /> {bi('Sandi Terlindungi', 'Protected Password')}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck size={12} aria-hidden="true" /> {bi('Tanpa OTP Ribet', 'No SMS OTP Needed')}
             </span>
-            <span>{bi('Isolasi Turso SQLite', 'Isolated Turso DB')}</span>
+            <span>{bi('Data Privat Terpisah', 'Private Isolated Data')}</span>
           </div>
         </div>
       </main>

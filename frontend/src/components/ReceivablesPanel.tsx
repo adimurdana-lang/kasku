@@ -29,6 +29,7 @@ import { CustomSelect } from './ui/CustomSelect'
 import { DatePicker } from './ui/DatePicker'
 import { ToggleSwitch } from './ui/ToggleSwitch'
 import { MoneyInput } from './ui/MoneyInput'
+import { GlidingTabs } from './ui/GlidingTabs'
 
 interface Props {
   receivables: ReceivableItem[]
@@ -481,40 +482,25 @@ export function ReceivablesPanel({
                 {bi('Catat Split Bill', 'New Split Bill')}
               </h2>
             </div>
-            <div className="seg-group relative rounded-full grid grid-cols-2 p-[3px]" role="group" aria-label={bi('Mode piutang', 'Receivable mode')}>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/2)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(17,18,22,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{ transform: `translateX(${mode === 'single' ? 0 : 100}%)` }}
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('single')
+            <GlidingTabs
+              variant="compact"
+              roleMode="group"
+              ariaLabel={bi('Mode piutang', 'Receivable mode')}
+              value={mode}
+              onChange={(id) => {
+                setMode(id)
+                if (id === 'single') {
                   setDeductFromAccount(true)
                   if (!deductAccountId && activeAccounts[0]?.id) setDeductAccountId(activeAccounts[0].id)
-                }}
-                aria-pressed={mode === 'single'}
-                className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-2.5 text-[11px] whitespace-nowrap ${
-                  mode === 'single' ? '!text-[var(--seg-active-text)]' : ''
-                }`}
-              >
-                {bi('1 Orang', '1 Person')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('split')
+                } else {
                   setDeductFromAccount(false)
-                }}
-                aria-pressed={mode === 'split'}
-                className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-2.5 text-[11px] whitespace-nowrap ${
-                  mode === 'split' ? '!text-[var(--seg-active-text)]' : ''
-                }`}
-              >
-                Split Bill
-              </button>
-            </div>
+                }
+              }}
+              items={[
+                { id: 'single', label: bi('1 Orang', '1 Person') },
+                { id: 'split', label: 'Split Bill' },
+              ]}
+            />
           </div>
 
           <form onSubmit={handleCreate} noValidate className="flex flex-col gap-3.5">

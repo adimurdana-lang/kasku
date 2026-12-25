@@ -19,6 +19,7 @@ import { CustomSelect } from '../components/ui/CustomSelect'
 import { MonthPicker } from '../components/ui/MonthPicker'
 import { RangeSlider } from '../components/ui/RangeSlider'
 import { MoneyInput } from '../components/ui/MoneyInput'
+import { AnimatedMoney } from '../components/ui/AnimatedMoney'
 
 interface Props {
   user: User
@@ -348,7 +349,7 @@ export function BudgetsPage({
         <div className="text-[13px] text-[var(--ink-secondary)]">
           {bi('Total alokasi bulan ini:', 'Total monthly allocation:')}{' '}
           <strong className="font-mono-num text-base text-[var(--ink-primary)] money-val ml-1">
-            {formatMoney(totalPlanned, baseCurrency, lang)}
+            <AnimatedMoney value={totalPlanned} format={(n) => formatMoney(n, baseCurrency, lang)} />
           </strong>
         </div>
         {baseCurrency === 'IDR' && (
@@ -386,8 +387,12 @@ export function BudgetsPage({
               </div>
 
               <div className="flex items-center justify-between text-xs font-mono-num money-val">
-                <span>{bi('Terpakai:', 'Spent:')} {formatMoney(spent, baseCurrency, lang)}</span>
-                <span className="text-[var(--ink-muted)]">{bi('Sisa:', 'Left:')} {formatMoney(limit - spent, baseCurrency, lang)}</span>
+                <span>
+                  {bi('Terpakai:', 'Spent:')} <AnimatedMoney value={spent} format={(n) => formatMoney(n, baseCurrency, lang)} />
+                </span>
+                <span className="text-[var(--ink-muted)]">
+                  {bi('Sisa:', 'Left:')} <AnimatedMoney value={limit - spent} format={(n) => formatMoney(n, baseCurrency, lang)} />
+                </span>
               </div>
 
               <div className="bar-track" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={meta.label}>
@@ -478,7 +483,7 @@ export function BudgetsPage({
               <span>{bi('Darurat Cair', 'Liquid Emergency')}</span>
             </div>
             <div className="font-mono-num font-bold text-2xl text-[var(--ink-primary)] money-val">
-              {formatMoney(emergMinor, baseCurrency, lang)}
+              <AnimatedMoney value={emergMinor} format={(n) => formatMoney(n, baseCurrency, lang)} />
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
               {bi('Aman dipakai saat beneran kepepet biar nggak perlu utang atau PayLater.', 'Safe to tap during real emergencies so you avoid high-interest debt.')}
@@ -494,7 +499,7 @@ export function BudgetsPage({
               {targetMinor > 0 && <span className="font-mono-num">{goalPct}%</span>}
             </div>
             <div className="font-mono-num font-bold text-2xl text-[var(--ink-primary)] money-val">
-              {formatMoney(lockedMinor, baseCurrency, lang)}
+              <AnimatedMoney value={lockedMinor} format={(n) => formatMoney(n, baseCurrency, lang)} />
             </div>
             {targetMinor > 0 ? (
               <div className="flex flex-col gap-1">

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react'
 import { formatCompact, formatDateShort, formatMoney, formatMonthLabel } from '../lib/format'
 import { usePreferences, type Lang } from '../lib/preferences'
+import { GlidingTabs } from './ui/GlidingTabs'
 
 interface DailyPoint {
   day: number
@@ -173,7 +174,6 @@ export function CashflowChart({ series, month, currency }: Props) {
   const expenseArea = expensePts.length > 1
     ? `${expenseLine} L ${expensePts[expensePts.length - 1].x.toFixed(1)} ${baselineY.toFixed(1)} L ${expensePts[0].x.toFixed(1)} ${baselineY.toFixed(1)} Z`
     : ''
-  const modeIdx = mode === 'cumulative' ? 0 : mode === 'daily' ? 1 : 2
   const modeExplanation =
     mode === 'cumulative'
       ? bi(
@@ -256,36 +256,22 @@ export function CashflowChart({ series, month, currency }: Props) {
           </div>
         </div>
 
-        <div className="seg-group relative rounded-full grid grid-cols-3 p-[3px]" role="group" aria-label={bi('Mode grafik arus kas', 'Cashflow chart mode')}>
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/3)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(17,18,22,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            style={{ transform: `translateX(${modeIdx * 100}%)` }}
-          />
-          {(
-            [
-              { id: 'cumulative', label: bi('Kumulatif', 'Cumulative') },
-              { id: 'daily', label: bi('Kurva', 'Curve') },
-              { id: 'capsules', label: bi('Kapsul', 'Capsule') },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none whitespace-nowrap ${
-                mode === item.id ? '!text-[var(--seg-active-text)]' : ''
-              }`}
-              aria-pressed={mode === item.id}
-              onClick={() => {
-                setHoverIdx(null)
-                setPinnedIdx(null)
-                setMode(item.id)
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <GlidingTabs
+          variant="seg"
+          roleMode="group"
+          ariaLabel={bi('Mode grafik arus kas', 'Cashflow chart mode')}
+          value={mode}
+          onChange={(id) => {
+            setHoverIdx(null)
+            setPinnedIdx(null)
+            setMode(id)
+          }}
+          items={[
+            { id: 'cumulative', label: bi('Kumulatif', 'Cumulative') },
+            { id: 'daily', label: bi('Kurva', 'Curve') },
+            { id: 'capsules', label: bi('Kapsul', 'Capsule') },
+          ]}
+        />
       </div>
 
       <p className="text-[12px] text-[var(--ink-muted)] m-0 -mt-2.5 leading-relaxed">

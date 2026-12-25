@@ -40,6 +40,12 @@ export interface ScenarioDrill {
   titleEn: string
   situationId: string
   situationEn: string
+  theoryTitleId: string
+  theoryTitleEn: string
+  theoryBodyId: string
+  theoryBodyEn: string
+  formulaId: string
+  formulaEn: string
   amountIdr: number
   options: DrillOption[]
 }
@@ -68,6 +74,12 @@ export const SCENARIO_DRILLS: ScenarioDrill[] = [
     titleEn: '0% PayLater Promo With Hidden Fees',
     situationId: 'Kamu mau beli periferal Rp 450.000. Aplikasi menawarkan cicilan 3 bulan bunga 0%, tapi ada biaya layanan Rp 15.000 dan admin Rp 4.500 tiap bulan.',
     situationEn: 'You want a Rp 450,000 gadget. PayLater advertises 0% for 3 months, plus a Rp 15,000 handling fee and Rp 4,500 monthly fee.',
+    theoryTitleId: 'Biaya Efektif & Batas Rasio Utang',
+    theoryTitleEn: 'Effective Cost & Safe Debt Ratio',
+    theoryBodyId: 'Label bunga 0% jarang benar-benar gratis jika ada biaya layanan awal dan admin bulanan. Total cicilan semua platform sebaiknya tidak melewati 10% dari pemasukan bersih bulanan agar arus kas tetap lega.',
+    theoryBodyEn: 'Zero-interest labels rarely mean zero cost when handling and monthly fees apply. Keep combined installments under 10% of net monthly income so cashflow stays flexible.',
+    formulaId: 'Total Asli = Pokok + Admin Awal + (Admin Bln × Tenor)',
+    formulaEn: 'True Cost = Principal + Setup Fee + (Monthly Fee × Months)',
     amountIdr: 450000,
     options: [
       {
@@ -135,6 +147,12 @@ export const SCENARIO_DRILLS: ScenarioDrill[] = [
     titleEn: 'Rp 18,000 QRIS Treats 5x a Week',
     situationId: 'Transaksinya terasa receh karena scan pakai QRIS. Tapi kebiasaan ini kejadian 5 kali setiap minggu tanpa masuk batas dompet khusus.',
     situationEn: 'Each tap feels tiny with QRIS, yet it quietly repeats 5 times a week straight out of your main account.',
+    theoryTitleId: 'Latte Factor & Friksi Pembayaran',
+    theoryTitleEn: 'Latte Factor & Payment Friction',
+    theoryBodyId: 'Pembayaran tanpa uang fisik (QRIS/tap) menurunkan rasa sakit saat mengeluarkan uang sehingga otak menganggap nominal kecil tidak berdampak. Cara termudah meremnya bukan melarang total, tapi memisahkan dompet khusus dengan batas mingguan.',
+    theoryBodyEn: 'Cashless taps lower the pain of paying, making small amounts feel invisible. The most durable guardrail is not banning treats, but isolating them inside a capped weekly e-wallet.',
+    formulaId: 'Dampak Tahunan = Nominal × Frekuensi/Minggu × 48 Minggu',
+    formulaEn: 'Yearly Drain = Price × Times/Week × 48 Weeks',
     amountIdr: 360000,
     options: [
       {
@@ -198,6 +216,12 @@ export const SCENARIO_DRILLS: ScenarioDrill[] = [
     titleEn: 'Rp 350k Router Upgrade While Old One Works',
     situationId: 'Router kamar masih stabil buat kuliah dan kerja. Tapi ada diskon flash sale Wi-Fi 6 seharga Rp 350.000 yang kelihatan "investasi produktif".',
     situationEn: 'Your current router handles study and work fine. A Rp 350,000 Wi-Fi 6 flash sale feels like a "productive investment."',
+    theoryTitleId: 'Mental Accounting (Pos Produktif vs Keinginan)',
+    theoryTitleEn: 'Mental Accounting (Needs vs Upgrades)',
+    theoryBodyId: 'Kita sering membenarkan belanja keinginan dengan label produktif supaya terasa aman. Uji objektifnya sederhana: jika alat lama masih bekerja normal minggu ini, maka barang tersebut adalah keinginan (pos Hedon) dan wajib menunggu 48 jam.',
+    theoryBodyEn: 'We often justify upgrades by labeling them productive. The clean test: if your current tool still handles this week without blocking work, it belongs in Fun and waits 48 hours.',
+    formulaId: 'Uji Beli: Alat lama rusak? Ya = Belajar | Tidak = Hedon (Tunggu 48j)',
+    formulaEn: 'Upgrade Test: Current broken? Yes = Growth | No = Fun (Pause 48h)',
     amountIdr: 350000,
     options: [
       {
@@ -263,6 +287,12 @@ export const SCENARIO_DRILLS: ScenarioDrill[] = [
     titleEn: 'Rp 1,000,000 Project Bonus Just Landed',
     situationId: 'Kebutuhan bulananmu sudah aman. Tiba-tiba ada pemasukan ekstra Rp 1.000.000 dari kerja sampingan atau bonus. Cara paling pas membaginya?',
     situationEn: 'Your regular month is covered and a Rp 1,000,000 freelance bonus arrives. How do you split it right away?',
+    theoryTitleId: 'Pay Yourself First (Aturan Uang Ekstra)',
+    theoryTitleEn: 'Pay Yourself First (Windfall Rule)',
+    theoryBodyId: 'Pendapatan dadakan rentan terkena lifestyle creep jika dibiarkan mengendap di rekening belanja. Membagi bonus di awal memakai rasio 50% Tabungan, 30% Belajar/Alat, dan 20% Self-Reward menjaga keseimbangan jangka panjang dan kepuasan hari ini.',
+    theoryBodyEn: 'Unexpected cash triggers lifestyle creep when left unallocated. Splitting it immediately 50% Savings, 30% Growth, and 20% Reward locks progress while keeping motivation high.',
+    formulaId: 'Bonus = 50% Tabungan + 30% Belajar/Alat + 20% Hedon',
+    formulaEn: 'Windfall = 50% Savings + 30% Growth + 20% Fun',
     amountIdr: 1000000,
     options: [
       {
@@ -332,6 +362,12 @@ export const SCENARIO_DRILLS: ScenarioDrill[] = [
     titleEn: 'Rp 80k Add-On for a Rp 150k Item',
     situationId: 'Kamu sudah beli casing atau aksesori setup seharga Rp 150.000. Rasanya kurang pas, jadi tergoda tambah komponen Rp 80.000 lagi supaya "sekalian bagus".',
     situationEn: 'You already spent Rp 150,000 on a setup item. It feels incomplete, tempting you to add another Rp 80,000 part to "make it worth it."',
+    theoryTitleId: 'Sunk Cost Fallacy (Biaya Tenggelam)',
+    theoryTitleEn: 'Sunk Cost Fallacy',
+    theoryBodyId: 'Uang yang sudah keluar tidak bisa ditarik kembali oleh pembelian tambahan. Keputusan rasional hanya mempertimbangkan biaya tambahan dibanding manfaat ke depan, dengan batas praktis aksesori tidak lebih dari 35% harga awal.',
+    theoryBodyEn: 'Money already spent cannot be rescued by spending more. Rational choices compare only new cost against future value, with a 35% practical cap on add-ons.',
+    formulaId: 'Rasio Add-On = (Biaya Tambahan ÷ Harga Awal) × 100% ≤ 35%',
+    formulaEn: 'Add-On Ratio = (Extra Cost ÷ Original Price) × 100% ≤ 35%',
     amountIdr: 80000,
     options: [
       {
@@ -394,6 +430,12 @@ export const SCENARIO_DRILLS: ScenarioDrill[] = [
     titleEn: 'Income Drops to Rp 500k, Essentials Rp 440k',
     situationId: 'Bulan ini kiriman atau honor hanya Rp 500.000, sementara bensin, makan, dan kuota butuh Rp 440.000. Target nabung biasamu Rp 200.000.',
     situationEn: 'This month income drops to Rp 500,000 while fuel, food, and data cost Rp 440,000. Your usual savings target is Rp 200,000.',
+    theoryTitleId: 'Arus Kas Fleksibel & Prioritas Survival',
+    theoryTitleEn: 'Flexible Cashflow & Survival Priority',
+    theoryBodyId: 'Pada bulan pemasukan turun, prioritas nomor satu adalah menjaga kebutuhan dasar tetap terpenuhi tanpa menambah utang baru. Target tabungan boleh diperkecil sementara karena konsistensi kebiasaan lebih penting daripada memaksakan angka defisit.',
+    theoryBodyEn: 'In lean months, covering basics without new debt comes first. Scaling savings down temporarily keeps the habit alive without triggering deficit debt.',
+    formulaId: 'Bulan Ketat: Tabungan Aman = Pemasukan − Kebutuhan Dasar',
+    formulaEn: 'Lean Month: Safe Savings = Income − Essentials',
     amountIdr: 500000,
     options: [
       {
@@ -445,6 +487,143 @@ export const SCENARIO_DRILLS: ScenarioDrill[] = [
           { labelId: 'Tabung Aman', labelEn: 'Safe Save', valueIdr: 60000, tone: 'good' },
         ],
         actionKind: 'budgets',
+      },
+    ],
+  },
+  {
+    id: 'sub-hike-silent',
+    tagId: 'Langganan',
+    tagEn: 'Sub Creep',
+    durationId: '1 mnt',
+    durationEn: '1 min',
+    titleId: 'Langganan Cloud & Streaming Naik Harga Diam-Diam',
+    titleEn: 'Cloud & Streaming Quietly Raised Monthly Price',
+    situationId: 'Dua langganan naik masing-masing Rp 22.000/bulan. Notifikasi emailnya terlewat karena autodebit, dan salah satunya cuma dibuka 1x bulan lalu.',
+    situationEn: 'Two auto-renew subscriptions each jumped Rp 22,000/mo. You barely opened one of them last month.',
+    theoryTitleId: 'Subscription Creep (Kebocoran Otomatis)',
+    theoryTitleEn: 'Subscription Creep',
+    theoryBodyId: 'Tagihan autodebit memanfaatkan efek inersia (malas membatalkan). Mengelompokkan layanan menjadi Wajib dan Bisa Di-cut lalu meninjaunya per kuartal mencegah kenaikan harga diam-diam menguras anggaran tahunan.',
+    theoryBodyEn: 'Auto-renew bills rely on inertia. Separating Essential vs Cuttable subscriptions and auditing quarterly keeps silent price hikes from draining yearly cash.',
+    formulaId: 'Kerugian Tahunan = Kenaikan/Bln × 12 Bln × Jumlah Layanan',
+    formulaEn: 'Annual Creep = Monthly Hike × 12 Months × App Count',
+    amountIdr: 44000,
+    options: [
+      {
+        id: 'a',
+        labelId: 'Biarkan aja, cuma naik Rp 22rb per layanan',
+        labelEn: 'Leave it, Rp 22k per app feels tiny',
+        isOptimal: false,
+        verdictTitleId: 'Bocor diam-diam Rp 528rb setahun',
+        verdictTitleEn: 'Drains Rp 528k quietly per year',
+        feedbackId: 'Kenaikan kecil yang terulang 12 bulan tanpa evaluasi menggerus anggaran yang harusnya bisa mengisi dana darurat atau alat kerja.',
+        feedbackEn: 'Small price hikes repeating for 12 months quietly eat cash meant for goals or emergencies.',
+        deltaLabelId: 'Bocor Rp 528rb/thn',
+        deltaLabelEn: 'Leaks Rp 528k/yr',
+        bars: [
+          { labelId: 'Biaya Kenaikan 1 Thn', labelEn: 'Annual Hike', valueIdr: 528000, tone: 'bad' },
+          { labelId: 'Target Hemat', labelEn: 'Target Cut', valueIdr: 0, tone: 'good' },
+        ],
+      },
+      {
+        id: 'b',
+        labelId: 'Audit Tagihan Rutin, jeda yang jarang dipakai & pindah paket',
+        labelEn: 'Audit Recurring Bills, pause low-use app & downgrade',
+        isOptimal: true,
+        verdictTitleId: 'Kunci kembali Rp 528rb+/thn ke Tabungan',
+        verdictTitleEn: 'Recover Rp 528k+/yr straight into Savings',
+        feedbackId: 'Tandai layanan jarang dipakai sebagai Bisa Di-cut di Tagihan Rutin KasKu. Evaluasi 2 menit tiap kuartal menyelamatkan ratusan ribu per tahun.',
+        feedbackEn: 'Flag rarely used services as Cuttable inside Recurring Bills. A 2-minute quarterly check saves hundreds of thousands yearly.',
+        deltaLabelId: 'Hemat Rp 528rb+/thn',
+        deltaLabelEn: 'Saved Rp 528k+/yr',
+        bars: [
+          { labelId: 'Uang Selamat', labelEn: 'Cash Saved', valueIdr: 528000, tone: 'good' },
+          { labelId: 'Kalau Dibiarkan', labelEn: 'If Ignored', valueIdr: 0, tone: 'neutral' },
+        ],
+        actionKind: 'budgets',
+      },
+      {
+        id: 'c',
+        labelId: 'Bayar paket tahunan di muka buat yang jarang dipakai',
+        labelEn: 'Switch the unused app to an annual plan for a discount',
+        isOptimal: false,
+        verdictTitleId: 'Diskon pada barang yang jarang dipakai tetap rugi',
+        verdictTitleEn: 'Discount on unused apps is still wasted money',
+        feedbackId: 'Mengunci uang setahun penuh untuk layanan yang cuma dibuka sebulan sekali justru memperbesar biaya mati.',
+        feedbackEn: 'Locking a full year of cash into a rarely opened tool turns a small leak into a sunk cost.',
+        deltaLabelId: 'Uang terkunci 12 bln',
+        deltaLabelEn: 'Cash locked 12 mo',
+        bars: [
+          { labelId: 'Bayar Tahunan', labelEn: 'Annual Lock', valueIdr: 650000, tone: 'bad' },
+          { labelId: 'Jeda / Cut', labelEn: 'Pause / Cut', valueIdr: 0, tone: 'good' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'checkout-micro-fee',
+    tagId: 'Biaya Tersembunyi',
+    tagEn: 'Hidden Fees',
+    durationId: '1 mnt',
+    durationEn: '1 min',
+    titleId: 'Makan Rp 25rb Jadi Rp 44rb Karena Ongkir & Layanan',
+    titleEn: 'Rp 25k Meal Becomes Rp 44k After Delivery Fees',
+    situationId: 'Malam-malam malas keluar, kamu pesan makanan Rp 25.000. Di checkout muncul ongkir, biaya platform, dan kemasan sehingga total jadi Rp 44.000 (naik 76%).',
+    situationEn: 'Late at night a Rp 25,000 meal jumps to Rp 44,000 at checkout (+76%) after delivery and platform fees.',
+    theoryTitleId: 'Markup Checkout & Biaya Kenyamanan',
+    theoryTitleEn: 'Checkout Markup & Convenience Tax',
+    theoryBodyId: 'Promo gratis ongkir sering menaikkan total belanja lewat batas minimum pembelian. Hitung selisih harga asli dengan harga akhir checkout agar kamu sadar berapa persen uang ekstra yang keluar hanya untuk kenyamanan sesaat.',
+    theoryBodyEn: 'Free-shipping thresholds often inflate total cart spend past the fee itself. Check percentage markup before tapping pay so convenience costs stay visible.',
+    formulaId: 'Markup % = ((Total Checkout − Harga Asli) ÷ Harga Asli) × 100%',
+    formulaEn: 'Markup % = ((Checkout Total − Base Price) ÷ Base Price) × 100%',
+    amountIdr: 44000,
+    options: [
+      {
+        id: 'a',
+        labelId: 'Checkout saja karena lapar, selisihnya nggak sampai Rp 20rb',
+        labelEn: 'Check out anyway, extra fee is under Rp 20k',
+        isOptimal: false,
+        verdictTitleId: 'Biaya layanan 76% lebih besar dari porsi wajar',
+        verdictTitleEn: 'Fees inflated the meal cost by 76%',
+        feedbackId: 'Kalau kejadian 3x seminggu, biaya ekstra ongkir dan platform saja mencapai Rp 228.000/bulan tanpa menambah gizi atau nilai.',
+        feedbackEn: 'At 3x a week, delivery and platform fees alone hit Rp 228,000/month with zero extra value.',
+        deltaLabelId: '+Rp 228rb/bln ekstra',
+        deltaLabelEn: '+Rp 228k/mo extra',
+        bars: [
+          { labelId: 'Ongkir + Layanan/bln', labelEn: 'Monthly Fees', valueIdr: 228000, tone: 'bad' },
+          { labelId: 'Ambil Sendiri', labelEn: 'Self Pickup', valueIdr: 0, tone: 'good' },
+        ],
+      },
+      {
+        id: 'b',
+        labelId: 'Masak simpel di kos atau ambil langsung (selamat Rp 19rb)',
+        labelEn: 'Cook simple food or pick up directly (save Rp 19k)',
+        isOptimal: true,
+        verdictTitleId: 'Biaya ekstra 0%, hemat Rp 228rb/bulan',
+        verdictTitleEn: 'Zero junk fees, save Rp 228k/month',
+        feedbackId: 'Sediakan stok telur/mie/oat buat momen malas keluar. Kamu tetap kenyang tanpa membayar pajak kemalasan hampir dua kali harga makanan.',
+        feedbackEn: 'Keep simple staples on hand for tired nights so convenience fees never double the price of dinner.',
+        deltaLabelId: 'Hemat Rp 19rb sekali',
+        deltaLabelEn: 'Saved Rp 19k now',
+        bars: [
+          { labelId: 'Harga Asli', labelEn: 'Base Meal', valueIdr: 25000, tone: 'good' },
+          { labelId: 'Total Delivery', labelEn: 'Delivered Total', valueIdr: 44000, tone: 'bad' },
+        ],
+      },
+      {
+        id: 'c',
+        labelId: 'Tambah menu lain Rp 30rb biar dapat gratis ongkir Rp 10rb',
+        labelEn: 'Add Rp 30k extra food to unlock Rp 10k free shipping',
+        isOptimal: false,
+        verdictTitleId: 'Keluar Rp 64rb demi "hemat" Rp 10rb',
+        verdictTitleEn: 'Spent Rp 64k just to "save" Rp 10k',
+        feedbackId: 'Menambah barang demi minimum gratis ongkir membuat total belanja naik drastis melebihi ongkir aslinya.',
+        feedbackEn: 'Padding your cart to chase free shipping always costs more than just skipping the delivery order.',
+        deltaLabelId: 'Total naik ke Rp 64rb',
+        deltaLabelEn: 'Total jumped to Rp 64k',
+        bars: [
+          { labelId: 'Checkout Kejar Promo', labelEn: 'Promo Cart', valueIdr: 64000, tone: 'bad' },
+          { labelId: 'Harga Awal', labelEn: 'Base Meal', valueIdr: 25000, tone: 'good' },
+        ],
       },
     ],
   },

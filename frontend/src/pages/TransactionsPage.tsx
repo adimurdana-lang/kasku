@@ -16,6 +16,7 @@ import { useToast } from '../lib/toast'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { CustomSelect } from '../components/ui/CustomSelect'
 import { DatePicker } from '../components/ui/DatePicker'
+import { GlidingTabs } from '../components/ui/GlidingTabs'
 
 interface Props {
   month: string
@@ -264,45 +265,30 @@ export function TransactionsPage({
       {/* Filter bar with Date Scope + CustomSelect + Custom DatePicker range */}
       <div data-tour="tx-controls" className="surface-card p-5 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="seg-group relative grid grid-cols-3 p-[3px] w-full sm:w-auto" role="group" aria-label={bi('Cakupan tanggal', 'Date scope')}>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/3)] rounded-[6px] bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(17,18,22,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              style={{
-                transform: `translateX(${dateScope === 'month' ? 0 : dateScope === 'all' ? 100 : 200}%)`,
-              }}
-            />
-            <button
-              type="button"
-              className={`seg-btn relative z-10 !bg-transparent !shadow-none px-1.5 sm:px-3 text-[11.5px] sm:text-[0.76rem] truncate ${
-                dateScope === 'month' ? '!text-[var(--seg-active-text)]' : ''
-              }`}
-              aria-pressed={dateScope === 'month'}
-              onClick={() => setDateScope('month')}
-            >
-              {formatMonthLabel(month, lang)}
-            </button>
-            <button
-              type="button"
-              className={`seg-btn relative z-10 !bg-transparent !shadow-none px-1.5 sm:px-3 text-[11.5px] sm:text-[0.76rem] truncate ${
-                dateScope === 'all' ? '!text-[var(--seg-active-text)]' : ''
-              }`}
-              aria-pressed={dateScope === 'all'}
-              onClick={() => setDateScope('all')}
-            >
-              {bi('Semua Waktu', 'All Time')}
-            </button>
-            <button
-              type="button"
-              className={`seg-btn relative z-10 !bg-transparent !shadow-none px-1.5 sm:px-3 text-[11.5px] sm:text-[0.76rem] truncate ${
-                dateScope === 'range' ? '!text-[var(--seg-active-text)]' : ''
-              }`}
-              aria-pressed={dateScope === 'range'}
-              onClick={() => setDateScope('range')}
-            >
-              {bi('Rentang', 'Custom Range')}
-            </button>
-          </div>
+          <GlidingTabs
+            variant="seg"
+            roleMode="group"
+            fullWidthMobile
+            ariaLabel={bi('Cakupan tanggal', 'Date scope')}
+            value={dateScope}
+            onChange={(id) => setDateScope(id)}
+            items={[
+              {
+                id: 'month',
+                label: formatMonthLabel(month, lang),
+                shortLabel: (() => {
+                  const [y, m] = month.split('-').map(Number)
+                  if (!y || !m) return formatMonthLabel(month, lang)
+                  return new Date(y, m - 1, 1).toLocaleDateString(lang === 'en' ? 'en-US' : 'id-ID', {
+                    month: 'short',
+                    year: '2-digit',
+                  })
+                })(),
+              },
+              { id: 'all', label: bi('Semua Waktu', 'All Time'), shortLabel: bi('Semua', 'All') },
+              { id: 'range', label: bi('Rentang', 'Custom Range'), shortLabel: bi('Rentang', 'Range') },
+            ]}
+          />
           <span className="text-xs font-medium text-[var(--ink-muted)] font-mono-num">
             {bi(`${filtered.length} transaksi`, `${filtered.length} transaction${filtered.length === 1 ? '' : 's'}`)}
           </span>
@@ -449,7 +435,7 @@ export function TransactionsPage({
                           title={bi('Klik untuk edit transaksi', 'Click to edit transaction')}
                           className="group w-full text-left bg-transparent border-0 p-0 cursor-pointer"
                         >
-                          <div className="font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
+                          <div className="font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors line-clamp-2 leading-snug">
                             {t.note || catDisplay}
                           </div>
                           <div className="text-xs text-[var(--ink-muted)] truncate mt-0.5">

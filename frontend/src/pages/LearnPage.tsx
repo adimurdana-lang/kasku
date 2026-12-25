@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   Sparkles,
   CheckCircle2,
@@ -12,6 +12,8 @@ import {
   Check,
   RotateCcw,
   ChevronRight,
+  ChevronDown,
+  BookOpen,
   Flame,
   Gamepad2,
 } from 'lucide-react'
@@ -33,8 +35,9 @@ import { CustomSelect } from '../components/ui/CustomSelect'
 import { RangeSlider } from '../components/ui/RangeSlider'
 import { MoneyInput } from '../components/ui/MoneyInput'
 import { ToggleSwitch } from '../components/ui/ToggleSwitch'
-import { TiltCard3D } from '../components/ui/TiltCard3D'
-import lab3dImg from '../assets/3d/lab-3d.jpg'
+import { GlidingTabs, useVerticalGlidingPill } from '../components/ui/GlidingTabs'
+import { AnimatedMoney, AnimatedNumber } from '../components/ui/AnimatedMoney'
+import { useSlideDirection } from '../lib/useSlideDirection'
 
 interface Props {
   user: User
@@ -93,12 +96,12 @@ function DrillConsequenceChart({
                   {lang === 'en' ? b.labelEn : b.labelId}
                 </span>
                 <span className="font-mono-num font-bold text-[var(--ink-primary)] money-val">
-                  {formatCompact(b.valueIdr, 'IDR', lang)}
+                  <AnimatedMoney value={b.valueIdr} format={(n) => formatCompact(n, 'IDR', lang)} />
                 </span>
               </div>
               <div className="h-[10px] w-full rounded-full bg-[var(--bar-track-bg)] overflow-hidden">
                 <div
-                  className="h-full rounded-full transition-[width] duration-300 ease-out"
+                  className="h-full rounded-full transition-[width] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{
                     width: `${pct}%`,
                     backgroundColor: toneFill(b.tone),
@@ -120,7 +123,7 @@ function SplitDonutSvg({
 }: {
   slices: { key: string; label: string; value: number; color: string }[]
   totalLabel: string
-  totalText: string
+  totalText: ReactNode
 }) {
   const r = 56
   const c = 2 * Math.PI * r
@@ -185,15 +188,22 @@ export function LearnPage({
   const incomeCats = useMemo(() => categories.filter((c) => !c.is_archived && c.kind === 'income'), [categories])
 
   const [tab, setTab] = useState<LabTab>('drills')
+  const tabIdx = tab === 'drills' ? 0 : tab === 'split' ? 1 : tab === 'sim' ? 2 : 3
+  const tabSlideCls = useSlideDirection(tabIdx)
 
   // Tab 1: Scenario Drills
   const [drillIdx, setDrillIdx] = useState(0)
+  const drillSlideCls = useSlideDirection(drillIdx)
+  const [showTheory, setShowTheory] = useState(false)
+  const drillRailRef = useRef<HTMLDivElement>(null)
+  const drillPillRef = useRef<HTMLSpanElement>(null)
   const [drillAnswers, setDrillAnswers] = useState<Record<string, string>>(() =>
     readStoredMap('kasku_drills_v2'),
   )
   const activeDrill = SCENARIO_DRILLS[drillIdx] || SCENARIO_DRILLS[0]
   const pickedOptionId = drillAnswers[activeDrill.id] || ''
   const pickedOption = activeDrill.options.find((o) => o.id === pickedOptionId) || null
+  useVerticalGlidingPill(drillRailRef, drillPillRef, `${tab}:${drillIdx}`)
 
   const chooseDrillOption = (drillId: string, optionId: string) => {
     setDrillAnswers((prev) => {
@@ -235,6 +245,8 @@ export function LearnPage({
 
   // Tab 3: Interactive Decision Sandbox
   const [simTool, setSimTool] = useState<SimTool>('buy')
+  const simToolIdx = simTool === 'buy' ? 0 : simTool === 'qris' ? 1 : simTool === 'addon' ? 2 : 3
+  const simSlideCls = useSlideDirection(simToolIdx)
   const [itemName, setItemName] = useState('')
   const [itemPrice, setItemPrice] = useState(baseCurrency === 'IDR' ? '250000' : '45')
   const [oldWorks, setOldWorks] = useState(true)
@@ -249,6 +261,8 @@ export function LearnPage({
 
   // Tab 4: Habits & Mastery Checklist
   const [habitFilter, setHabitFilter] = useState<'all' | 'todo' | 'done'>('all')
+  const habitFilterIdx = habitFilter === 'all' ? 0 : habitFilter === 'todo' ? 1 : 2
+  const habitSlideCls = useSlideDirection(habitFilterIdx)
   const [checkedRules, setCheckedRules] = useState<Record<string, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem('kasku_ifthen_10') || '{}')
@@ -473,8 +487,8 @@ export function LearnPage({
       title: bi('Latihan Kasus', 'Case Drills'),
       sub: `${drillsCompleted}/${SCENARIO_DRILLS.length} ${bi('selesai', 'done')}`,
       desc: bi(
-        'Uji keputusan di 6 situasi jebakan uang (PayLater, QRIS, promo). Aman, tidak mengubah saldomu.',
-        'Test choices across 6 real money traps. Safe simulation that never touches your balance.',
+        `Uji keputusan di ${SCENARIO_DRILLS.length} situasi jebakan uang (PayLater, QRIS, promo). Aman, tidak mengubah saldomu.`,
+        `Test choices across ${SCENARIO_DRILLS.length} real money traps. Safe simulation that never touches your balance.`,
       ),
       bg: 'var(--tile-mint-bg)',
       text: 'var(--tile-mint-ink)',
@@ -482,7 +496,7 @@ export function LearnPage({
     {
       num: '02',
       tabId: 'split',
-      title: bi('Bagi Pemasukan', 'Payday Split'),
+      title: bi('Simulasi Bagi', 'Payday Split'),
       sub: bi('Preset / Custom', 'Preset / Custom'),
       desc: bi(
         'Pecah gaji atau bonus langsung ke pos anggaran dan kantong tabungan dalam satu klik.',
@@ -518,7 +532,7 @@ export function LearnPage({
   ]
 
   return (
-    <div className="flex flex-col gap-5 sm:gap-6">
+    <div className="flex flex-col gap-5 sm:gap-6 pb-16 md:pb-8">
       {/* HALO LAB Filko + Shakuro Studio Hero */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-7 surface-card p-5 sm:p-6 flex flex-col justify-between gap-5">
@@ -530,7 +544,7 @@ export function LearnPage({
               </span>
               <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold font-mono-num px-2.5 py-1 rounded-full bg-[var(--bg-subtle)] text-[var(--ink-primary)]">
                 <Flame size={13} className="text-[#D94E5A]" aria-hidden="true" />
-                {masteryScore}/100 · {masteryLabel}
+                <AnimatedNumber value={masteryScore} />/100 · {masteryLabel}
               </span>
             </div>
 
@@ -553,7 +567,7 @@ export function LearnPage({
                   {bi('Skor Praktik KasKu', 'KasKu Practice Score')}
                 </span>
                 <span className="font-mono-num font-bold text-[var(--accent-primary)]">
-                  {masteryScore}%
+                  <AnimatedNumber value={masteryScore} suffix="%" />
                 </span>
               </div>
               <div className="h-[8px] rounded-full bg-[var(--bar-track-bg)] overflow-hidden">
@@ -575,7 +589,7 @@ export function LearnPage({
                   type="button"
                   onClick={() => setTab(mc.tabId)}
                   aria-pressed={active}
-                  className={`rounded-[16px] p-3.5 text-left border cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 flex flex-col justify-between gap-2 ${
+                  className={`rounded-[16px] p-3.5 text-left border cursor-pointer transition-[border-color,box-shadow,background-color] duration-150 flex flex-col justify-between gap-2 ${
                     active
                       ? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/20'
                       : 'border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
@@ -607,95 +621,173 @@ export function LearnPage({
           </div>
         </div>
 
-        {/* Right: Studio 3D Showcase Card */}
+        {/* Right: Square-proportioned Alif Frosted Glass Mastery Bento Card */}
         <div className="lg:col-span-5 flex">
-          <TiltCard3D maxTilt={6} wrapClassName="w-full flex" className="w-full rounded-[24px]">
-            <div
-              className="w-full h-full stage-emerald-dark rounded-[24px] p-4 sm:p-5 flex flex-col justify-between gap-3 [transform-style:preserve-3d]"
-              style={{ background: '#0B110F' }}
-            >
-              <div className="kasku-3d-z1 flex items-center justify-between gap-2 relative z-10">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-white/80">
-                  {bi('Kit Praktik 3D', '3D Practice Kit')}
+          <div className="w-full h-full surface-card p-5 sm:p-6 flex flex-col justify-between gap-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary)]">
+                  <Sparkles size={13} aria-hidden="true" />
+                  {bi('Peta Kemahiran', 'Mastery Map')}
                 </span>
-                <span className="text-[11px] font-mono-num font-bold px-2.5 py-0.5 rounded-full bg-[#2EC37C]/20 text-[#86EFAC] border border-[#2EC37C]/35">
-                  {drillsOptimal}/{SCENARIO_DRILLS.length} {bi('Optimal', 'Optimal')}
-                </span>
+                <div className="text-[18px] font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
+                  {masteryLabel}
+                </div>
+                <div className="text-[12px] text-[var(--ink-secondary)] mt-0.5">
+                  {drillsOptimal}/{SCENARIO_DRILLS.length} {bi('keputusan optimal tercapai', 'optimal decisions reached')}
+                </div>
               </div>
 
-              <div className="kasku-3d-z2 relative rounded-[18px] overflow-hidden aspect-[16/10] lg:h-[212px] lg:aspect-auto bg-[#0B110F]">
-                <img
-                  src={lab3dImg}
-                  alt={bi('Toolkit praktik keuangan 3D', '3D finance practice toolkit')}
-                  className="w-full h-full object-cover object-center select-none pointer-events-none"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 pointer-events-none"
-                  style={{
-                    background: 'radial-gradient(ellipse 75% 75% at 50% 50%, transparent 52%, rgba(11,17,15,0.62) 100%)',
-                  }}
-                />
-              </div>
-
-              <div className="kasku-3d-z3 grid grid-cols-3 gap-2 relative z-10">
-                <div className="rounded-[12px] bg-[#141D1A] border border-white/10 px-2.5 py-2 text-center">
-                  <div className="text-[13px] font-bold font-mono-num text-white">{drillsCompleted}/{SCENARIO_DRILLS.length}</div>
-                  <div className="text-[10px] text-white/80">{bi('Kasus', 'Cases')}</div>
-                </div>
-                <div className="rounded-[12px] bg-[#141D1A] border border-white/10 px-2.5 py-2 text-center">
-                  <div className="text-[13px] font-bold font-mono-num text-[#86EFAC]">{checkinStreak} {bi('mgg', 'wk')}</div>
-                  <div className="text-[10px] text-white/80">Streak</div>
-                </div>
-                <div className="rounded-[12px] bg-[#141D1A] border border-white/10 px-2.5 py-2 text-center">
-                  <div className="text-[12.5px] font-bold font-mono-num text-white truncate money-val">
-                    {formatCompact(coolingSaved, baseCurrency, lang)}
-                  </div>
-                  <div className="text-[10px] text-white/80">{bi('Hemat 48j', 'Saved 48h')}</div>
+              <div className="relative w-[78px] h-[78px] shrink-0">
+                <svg viewBox="0 0 84 84" className="w-full h-full -rotate-90" aria-hidden="true">
+                  <circle cx="42" cy="42" r="34" fill="none" stroke="var(--bar-track-bg)" strokeWidth="8" />
+                  <circle
+                    cx="42"
+                    cy="42"
+                    r="34"
+                    fill="none"
+                    stroke="var(--accent-mint-vivid)"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={`${Math.max(0.05, masteryScore / 100) * 213.6} 213.6`}
+                    className="transition-[stroke-dasharray] duration-300 ease-out"
+                  />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-[19px] font-bold font-mono-num leading-none text-[var(--ink-primary)]">
+                    <AnimatedNumber value={masteryScore} />
+                  </span>
+                  <span className="text-[9.5px] font-medium text-[var(--ink-muted)] mt-0.5">/100</span>
                 </div>
               </div>
             </div>
-          </TiltCard3D>
+
+            {/* Balanced 2x2 Full-Fill Metric Grid */}
+            <div className="grid grid-cols-2 gap-3 my-auto">
+              <div className="rounded-[18px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col justify-between gap-2.5 min-h-[112px]">
+                <span className="text-[11.5px] font-semibold text-[var(--ink-secondary)]">
+                  {bi('Latihan Kasus', 'Case Drills')}
+                </span>
+                <div>
+                  <div className="text-[20px] font-bold font-mono-num text-[var(--ink-primary)] leading-tight">
+                    <AnimatedNumber value={drillsCompleted} />/{SCENARIO_DRILLS.length}
+                  </div>
+                  <div className="h-[6px] rounded-full bg-[var(--bar-track-bg)] overflow-hidden mt-2">
+                    <div
+                      className="h-full rounded-full bg-[#2EC37C] transition-[width] duration-300"
+                      style={{ width: `${Math.round((drillsCompleted / SCENARIO_DRILLS.length) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-[18px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col justify-between gap-2.5 min-h-[112px]">
+                <span className="text-[11.5px] font-semibold text-[var(--ink-secondary)]">
+                  {bi('Kebiasaan Aktif', 'Daily Habits')}
+                </span>
+                <div>
+                  <div className="text-[20px] font-bold font-mono-num text-[var(--ink-primary)] leading-tight">
+                    <AnimatedNumber value={rulesDoneCount} />/{PRACTICAL_RULES.length}
+                  </div>
+                  <div className="h-[6px] rounded-full bg-[var(--bar-track-bg)] overflow-hidden mt-2">
+                    <div
+                      className="h-full rounded-full bg-[var(--accent-cobalt)] transition-[width] duration-300"
+                      style={{ width: `${Math.round((rulesDoneCount / PRACTICAL_RULES.length) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={onOpenCheckin}
+                className="text-left rounded-[18px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] p-4 flex flex-col justify-between gap-2 min-h-[112px] cursor-pointer transition-colors"
+              >
+                <span className="text-[11.5px] font-semibold text-[var(--ink-secondary)]">
+                  {bi('Check-in Rutin', 'Weekly Check-in')}
+                </span>
+                <div>
+                  <div className="text-[16.5px] font-bold text-[var(--ink-primary)] leading-tight">
+                    {checkinStreak === 0
+                      ? bi('Belum mulai', 'Not started')
+                      : bi(`${checkinStreak} Minggu`, `${checkinStreak} ${checkinStreak === 1 ? 'Week' : 'Weeks'}`)}
+                  </div>
+                  <div className="text-[11px] font-medium text-[var(--accent-primary)] mt-1">
+                    {bi('Check-in mingguan →', 'Start weekly check →')}
+                  </div>
+                </div>
+              </button>
+
+              <div className="rounded-[18px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col justify-between gap-2 min-h-[112px]">
+                <span className="text-[11.5px] font-semibold text-[var(--ink-secondary)]">
+                  {bi('Hemat 48 Jam', 'Saved 48h')}
+                </span>
+                <div>
+                  <div className="text-[17px] font-bold font-mono-num text-[var(--pos-text)] leading-tight money-val">
+                    <AnimatedMoney value={coolingSaved} format={(n) => formatCompact(n, baseCurrency, lang)} />
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-muted)] mt-1">
+                    {skippedCount} {bi('barang batal beli', 'items skipped')}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const nextIdx = SCENARIO_DRILLS.findIndex((d) => !drillAnswers[d.id])
+                  setDrillIdx(nextIdx >= 0 ? nextIdx : 0)
+                  setShowTheory(false)
+                  setTab('drills')
+                }}
+                className="btn btn-primary flex-1 min-h-[42px] rounded-full text-[12.5px] px-4"
+              >
+                <span>
+                  {drillsCompleted < SCENARIO_DRILLS.length
+                    ? bi('Lanjut Kasus Berikutnya', 'Continue Next Case')
+                    : bi('Ulangi Studi Kasus', 'Replay Case Drills')}
+                </span>
+                <ChevronRight size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenCheckin}
+                className="btn btn-secondary min-h-[42px] rounded-full text-[12px] px-4"
+              >
+                {bi('Check-in 2 Mnt', '2-Min Check-in')}
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Centered Finstack Tab Strip */}
-      <div className="flex items-center justify-center w-full">
-        <div
-          data-tour="learn-tabs"
-          role="tablist"
-          aria-label={bi('Menu lab praktik', 'Practice lab sections')}
-          className="finstack-tab-strip max-sm:!grid max-sm:!grid-cols-4 max-sm:!w-full max-sm:!gap-1"
-        >
-          {(
-            [
-              { id: 'drills' as LabTab, label: bi('Latihan Kasus', 'Case Drills'), short: bi('Kasus', 'Cases'), Icon: Gamepad2 },
-              { id: 'split' as LabTab, label: bi('Bagi Pemasukan', 'Payday Split'), short: bi('Bagi', 'Split'), Icon: Wallet },
-              { id: 'sim' as LabTab, label: bi('Uji Belanja', 'Spend Test'), short: bi('Uji', 'Test'), Icon: FlaskConical },
-              { id: 'rules' as LabTab, label: bi('Kebiasaan & Skor', 'Habits & Score'), short: bi('Skor', 'Habits'), Icon: Target },
-            ]
-          ).map(({ id, label, short, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => setTab(id)}
-              className="finstack-tab-pill max-sm:!justify-center max-sm:!min-w-0 max-sm:!px-1.5 max-sm:!gap-1 max-sm:!text-[11.5px]"
-            >
-              <Icon size={14} aria-hidden="true" />
-              <span className="sm:hidden">{short}</span>
-              <span className="hidden sm:inline">{label}</span>
-            </button>
-          ))}
-        </div>
+      {/* Centered Gliding Finstack Tab Strip */}
+      <div className="flex items-center justify-center w-full sticky top-[calc(max(1rem,env(safe-area-inset-top))+60px)] md:top-3 z-[15] pointer-events-none">
+        <GlidingTabs
+          dataTour="learn-tabs"
+          variant="finstack"
+          fullWidthMobile
+          enableArrowShortcut
+          ariaLabel={bi('Menu lab praktik', 'Practice lab sections')}
+          value={tab}
+          onChange={(id) => setTab(id)}
+          className="pointer-events-auto"
+          items={[
+            { id: 'drills', label: bi('Latihan Kasus', 'Case Drills'), shortLabel: bi('Kasus', 'Cases'), icon: <Gamepad2 size={14} aria-hidden="true" /> },
+            { id: 'split', label: bi('Simulasi Bagi', 'Payday Split'), shortLabel: bi('Bagi', 'Split'), icon: <Wallet size={14} aria-hidden="true" /> },
+            { id: 'sim', label: bi('Uji Belanja', 'Spend Test'), shortLabel: bi('Uji', 'Test'), icon: <FlaskConical size={14} aria-hidden="true" /> },
+            { id: 'rules', label: bi('Kebiasaan & Skor', 'Habits & Score'), shortLabel: bi('Skor', 'Habits'), icon: <Target size={14} aria-hidden="true" /> },
+          ]}
+        />
       </div>
 
       {/* TAB 1: Interactive Scenario Drills */}
       {tab === 'drills' && (
-        <div data-tour="learn-content" key="drills" className="kasku-tab-enter grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div data-tour="learn-content" key="drills" className={`${tabSlideCls} grid grid-cols-1 lg:grid-cols-12 gap-5 items-start`}>
           {/* Active Case Stage */}
-          <section className="lg:col-span-8 surface-card p-5 sm:p-6 flex flex-col gap-5">
+          <section key={activeDrill.id} className={`${drillSlideCls} lg:col-span-8 surface-card p-5 sm:p-6 flex flex-col gap-5`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
@@ -732,6 +824,40 @@ export function LearnPage({
                 'Pilih salah satu opsi A, B, atau C buat melihat perbandingan dampak Rupiahnya. Latihan ini simulasi aman dan tidak mengubah saldo dompetmu.',
                 'Pick option A, B, or C to compare real Rupiah outcomes. This is a safe simulation and does not change your wallet balance.',
               )}
+            </div>
+
+            {/* Interactive Theory & Formula Card (toggleable anytime, auto-visible after answer) */}
+            <div className="rounded-[16px] bg-[var(--accent-cobalt-soft)] border border-[var(--accent-cobalt-border)] overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={Boolean(pickedOption) || showTheory}
+                onClick={() => setShowTheory((v) => !v)}
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 bg-transparent border-0 text-left cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2 text-[12.5px] font-bold text-[var(--accent-cobalt)]">
+                  <BookOpen size={15} aria-hidden="true" />
+                  {bi('Teori & Rumus Kasus', 'Case Concept & Formula')}: {lang === 'en' ? activeDrill.theoryTitleEn : activeDrill.theoryTitleId}
+                </span>
+                <ChevronDown
+                  size={15}
+                  aria-hidden="true"
+                  className={`shrink-0 text-[var(--accent-cobalt)] transition-transform duration-180 ${
+                    Boolean(pickedOption) || showTheory ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              <div className="kasku-expand" data-open={Boolean(pickedOption) || showTheory}>
+                <div className="kasku-expand-inner">
+                  <div className="px-4 pb-3.5 pt-0 flex flex-col gap-2.5">
+                    <p className="text-[12.5px] text-[var(--ink-primary)] m-0 leading-relaxed">
+                      {lang === 'en' ? activeDrill.theoryBodyEn : activeDrill.theoryBodyId}
+                    </p>
+                    <div className="rounded-[10px] bg-[var(--bg-surface)] border border-[var(--accent-cobalt-border)] px-3 py-2 text-[12px] font-mono-num font-bold text-[var(--accent-cobalt)]">
+                      {lang === 'en' ? activeDrill.formulaEn : activeDrill.formulaId}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div className="flex flex-col gap-2.5">
@@ -888,7 +1014,13 @@ export function LearnPage({
               </p>
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div ref={drillRailRef} className="kasku-gliding-rail flex flex-col gap-1.5">
+              <span
+                ref={drillPillRef}
+                aria-hidden="true"
+                className="kasku-gliding-rail-pill"
+                style={{ opacity: 0 }}
+              />
               {SCENARIO_DRILLS.map((d, idx) => {
                 const ans = drillAnswers[d.id]
                 const isDone = Boolean(ans)
@@ -898,10 +1030,14 @@ export function LearnPage({
                   <button
                     key={d.id}
                     type="button"
-                    onClick={() => setDrillIdx(idx)}
-                    className={`w-full text-left p-3 rounded-[14px] border cursor-pointer transition-colors flex items-center gap-3 ${
+                    data-rail-active={isAct ? 'true' : 'false'}
+                    onClick={() => {
+                      setDrillIdx(idx)
+                      setShowTheory(false)
+                    }}
+                    className={`kasku-gliding-rail-item w-full text-left p-3 rounded-[14px] border cursor-pointer transition-colors flex items-center gap-3 ${
                       isAct
-                        ? 'bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] border-transparent shadow-[var(--shadow-active)]'
+                        ? 'text-[var(--nav-active-text)] border-transparent'
                         : 'bg-[var(--bg-canvas)] text-[var(--ink-primary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
                     }`}
                   >
@@ -909,7 +1045,9 @@ export function LearnPage({
                       className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
                         isDone
                           ? isBest
-                            ? 'bg-[#2EC37C] text-[#0E0F12]'
+                            ? isAct
+                              ? 'bg-[var(--nav-active-chip-bg)] text-[var(--nav-active-text)]'
+                              : 'bg-[#2EC37C] text-[#0E0F12]'
                             : 'bg-[#E8960C] text-[#0E0F12]'
                           : isAct
                           ? 'bg-[var(--nav-active-chip-bg)] text-[var(--nav-active-text)]'
@@ -937,11 +1075,11 @@ export function LearnPage({
 
       {/* TAB 2: Live Payday & Surplus Auto-Splitter with Donut + Custom % */}
       {tab === 'split' && (
-        <section data-tour="learn-content" key="split" className="kasku-tab-enter surface-card p-5 sm:p-6 flex flex-col gap-5">
+        <section data-tour="learn-content" key="split" className={`${tabSlideCls} surface-card p-5 sm:p-6 flex flex-col gap-5`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-[var(--ink-primary)] m-0">
-                {bi('Bagi Pemasukan Otomatis', 'Auto-Split Payday & Bonus')}
+                {bi('Simulasi & Catat Bagi Pemasukan', 'Simulate & Log Payday Split')}
               </h2>
               <p className="text-xs text-[var(--ink-muted)] mt-1 m-0 leading-relaxed">
                 {bi(
@@ -950,17 +1088,18 @@ export function LearnPage({
                 )}
               </p>
             </div>
-            <div className="seg-group rounded-full p-[3px]" role="group" aria-label={bi('Mode pembagian', 'Split mode')}>
-              <button type="button" className="seg-btn rounded-full" aria-pressed={splitMode === 'monthly'} onClick={() => setSplitMode('monthly')}>
-                {bi('Bulanan', 'Monthly')}
-              </button>
-              <button type="button" className="seg-btn rounded-full" aria-pressed={splitMode === 'bonus'} onClick={() => setSplitMode('bonus')}>
-                {bi('Bonus 50/30/20', 'Bonus')}
-              </button>
-              <button type="button" className="seg-btn rounded-full" aria-pressed={splitMode === 'custom'} onClick={() => setSplitMode('custom')}>
-                Custom %
-              </button>
-            </div>
+            <GlidingTabs
+              variant="seg"
+              roleMode="group"
+              ariaLabel={bi('Mode pembagian', 'Split mode')}
+              value={splitMode}
+              onChange={(id) => setSplitMode(id)}
+              items={[
+                { id: 'monthly', label: bi('Bulanan', 'Monthly') },
+                { id: 'bonus', label: bi('Bonus 50/30/20', 'Bonus'), shortLabel: bi('Bonus', 'Bonus') },
+                { id: 'custom', label: 'Custom %' },
+              ]}
+            />
           </div>
 
           <form onSubmit={handleApplySplit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1009,53 +1148,55 @@ export function LearnPage({
                 />
               </div>
 
-              {splitMode === 'custom' && (
-                <div className="rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-3.5">
-                  <RangeSlider
-                    id="cust-needs"
-                    label={bucketMeta.needs.label}
-                    valueText={`${customNeedsPct}%`}
-                    min={0}
-                    max={80}
-                    step={5}
-                    value={customNeedsPct}
-                    onChange={(v) => {
-                      const maxAllowed = 100 - customEduPct - customHedonPct
-                      setCustomNeedsPct(Math.min(v, maxAllowed))
-                    }}
-                  />
-                  <RangeSlider
-                    id="cust-edu"
-                    label={bucketMeta.education.label}
-                    valueText={`${customEduPct}%`}
-                    min={0}
-                    max={50}
-                    step={5}
-                    value={customEduPct}
-                    onChange={(v) => {
-                      const maxAllowed = 100 - customNeedsPct - customHedonPct
-                      setCustomEduPct(Math.min(v, maxAllowed))
-                    }}
-                  />
-                  <RangeSlider
-                    id="cust-hedon"
-                    label={bucketMeta.hedon.label}
-                    valueText={`${customHedonPct}%`}
-                    min={0}
-                    max={50}
-                    step={5}
-                    value={customHedonPct}
-                    onChange={(v) => {
-                      const maxAllowed = 100 - customNeedsPct - customEduPct
-                      setCustomHedonPct(Math.min(v, maxAllowed))
-                    }}
-                  />
-                  <div className="flex items-center justify-between text-xs pt-2 border-t border-[var(--border-hairline)]">
-                    <span className="font-semibold text-[var(--ink-secondary)]">{bi('Otomatis masuk Tabungan', 'Auto Savings slice')}</span>
-                    <span className="font-mono-num font-bold text-[var(--pos-text)]">{customSavingsPct}%</span>
+              <div className="kasku-expand" data-open={splitMode === 'custom'} aria-hidden={splitMode !== 'custom'}>
+                <div className="kasku-expand-inner">
+                  <div className="rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-3.5">
+                    <RangeSlider
+                      id="cust-needs"
+                      label={bucketMeta.needs.label}
+                      valueText={`${customNeedsPct}%`}
+                      min={0}
+                      max={80}
+                      step={5}
+                      value={customNeedsPct}
+                      onChange={(v) => {
+                        const maxAllowed = 100 - customEduPct - customHedonPct
+                        setCustomNeedsPct(Math.min(v, maxAllowed))
+                      }}
+                    />
+                    <RangeSlider
+                      id="cust-edu"
+                      label={bucketMeta.education.label}
+                      valueText={`${customEduPct}%`}
+                      min={0}
+                      max={50}
+                      step={5}
+                      value={customEduPct}
+                      onChange={(v) => {
+                        const maxAllowed = 100 - customNeedsPct - customHedonPct
+                        setCustomEduPct(Math.min(v, maxAllowed))
+                      }}
+                    />
+                    <RangeSlider
+                      id="cust-hedon"
+                      label={bucketMeta.hedon.label}
+                      valueText={`${customHedonPct}%`}
+                      min={0}
+                      max={50}
+                      step={5}
+                      value={customHedonPct}
+                      onChange={(v) => {
+                        const maxAllowed = 100 - customNeedsPct - customEduPct
+                        setCustomHedonPct(Math.min(v, maxAllowed))
+                      }}
+                    />
+                    <div className="flex items-center justify-between text-xs pt-2 border-t border-[var(--border-hairline)]">
+                      <span className="font-semibold text-[var(--ink-secondary)]">{bi('Otomatis masuk Tabungan', 'Auto Savings slice')}</span>
+                      <span className="font-mono-num font-bold text-[var(--pos-text)]">{customSavingsPct}%</span>
+                    </div>
                   </div>
                 </div>
-              )}
+              </div>
 
               <div className="p-4 rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-col gap-3">
                 {splitMode !== 'bonus' && (
@@ -1098,15 +1239,15 @@ export function LearnPage({
                   { key: 'savings', label: bucketMeta.savings.label, value: alloc.savings, color: bucketMeta.savings.color },
                 ]}
                 totalLabel={bi('Total Dibagi', 'Total Split')}
-                totalText={formatCompact(splitMinor, baseCurrency, lang)}
+                totalText={<AnimatedMoney value={splitMinor} format={(n) => formatCompact(n, baseCurrency, lang)} />}
               />
 
               {/* Stacked Proportional Bar */}
               <div className="h-[10px] rounded-full overflow-hidden flex bg-[var(--bar-track-bg)]">
-                {alloc.pcts.needs > 0 && <div style={{ width: `${alloc.pcts.needs}%`, backgroundColor: bucketMeta.needs.color }} />}
-                {alloc.pcts.edu > 0 && <div style={{ width: `${alloc.pcts.edu}%`, backgroundColor: bucketMeta.education.color }} />}
-                {alloc.pcts.hedon > 0 && <div style={{ width: `${alloc.pcts.hedon}%`, backgroundColor: bucketMeta.hedon.color }} />}
-                {alloc.pcts.sav > 0 && <div style={{ width: `${alloc.pcts.sav}%`, backgroundColor: bucketMeta.savings.color }} />}
+                {alloc.pcts.needs > 0 && <div className="transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ width: `${alloc.pcts.needs}%`, backgroundColor: bucketMeta.needs.color }} />}
+                {alloc.pcts.edu > 0 && <div className="transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ width: `${alloc.pcts.edu}%`, backgroundColor: bucketMeta.education.color }} />}
+                {alloc.pcts.hedon > 0 && <div className="transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ width: `${alloc.pcts.hedon}%`, backgroundColor: bucketMeta.hedon.color }} />}
+                {alloc.pcts.sav > 0 && <div className="transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ width: `${alloc.pcts.sav}%`, backgroundColor: bucketMeta.savings.color }} />}
               </div>
 
               <div className="space-y-2 text-xs">
@@ -1117,7 +1258,7 @@ export function LearnPage({
                       {alloc.pcts.needs}% {bucketMeta.needs.label}
                     </span>
                     <span className="font-mono-num font-bold text-[var(--ink-primary)] money-val">
-                      {formatMoney(alloc.needs, baseCurrency, lang)}
+                      <AnimatedMoney value={alloc.needs} format={(n) => formatMoney(n, baseCurrency, lang)} />
                     </span>
                   </div>
                 )}
@@ -1127,7 +1268,7 @@ export function LearnPage({
                     {alloc.pcts.edu}% {bucketMeta.education.label}
                   </span>
                   <span className="font-mono-num font-bold text-[var(--ink-primary)] money-val">
-                    {formatMoney(alloc.education, baseCurrency, lang)}
+                    <AnimatedMoney value={alloc.education} format={(n) => formatMoney(n, baseCurrency, lang)} />
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -1136,7 +1277,7 @@ export function LearnPage({
                     {alloc.pcts.hedon}% {bucketMeta.hedon.label}
                   </span>
                   <span className="font-mono-num font-bold text-[var(--ink-primary)] money-val">
-                    {formatMoney(alloc.hedon, baseCurrency, lang)}
+                    <AnimatedMoney value={alloc.hedon} format={(n) => formatMoney(n, baseCurrency, lang)} />
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)]">
@@ -1145,16 +1286,16 @@ export function LearnPage({
                     {alloc.pcts.sav}% {bucketMeta.savings.label}
                   </span>
                   <span className="font-mono-num font-bold text-[var(--pos-text)] money-val">
-                    {formatMoney(alloc.savings, baseCurrency, lang)}
+                    <AnimatedMoney value={alloc.savings} format={(n) => formatMoney(n, baseCurrency, lang)} />
                   </span>
                 </div>
                 <div className="pl-4 text-[11px] font-mono-num text-[var(--ink-muted)] flex justify-between">
                   <span>{bi('Darurat Cair', 'Emergency')}</span>
-                  <span>{formatCompact(alloc.emergency, baseCurrency, lang)}</span>
+                  <AnimatedMoney value={alloc.emergency} format={(n) => formatCompact(n, baseCurrency, lang)} />
                 </div>
                 <div className="pl-4 text-[11px] font-mono-num text-[var(--ink-muted)] flex justify-between">
                   <span>{bi('Target Kunci', 'Locked Goal')}</span>
-                  <span>{formatCompact(alloc.locked, baseCurrency, lang)}</span>
+                  <AnimatedMoney value={alloc.locked} format={(n) => formatCompact(n, baseCurrency, lang)} />
                 </div>
               </div>
             </div>
@@ -1164,31 +1305,24 @@ export function LearnPage({
 
       {/* TAB 3: Interactive 4-Tool Decision Sandbox */}
       {tab === 'sim' && (
-        <div data-tour="learn-content" key="sim" className="kasku-tab-enter flex flex-col gap-4">
-          <div className="flex flex-wrap gap-2" role="group" aria-label={bi('Pilih alat uji', 'Choose simulator tool')}>
-            {(
-              [
-                { id: 'buy' as SimTool, label: bi('Beli vs 48 Jam', 'Buy vs 48h') },
-                { id: 'qris' as SimTool, label: bi('Efek QRIS 12 Bln', 'QRIS 12-Mo Curve') },
-                { id: 'addon' as SimTool, label: bi('Batas Aksesori 35%', '35% Add-On Cap') },
-                { id: 'time' as SimTool, label: bi('Biaya Waktu Scroll', 'Research Time') },
-              ]
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                aria-pressed={simTool === t.id}
-                onClick={() => setSimTool(t.id)}
-                className={`btn rounded-full min-h-[34px] text-xs px-4 ${
-                  simTool === t.id ? 'btn-primary' : 'btn-secondary'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+        <div data-tour="learn-content" key="sim" className={`${tabSlideCls} flex flex-col gap-4`}>
+          <div className="flex items-start">
+            <GlidingTabs
+              variant="finstack"
+              roleMode="group"
+              ariaLabel={bi('Pilih alat uji', 'Choose simulator tool')}
+              value={simTool}
+              onChange={(id) => setSimTool(id)}
+              items={[
+                { id: 'buy', label: bi('Beli vs 48 Jam', 'Buy vs 48h'), shortLabel: bi('48 Jam', '48h') },
+                { id: 'qris', label: bi('Efek QRIS 12 Bln', 'QRIS 12-Mo Curve'), shortLabel: 'QRIS' },
+                { id: 'addon', label: bi('Batas Aksesori 35%', '35% Add-On Cap'), shortLabel: '35%' },
+                { id: 'time', label: bi('Biaya Waktu Scroll', 'Research Time'), shortLabel: bi('Waktu', 'Time') },
+              ]}
+            />
           </div>
 
-          <div className="surface-card p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div key={simTool} className={`${simSlideCls} surface-card p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start`}>
             {simTool === 'buy' && (
               <>
                 <div className="lg:col-span-5 flex flex-col gap-4">
@@ -1235,12 +1369,12 @@ export function LearnPage({
                           {bi(`Sisa pos ${bucketMeta[buyBucket].label} bulan ini`, `Remaining ${bucketMeta[buyBucket].label} balance`)}
                         </span>
                         <span className={`font-mono-num font-bold ${targetRemaining < testPriceMinor ? 'text-[var(--neg-text)]' : 'text-[var(--pos-text)]'}`}>
-                          {formatMoney(targetRemaining, baseCurrency, lang)}
+                          <AnimatedMoney value={targetRemaining} format={(n) => formatMoney(n, baseCurrency, lang)} />
                         </span>
                       </div>
                       <div className="h-[10px] rounded-full bg-[var(--bar-track-bg)] overflow-hidden">
                         <div
-                          className="h-full rounded-full transition-[width] duration-250"
+                          className="h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                           style={{
                             width: `${targetRemaining <= 0 ? 100 : Math.min(100, Math.round((testPriceMinor / Math.max(1, targetRemaining)) * 100))}%`,
                             backgroundColor: testPriceMinor > targetRemaining ? 'var(--chart-magenta)' : 'var(--chart-azure)',
@@ -1248,9 +1382,14 @@ export function LearnPage({
                         />
                       </div>
                       <span className="text-[11px] text-[var(--ink-muted)]">
-                        {testPriceMinor > targetRemaining
-                          ? bi(`Lewat sisa pos sebesar ${formatCompact(testPriceMinor - targetRemaining, baseCurrency, lang)}.`, `Over remaining limit by ${formatCompact(testPriceMinor - targetRemaining, baseCurrency, lang)}.`)
-                          : bi('Masih muat di sisa anggaran bulan ini.', 'Fits inside this month’s remaining bucket.')}
+                        {testPriceMinor > targetRemaining ? (
+                          <>
+                            {bi('Lewat sisa pos sebesar ', 'Over remaining limit by ')}
+                            <AnimatedMoney value={testPriceMinor - targetRemaining} format={(n) => formatCompact(n, baseCurrency, lang)} />.
+                          </>
+                        ) : (
+                          bi('Masih muat di sisa anggaran bulan ini.', 'Fits inside this month’s remaining bucket.')
+                        )}
                       </span>
                     </div>
                   )}
@@ -1286,15 +1425,19 @@ export function LearnPage({
                     </p>
                   </div>
                   <RangeSlider id="qris-price" label={bi('Sekali jajan', 'Per tap')} valueText={formatMoney(qrisPrice, 'IDR', lang)} min={10000} max={40000} step={5000} value={qrisPrice} onChange={setQrisPrice} />
-                  <RangeSlider id="qris-freq" label={bi('Frekuensi / minggu', 'Times / week')} valueText={`${qrisFreq}x / ${bi('mgg', 'wk')}`} min={1} max={14} step={1} value={qrisFreq} onChange={setQrisFreq} />
+                  <RangeSlider id="qris-freq" label={bi('Frekuensi / minggu', 'Times / week')} valueText={`${qrisFreq}x / ${bi('minggu', 'week')}`} min={1} max={14} step={1} value={qrisFreq} onChange={setQrisFreq} />
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <div className="card-finstack-rose !rounded-[14px] p-3.5">
                       <div className="text-[11px] text-[var(--ink-secondary)]">{bi('Terpakai / bln', 'Spent / mo')}</div>
-                      <div className="text-[17px] font-bold font-mono-num text-[var(--neg-text)] mt-0.5 money-val">{formatCompact(qrisMonthly, 'IDR', lang)}</div>
+                      <div className="text-[17px] font-bold font-mono-num text-[var(--neg-text)] mt-0.5 money-val">
+                        <AnimatedMoney value={qrisMonthly} format={(n) => formatCompact(n, 'IDR', lang)} />
+                      </div>
                     </div>
                     <div className="card-finstack-mint !rounded-[14px] p-3.5">
                       <div className="text-[11px] text-[var(--ink-secondary)]">{bi('Jika ditabung 1 thn', 'Saved in 1 yr')}</div>
-                      <div className="text-[17px] font-bold font-mono-num text-[var(--pos-text)] mt-0.5 money-val">{formatCompact(qrisSeries[12]?.saved || 0, 'IDR', lang)}</div>
+                      <div className="text-[17px] font-bold font-mono-num text-[var(--pos-text)] mt-0.5 money-val">
+                        <AnimatedMoney value={qrisSeries[12]?.saved || 0} format={(n) => formatCompact(n, 'IDR', lang)} />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1361,19 +1504,19 @@ export function LearnPage({
                     <div className="flex flex-col gap-0.5">
                       <span className="text-[var(--ink-muted)]">{bi('Disimpan B12', 'Saved M12')}</span>
                       <span className="font-mono-num font-bold text-[var(--pos-text)] money-val">
-                        {formatCompact(qrisSeries[12]?.saved || 0, 'IDR', lang)}
+                        <AnimatedMoney value={qrisSeries[12]?.saved || 0} format={(n) => formatCompact(n, 'IDR', lang)} />
                       </span>
                     </div>
                     <div className="flex flex-col gap-0.5">
                       <span className="text-[var(--ink-muted)]">{bi('Terpakai B12', 'Spent M12')}</span>
                       <span className="font-mono-num font-bold text-[var(--neg-text)] money-val">
-                        {formatCompact(qrisSeries[12]?.burn || 0, 'IDR', lang)}
+                        <AnimatedMoney value={qrisSeries[12]?.burn || 0} format={(n) => formatCompact(n, 'IDR', lang)} />
                       </span>
                     </div>
                     <div className="flex flex-col gap-0.5 text-right">
                       <span className="text-[var(--ink-muted)]">{bi('Selisih Bunga', 'Yield Gain')}</span>
                       <span className="font-mono-num font-bold text-[var(--ink-primary)] money-val">
-                        +{formatCompact(Math.max(0, (qrisSeries[12]?.saved || 0) - (qrisSeries[12]?.burn || 0)), 'IDR', lang)}
+                        +<AnimatedMoney value={Math.max(0, (qrisSeries[12]?.saved || 0) - (qrisSeries[12]?.burn || 0))} format={(n) => formatCompact(n, 'IDR', lang)} />
                       </span>
                     </div>
                   </div>
@@ -1406,7 +1549,7 @@ export function LearnPage({
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-[var(--ink-secondary)]">{bi('Rasio Tambahan', 'Add-on Ratio')}</span>
                       <span className={`font-mono-num font-bold text-base ${sunkRatio > 35 ? 'text-[var(--neg-text)]' : 'text-[var(--pos-text)]'}`}>
-                        {sunkRatio}%
+                        <AnimatedNumber value={sunkRatio} suffix="%" />
                       </span>
                     </div>
                     <div className="relative h-[12px] rounded-full bg-[var(--bar-track-bg)]">
@@ -1478,7 +1621,7 @@ export function LearnPage({
 
       {/* TAB 4: Mastery Breakdown & Filterable Habits */}
       {tab === 'rules' && (
-        <div data-tour="learn-content" key="rules" className="kasku-tab-enter flex flex-col gap-5">
+        <div data-tour="learn-content" key="rules" className={`${tabSlideCls} flex flex-col gap-5`}>
           <div className="rounded-[14px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] px-4 py-3 text-[12.5px] text-[var(--ink-secondary)] leading-relaxed">
             <strong className="text-[var(--ink-primary)]">{bi('Cara hitung Skor Praktik (0-100): ', 'How your Practice Score (0-100) works: ')}</strong>
             {bi(
@@ -1491,28 +1634,30 @@ export function LearnPage({
             <div className="card-finstack-mint p-5">
               <div className="text-[12px] text-[var(--ink-secondary)]">{bi('Uang Diselamatkan', 'Saved via 48h')}</div>
               <div className="text-2xl font-bold font-mono-num text-[var(--pos-text)] mt-1 money-val">
-                {formatCompact(coolingSaved, baseCurrency, lang)}
+                <AnimatedMoney value={coolingSaved} format={(n) => formatCompact(n, baseCurrency, lang)} />
               </div>
               <div className="text-[11px] text-[var(--ink-muted)] mt-1">{skippedCount} {bi('item batal beli', 'skipped')}</div>
             </div>
             <div className="surface-card p-5">
               <div className="text-[12px] text-[var(--ink-muted)]">{bi('Rasio Batal Beli', '48h Skip Rate')}</div>
               <div className="text-2xl font-bold font-mono-num text-[var(--ink-primary)] mt-1">
-                {abandonRate !== null ? `${abandonRate}%` : '-'}
+                {abandonRate !== null ? <AnimatedNumber value={abandonRate} suffix="%" /> : '-'}
               </div>
               <div className="text-[11px] text-[var(--ink-muted)] mt-1">{bi('Target: 40-60%', 'Target: 40-60%')}</div>
             </div>
             <div className="surface-card p-5">
               <div className="text-[12px] text-[var(--ink-muted)]">{bi('Beban Rutin', 'Recurring Load')}</div>
               <div className="text-2xl font-bold font-mono-num text-[var(--ink-primary)] mt-1">
-                {Math.round(summary?.radar.recurring_burden.percent_of_plan || 0)}%
+                <AnimatedNumber value={Math.round(summary?.radar.recurring_burden.percent_of_plan || 0)} suffix="%" />
               </div>
               <div className="text-[11px] text-[var(--ink-muted)] mt-1">{bi('dari rencana bulanan', 'of monthly plan')}</div>
             </div>
             <div className="surface-card p-5">
-              <div className="text-[12px] text-[var(--ink-muted)]">{bi('Streak Check-In', 'Check-in Streak')}</div>
-              <div className="text-2xl font-bold font-mono-num text-[var(--accent-primary)] mt-1">
-                {checkinStreak} {bi('mgg', 'wk')}
+              <div className="text-[12px] text-[var(--ink-muted)]">{bi('Check-in Mingguan', 'Weekly Check-in')}</div>
+              <div className="text-xl font-bold text-[var(--accent-primary)] mt-1">
+                {checkinStreak === 0
+                  ? bi('Belum mulai', 'Not started')
+                  : bi(`${checkinStreak} Minggu`, `${checkinStreak} ${checkinStreak === 1 ? 'Week' : 'Weeks'}`)}
               </div>
               <button
                 type="button"
@@ -1535,7 +1680,9 @@ export function LearnPage({
               <div key={p.label} className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-[var(--ink-primary)]">{p.label}</span>
-                  <span className="font-mono-num font-bold text-[var(--ink-secondary)]">{p.pct}%</span>
+                  <span className="font-mono-num font-bold text-[var(--ink-secondary)]">
+                    <AnimatedNumber value={p.pct} suffix="%" />
+                  </span>
                 </div>
                 <div className="h-[8px] rounded-full bg-[var(--bar-track-bg)] overflow-hidden">
                   <div className="h-full rounded-full transition-[width] duration-300" style={{ width: `${p.pct}%`, backgroundColor: p.color }} />
@@ -1552,14 +1699,21 @@ export function LearnPage({
                   {bi('10 Aturan Harian', '10 Daily Rules')} ({rulesDoneCount}/10)
                 </h3>
               </div>
-              <div className="seg-group rounded-full p-[3px]" role="group" aria-label={bi('Filter kebiasaan', 'Filter habits')}>
-                <button type="button" className="seg-btn rounded-full px-3" aria-pressed={habitFilter === 'all'} onClick={() => setHabitFilter('all')}>{bi('Semua', 'All')}</button>
-                <button type="button" className="seg-btn rounded-full px-3" aria-pressed={habitFilter === 'todo'} onClick={() => setHabitFilter('todo')}>{bi('Belum', 'To Do')}</button>
-                <button type="button" className="seg-btn rounded-full px-3" aria-pressed={habitFilter === 'done'} onClick={() => setHabitFilter('done')}>{bi('Jalan', 'Active')}</button>
-              </div>
+              <GlidingTabs
+                variant="seg"
+                roleMode="group"
+                ariaLabel={bi('Filter kebiasaan', 'Filter habits')}
+                value={habitFilter}
+                onChange={(id) => setHabitFilter(id)}
+                items={[
+                  { id: 'all', label: bi('Semua', 'All') },
+                  { id: 'todo', label: bi('Belum', 'To Do') },
+                  { id: 'done', label: bi('Jalan', 'Active') },
+                ]}
+              />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div key={habitFilter} className={`${habitSlideCls} grid grid-cols-1 md:grid-cols-2 gap-3`}>
               {filteredRules.map((r) => {
                 const active = Boolean(checkedRules[r.id])
                 return (

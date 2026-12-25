@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Plus,
   ArrowLeftRight,
@@ -53,8 +53,9 @@ import { KasKuMascot } from '../components/KasKuMascot'
 import { KasKuLogo } from '../components/KasKuLogo'
 import { ContactlessSvg, EmvChipSvg, VaultCard3D, WalletDeck3D } from '../components/ui/WalletStack3D'
 import { AnimatedMoney } from '../components/ui/AnimatedMoney'
+import { GlidingTabs } from '../components/ui/GlidingTabs'
+import { useSlideDirection } from '../lib/useSlideDirection'
 import type { DashSection } from '../lib/routing'
-import { DASH_SECTIONS } from '../lib/routing'
 import type { TxDraftInitial } from '../components/TransactionSheet'
 
 interface Props {
@@ -208,6 +209,8 @@ export function DashboardPage({
     if (onDashSectionChange) onDashSectionChange(next)
     else setInternalDashSection(next)
   }
+  const dashIdx = dashSection === 'overview' ? 0 : dashSection === 'buckets' ? 1 : dashSection === 'analytics' ? 2 : 3
+  const dashSlideCls = useSlideDirection(dashIdx)
   const [showCalc, setShowCalc] = useState(false)
   const [mobCardIdx, setMobCardIdx] = useState(0)
   const mobCarouselRafRef = useRef<number | null>(null)
@@ -431,146 +434,129 @@ export function DashboardPage({
     return items
   }, [summary, bucketMeta, bi])
 
-  const handleTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const idx = DASH_SECTIONS.indexOf(dashSection)
-    if (e.key === 'ArrowRight') {
-      e.preventDefault()
-      setDashSection(DASH_SECTIONS[(idx + 1) % DASH_SECTIONS.length])
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault()
-      setDashSection(DASH_SECTIONS[(idx - 1 + DASH_SECTIONS.length) % DASH_SECTIONS.length])
-    }
-  }
-
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
-      {/* Greeting Row + Top Section Pill Switcher */}
-      <div className="flex flex-col gap-4">
-        {/* Finstack Signature Greeting Row */}
-        <div className="flex flex-wrap items-end justify-between gap-3 pt-0.5">
-          <div className="min-w-0">
-            <div className="text-[12px] font-medium text-[var(--ink-muted)] tracking-[0.005em]">
-              {greetingDate}
-            </div>
-            <h2 className="text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink-primary)] m-0 mt-0.5 truncate">
-              {bi(`Selamat Datang, ${firstName}`, `Welcome Back, ${firstName}`)}
-            </h2>
+      {/* Greeting Row (Greeting left, Jatah/Hari right; centered sticky 4-tab pill aligns onto same row at xl+) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5 xl:min-h-[68px]">
+        <div className="min-w-0 xl:max-w-[260px]">
+          <div className="text-[12px] font-medium text-[var(--ink-muted)] tracking-[0.005em]">
+            {greetingDate}
           </div>
-
-          <button
-            type="button"
-            aria-expanded={showCalc}
-            onClick={() => setShowCalc((v) => !v)}
-            className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-card)] hover:border-[var(--border-strong)] cursor-pointer transition-colors shrink-0"
-          >
-            <span className="w-2 h-2 rounded-full bg-[#30D086] shrink-0" aria-hidden="true" />
-            <span className="text-[12px] font-medium text-[var(--ink-muted)]">
-              {bi('Jatah / Hari', 'Daily Limit')}
+          <h2 className="text-[22px] sm:text-[26px] font-bold tracking-[-0.03em] leading-[1.15] text-[var(--ink-primary)] m-0 mt-0.5">
+            <span className="block text-[14.5px] sm:text-[15.5px] font-semibold text-[var(--ink-secondary)]">
+              {bi('Selamat Datang,', 'Welcome Back,')}
             </span>
-            <span
-              className={`text-[13px] font-bold font-mono-num money-val ${
-                (summary?.safe_to_spend.daily_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
-              }`}
-            >
-              <AnimatedMoney
-                value={summary?.safe_to_spend.daily_minor || 0}
-                format={(n) => formatMoney(n, cur, lang)}
-              />
-            </span>
-            {showCalc ? (
-              <ChevronUp size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
-            ) : (
-              <ChevronDown size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
-            )}
-          </button>
+            <span className="block break-words">{firstName}</span>
+          </h2>
         </div>
 
-        {/* Expandable Safe-to-Spend Calc Breakdown */}
-        <div className="kasku-expand" data-open={showCalc} aria-hidden={!showCalc}>
-          <div className="kasku-expand-inner">
-            {summary && (
-              <div className="surface-card p-4 grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs font-mono-num money-val">
-                <div>
-                  <div className="text-[var(--ink-muted)]">{bi('Rencana', 'Planned')}</div>
-                  <div className="font-bold text-[var(--ink-primary)] mt-0.5">{formatCompact(summary.safe_to_spend.planned_base_minor, cur, lang)}</div>
-                </div>
-                <div>
-                  <div className="text-[var(--ink-muted)]">{bi('- Tabungan', '- Savings')}</div>
-                  <div className="font-bold text-[var(--ink-primary)] mt-0.5">{formatCompact(summary.safe_to_spend.savings_reserved_minor, cur, lang)}</div>
-                </div>
-                <div>
-                  <div className="text-[var(--ink-muted)]">{bi('- Rutin', '- Recurring')}</div>
-                  <div className="font-bold text-[var(--ink-primary)] mt-0.5">{formatCompact(summary.safe_to_spend.unpaid_recurring_minor, cur, lang)}</div>
-                </div>
-                <div>
-                  <div className="text-[var(--ink-muted)]">{bi('- Cicilan', '- Debts')}</div>
-                  <div className="font-bold text-[var(--ink-primary)] mt-0.5">{formatCompact(summary.safe_to_spend.unpaid_debt_minor || 0, cur, lang)}</div>
-                </div>
-                <div>
-                  <div className="text-[var(--ink-muted)]">{bi('- Terpakai', '- Spent')}</div>
-                  <div className="font-bold text-[var(--ink-primary)] mt-0.5">{formatCompact(exp, cur, lang)}</div>
-                </div>
-                <div>
-                  <div className="text-[var(--accent-primary)] font-semibold">÷ {summary.safe_to_spend.remaining_days} {bi('hr', 'd')}</div>
-                  <div className={`font-bold mt-0.5 ${summary.safe_to_spend.daily_minor < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--accent-primary)]'}`}>
-                    {formatCompact(summary.safe_to_spend.daily_minor, cur, lang)}
-                  </div>
+        <button
+          type="button"
+          aria-expanded={showCalc}
+          onClick={() => setShowCalc((v) => !v)}
+          className="kasku-glass-chrome inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[var(--glass-bg-strong)] border border-[var(--glass-border)] shadow-[var(--shadow-card),var(--glass-highlight)] hover:border-[var(--border-strong)] cursor-pointer transition-colors shrink-0"
+        >
+          <span className="w-2 h-2 rounded-full bg-[#30D086] shrink-0" aria-hidden="true" />
+          <span className="text-[12px] font-medium text-[var(--ink-muted)]">
+            {bi('Jatah / Hari', 'Daily Limit')}
+          </span>
+          <span
+            className={`text-[13px] font-bold font-mono-num money-val ${
+              (summary?.safe_to_spend.daily_minor || 0) < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'
+            }`}
+          >
+            <AnimatedMoney
+              value={summary?.safe_to_spend.daily_minor || 0}
+              format={(n) => formatMoney(n, cur, lang)}
+            />
+          </span>
+          {showCalc ? (
+            <ChevronUp size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
+          ) : (
+            <ChevronDown size={14} className="text-[var(--ink-muted)]" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
+      {/* Sticky Top Gliding 4-Section Pill Switcher (aligned vertically on same row at xl+, stacks below at <xl, sticks on scroll) */}
+      <div className="sticky top-[calc(max(1rem,env(safe-area-inset-top))+60px)] md:top-3 z-[15] flex items-center justify-center w-full pointer-events-none -mt-1 xl:-mt-[82px] xl:mb-[10px]">
+        <GlidingTabs
+          dataTour="dash-sections"
+          variant="finstack"
+          enableArrowShortcut
+          ariaLabel={bi('Bagian dashboard', 'Dashboard sections')}
+          value={dashSection}
+          onChange={(id) => setDashSection(id)}
+          className="pointer-events-auto"
+          buttonClassName="xl:!px-2.5 2xl:!px-3.5 xl:!text-[12px] 2xl:!text-[12.5px]"
+          items={[
+            { id: 'overview', label: bi('Ringkasan', 'Overview'), shortLabel: bi('Ringkas', 'Home') },
+            { id: 'buckets', label: bi('Pos & Dompet', 'Envelopes & Wallets'), shortLabel: bi('Pos', 'Envelopes') },
+            { id: 'analytics', label: bi('Analitik & Simulasi', 'Analytics & Sim'), shortLabel: bi('Analitik', 'Charts') },
+            {
+              id: 'focus',
+              label: bi('Fokus & Radar', 'Focus & Radar'),
+              shortLabel: bi('Fokus', 'Focus'),
+              badge:
+                focusBadgeCount > 0 ? (
+                  <span
+                    className={`text-[10.5px] font-bold font-mono-num px-1.5 py-0.5 rounded-full leading-none ${
+                      dashSection === 'focus'
+                        ? 'bg-[var(--nav-active-chip-bg)] text-[var(--nav-active-text)]'
+                        : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    {focusBadgeCount}
+                  </span>
+                ) : undefined,
+            },
+          ]}
+        />
+      </div>
+
+      {/* Expandable Safe-to-Spend Calc Breakdown (renders below aligned tab row so it never collides) */}
+      <div className={`kasku-expand ${showCalc ? '' : '-mt-5 sm:-mt-6'}`} data-open={showCalc} aria-hidden={!showCalc}>
+        <div className="kasku-expand-inner">
+          {summary && (
+            <div className="surface-card p-4 grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs font-mono-num money-val">
+              <div>
+                <div className="text-[var(--ink-muted)]">{bi('Rencana', 'Planned')}</div>
+                <div className="font-bold text-[var(--ink-primary)] mt-0.5">
+                  <AnimatedMoney value={summary.safe_to_spend.planned_base_minor} format={(n) => formatCompact(n, cur, lang)} />
                 </div>
               </div>
-            )}
-          </div>
-        </div>
-
-        {/* Centered 4-Section Pill Switcher right below Greeting */}
-        <div className="flex items-center justify-center w-full">
-          <div
-            data-tour="dash-sections"
-            role="tablist"
-            aria-label={bi('Bagian dashboard', 'Dashboard sections')}
-            onKeyDown={handleTabKeyDown}
-            className="finstack-tab-strip"
-          >
-            {(
-              [
-                { id: 'overview' as DashSection, label: bi('Ringkasan', 'Overview'), short: bi('Ringkas', 'Home') },
-                { id: 'buckets' as DashSection, label: bi('Pos & Dompet', 'Envelopes & Wallets'), short: bi('Pos', 'Envelopes') },
-                { id: 'analytics' as DashSection, label: bi('Analitik & Simulasi', 'Analytics & Sim'), short: bi('Analitik', 'Charts') },
-                {
-                  id: 'focus' as DashSection,
-                  label: bi('Fokus & Radar', 'Focus & Radar'),
-                  short: bi('Fokus', 'Focus'),
-                  badge: focusBadgeCount > 0 ? focusBadgeCount : undefined,
-                },
-              ]
-            ).map((t) => {
-              const selected = dashSection === t.id
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => setDashSection(t.id)}
-                  className="finstack-tab-pill"
-                >
-                  <span className="sm:hidden">{t.short}</span>
-                  <span className="hidden sm:inline">{t.label}</span>
-                  {t.badge !== undefined && (
-                    <span
-                      className={`text-[10.5px] font-bold font-mono-num px-1.5 py-0.5 rounded-full leading-none ${
-                        selected
-                          ? 'bg-[#2EC37C] text-[#0E0F12]'
-                          : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
-                      }`}
-                    >
-                      {t.badge}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
+              <div>
+                <div className="text-[var(--ink-muted)]">{bi('- Tabungan', '- Savings')}</div>
+                <div className="font-bold text-[var(--ink-primary)] mt-0.5">
+                  <AnimatedMoney value={summary.safe_to_spend.savings_reserved_minor} format={(n) => formatCompact(n, cur, lang)} />
+                </div>
+              </div>
+              <div>
+                <div className="text-[var(--ink-muted)]">{bi('- Rutin', '- Recurring')}</div>
+                <div className="font-bold text-[var(--ink-primary)] mt-0.5">
+                  <AnimatedMoney value={summary.safe_to_spend.unpaid_recurring_minor} format={(n) => formatCompact(n, cur, lang)} />
+                </div>
+              </div>
+              <div>
+                <div className="text-[var(--ink-muted)]">{bi('- Cicilan', '- Debts')}</div>
+                <div className="font-bold text-[var(--ink-primary)] mt-0.5">
+                  <AnimatedMoney value={summary.safe_to_spend.unpaid_debt_minor || 0} format={(n) => formatCompact(n, cur, lang)} />
+                </div>
+              </div>
+              <div>
+                <div className="text-[var(--ink-muted)]">{bi('- Terpakai', '- Spent')}</div>
+                <div className="font-bold text-[var(--ink-primary)] mt-0.5">
+                  <AnimatedMoney value={exp} format={(n) => formatCompact(n, cur, lang)} />
+                </div>
+              </div>
+              <div>
+                <div className="text-[var(--accent-primary)] font-semibold">÷ {summary.safe_to_spend.remaining_days} {bi('hr', 'd')}</div>
+                <div className={`font-bold mt-0.5 ${summary.safe_to_spend.daily_minor < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--accent-primary)]'}`}>
+                  <AnimatedMoney value={summary.safe_to_spend.daily_minor} format={(n) => formatCompact(n, cur, lang)} />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -690,13 +676,13 @@ export function DashboardPage({
           SECTION 1: RINGKASAN / OVERVIEW (Calm Finstack 27507246 layout)
          ================================================================= */}
       {dashSection === 'overview' && (
-        <div key="overview" className="kasku-tab-enter flex flex-col gap-5">
+        <div key="overview" className={`${dashSlideCls} flex flex-col gap-5`}>
           {/* Row 1: 6 + 3 + 3 asymmetric Finstack Hero Balance + Mint Income + Rose Spending */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
             {/* Total Balance Hero Card (6 cols) */}
             <section
               data-tour="kpi-balance"
-              className="lg:col-span-6 surface-card kasku-card-spring p-5 sm:p-6 flex flex-col justify-between gap-5"
+              className="lg:col-span-6 surface-card p-5 sm:p-6 flex flex-col justify-between gap-5"
             >
               <div className="flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -1170,9 +1156,11 @@ export function DashboardPage({
                     {recentTx.slice(0, 4).map((t) => {
                       const isInc = t.type === 'income'
                       return (
-                        <div
+                        <button
                           key={t.id}
-                          className="kasku-card-spring flex items-center justify-between gap-3 px-3.5 py-3 rounded-[16px] bg-[var(--bg-subtle)]/75 border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle-hover)]"
+                          type="button"
+                          onClick={() => onNavigate('transactions')}
+                          className="kasku-card-spring w-full text-left flex items-center justify-between gap-3 px-3.5 py-3 rounded-[16px] bg-[var(--bg-subtle)]/75 border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle-hover)] hover:border-[var(--border-strong)] cursor-pointer"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div
@@ -1201,7 +1189,7 @@ export function DashboardPage({
                             {isInc ? '+' : t.type === 'expense' ? '-' : ''}
                             {formatMoney(Math.abs(t.amount_minor), t.currency, lang)}
                           </span>
-                        </div>
+                        </button>
                       )
                     })}
                   </div>
@@ -1255,15 +1243,34 @@ export function DashboardPage({
                         key={b.bucket}
                         type="button"
                         onClick={() => onFilterBucket(b.bucket)}
-                        className="w-full flex items-center gap-2.5 p-2.5 rounded-[14px] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] border border-[var(--border-hairline)] cursor-pointer text-left transition-colors"
+                        className="w-full flex flex-col gap-2.5 p-3 rounded-[15px] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] cursor-pointer text-left transition-colors"
                       >
-                        <span className="w-7 h-7 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] flex items-center justify-center shrink-0">
-                          <Icon size={13} aria-hidden="true" />
-                        </span>
-                        <span className="text-[13px] font-semibold text-[var(--ink-primary)] truncate flex-1">
-                          {meta.label}
-                        </span>
-                        <div className="hidden sm:block w-[72px] h-[6px] rounded-full bg-[var(--bar-track-bg)] overflow-hidden shrink-0">
+                        <div className="flex items-center justify-between gap-2.5 w-full min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span className="w-7 h-7 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] flex items-center justify-center shrink-0">
+                              <Icon size={13} aria-hidden="true" />
+                            </span>
+                            <span className="text-[13px] font-semibold text-[var(--ink-primary)] leading-snug">
+                              {meta.label}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[11.5px] font-mono-num font-semibold text-[var(--ink-primary)] whitespace-nowrap money-val">
+                              <AnimatedMoney value={b.spent_minor} format={(n) => formatCompact(n, cur, lang)} />
+                            </span>
+                            <span
+                              className={`text-[10.5px] font-mono-num font-bold px-1.5 py-0.5 rounded-full leading-none ${
+                                isOver
+                                  ? 'bg-[var(--neg-bg)] text-[var(--neg-text)]'
+                                  : 'bg-[var(--pos-bg)] text-[var(--pos-text)]'
+                              }`}
+                            >
+                              {pct}%
+                            </span>
+                            <ChevronRight size={14} className="text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
+                          </div>
+                        </div>
+                        <div className="w-full h-[6px] rounded-full bg-[var(--bar-track-bg)] overflow-hidden">
                           <div
                             className="h-full rounded-full transition-[width,background-color] duration-250"
                             style={{
@@ -1272,10 +1279,6 @@ export function DashboardPage({
                             }}
                           />
                         </div>
-                        <span className="text-[11.5px] font-mono-num text-[var(--ink-secondary)] whitespace-nowrap shrink-0 money-val">
-                          {formatCompact(b.spent_minor, cur, lang)}
-                        </span>
-                        <ChevronRight size={14} className="text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
                       </button>
                     )
                   })}
@@ -1298,7 +1301,7 @@ export function DashboardPage({
           SECTION 2: 4 POS & DOMPET (3D Wallets + Full Buckets + Gauge)
          ================================================================= */}
       {dashSection === 'buckets' && (
-        <div key="buckets" className="kasku-tab-enter flex flex-col gap-5">
+        <div key="buckets" className={`${dashSlideCls} flex flex-col gap-5`}>
           {/* 4 Full Bucket Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {buckets.map((b) => {
@@ -1379,7 +1382,7 @@ export function DashboardPage({
           SECTION 3: ANALITIK & SIMULASI
          ================================================================= */}
       {dashSection === 'analytics' && (
-        <div key="analytics" className="kasku-tab-enter flex flex-col gap-5">
+        <div key="analytics" className={`${dashSlideCls} flex flex-col gap-5`}>
           <div className="flex">
             <CashflowChart series={summary?.daily_series || []} month={month} currency={cur} />
           </div>
@@ -1411,7 +1414,7 @@ export function DashboardPage({
           SECTION 4: FOKUS & RADAR
          ================================================================= */}
       {dashSection === 'focus' && (
-        <div key="focus" className="kasku-tab-enter flex flex-col gap-5">
+        <div key="focus" className={`${dashSlideCls} flex flex-col gap-5`}>
           {/* Fokus Hari Ini Checklist */}
           <section data-tour="daily-focus" className="surface-card p-5 sm:p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">

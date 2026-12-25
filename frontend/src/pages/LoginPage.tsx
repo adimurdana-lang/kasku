@@ -71,24 +71,34 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
   const detectedMode = trimmedId ? (trimmedId.includes('@') ? 'email' : 'username') : null
   const [touchedId, setTouchedId] = useState(false)
   const [touchedPw, setTouchedPw] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const [errorSeq, setErrorSeq] = useState(0)
   const idHintError =
-    touchedId && trimmedId.length > 0 && trimmedId.length < 2
-      ? bi('Minimal 2 karakter.', 'At least 2 characters.')
+    (touchedId && trimmedId.length > 0 && trimmedId.length < 2) ||
+    (submitted && trimmedId.length < 2)
+      ? bi('Masukkan minimal 2 karakter (username atau email).', 'Enter at least 2 characters (username or email).')
       : ''
   const pwHintError =
-    touchedPw && password.length === 0
+    (touchedPw || submitted) && password.length === 0
       ? bi('Password wajib diisi.', 'Password is required.')
       : ''
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
+    setSubmitted(true)
     if (trimmedId.length < 2) {
+      setTouchedId(true)
+      setErrorSeq((n) => n + 1)
       setError(bi('Masukkan username atau alamat email yang valid.', 'Please enter a valid username or email address.'))
+      document.getElementById('login-identifier')?.focus()
       return
     }
     if (!password) {
+      setTouchedPw(true)
+      setErrorSeq((n) => n + 1)
       setError(bi('Masukkan password akunmu.', 'Please enter your password.'))
+      document.getElementById('login-password')?.focus()
       return
     }
     setLoading(true)
@@ -99,6 +109,7 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
       })
       onAuth(res.user)
     } catch (err: any) {
+      setErrorSeq((n) => n + 1)
       setError(err?.message || bi('Username/email atau password tidak sesuai.', 'Invalid username/email or password.'))
     } finally {
       setLoading(false)
@@ -108,6 +119,9 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
   const fillDemo = () => {
     setIdentifier('demo@kasku.local')
     setPassword('kasku123')
+    setSubmitted(false)
+    setTouchedId(false)
+    setTouchedPw(false)
     setError('')
   }
 
@@ -198,13 +212,14 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
                   autoFocus
                   value={identifier}
                   aria-invalid={Boolean(idHintError)}
+                  aria-describedby={idHintError ? 'login-id-error' : undefined}
                   onChange={(e) => setIdentifier(e.target.value)}
                   onBlur={() => setTouchedId(true)}
                   placeholder={bi('username atau nama@gmail.com', 'username or you@gmail.com')}
                   className={`input-field ${idHintError ? '!border-[var(--neg-bar)]' : ''}`}
                 />
                 {idHintError ? (
-                  <p className="text-[11px] font-medium text-[var(--neg-text)] mt-1.5 leading-snug">{idHintError}</p>
+                  <p id="login-id-error" key={`id-${idHintError}`} className="kasku-field-error text-[11px] font-medium text-[var(--neg-text)] mt-1.5 leading-snug">{idHintError}</p>
                 ) : (
                   <p className="text-[11px] text-[var(--ink-muted)] mt-1.5 leading-snug">
                     {bi(
@@ -226,6 +241,7 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
                     autoComplete="current-password"
                     value={password}
                     aria-invalid={Boolean(pwHintError)}
+                    aria-describedby={pwHintError ? 'login-pw-error' : undefined}
                     onChange={(e) => setPassword(e.target.value)}
                     onBlur={() => setTouchedPw(true)}
                     placeholder={bi('Masukkan password', 'Enter your password')}
@@ -241,12 +257,12 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
                   </button>
                 </div>
                 {pwHintError && (
-                  <p className="text-[11px] font-medium text-[var(--neg-text)] mt-1.5 leading-snug">{pwHintError}</p>
+                  <p id="login-pw-error" key={`pw-${pwHintError}`} className="kasku-field-error text-[11px] font-medium text-[var(--neg-text)] mt-1.5 leading-snug">{pwHintError}</p>
                 )}
               </div>
 
               {error && (
-                <div role="alert" className="text-xs font-medium text-[var(--neg-text)] bg-[var(--neg-bg)] border border-[var(--neg-border)] px-3.5 py-2.5 rounded-[10px]">
+                <div key={`${errorSeq}-${error}`} role="alert" className="kasku-field-error text-xs font-medium text-[var(--neg-text)] bg-[var(--neg-bg)] border border-[var(--neg-border)] px-3.5 py-2.5 rounded-[10px]">
                   {error}
                 </div>
               )}
@@ -316,12 +332,12 @@ export function LoginPage({ onAuth, onGoLanding, onGoRegister }: Props) {
 
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11.5px] text-[var(--ink-muted)]">
             <span className="inline-flex items-center gap-1.5">
-              <Lock size={12} aria-hidden="true" /> Argon2id
+              <Lock size={12} aria-hidden="true" /> {bi('Sandi Terlindungi', 'Protected Password')}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck size={12} aria-hidden="true" /> HttpOnly Session
+              <ShieldCheck size={12} aria-hidden="true" /> {bi('Sesi Privat', 'Private Session')}
             </span>
-            <span>{bi('Anti Brute-Force', 'Rate-Limited')}</span>
+            <span>{bi('Tanpa Login Bank', 'No Bank Login')}</span>
           </div>
         </div>
       </main>

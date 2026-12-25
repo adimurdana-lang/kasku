@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Sparkles, X, ArrowUpRight, Cpu, Maximize2, Minimize2 } from 'lucide-react'
 import type { Account, BucketKey, Category, PageRoute, SummaryResponse, Transaction } from '../types'
 import { usePreferences } from '../lib/preferences'
+import { isTypingTarget } from '../lib/shortcuts'
 import { AiPromptBar } from './AiPromptBar'
 import { KasKuMascot } from './KasKuMascot'
 import type { TxDraftInitial } from './TransactionSheet'
@@ -26,6 +27,7 @@ interface Props {
   onOpenFullChat: (prefillPrompt?: string) => void
   compact?: boolean
   registerHotkey?: boolean
+  allowSlashShortcut?: boolean
 }
 
 export function FloatingAiWidget({
@@ -48,6 +50,7 @@ export function FloatingAiWidget({
   onOpenFullChat,
   compact = false,
   registerHotkey = true,
+  allowSlashShortcut = true,
 }: Props) {
   const { bi } = usePreferences()
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -57,14 +60,21 @@ export function FloatingAiWidget({
   useEffect(() => {
     if (!registerHotkey) return
     const onGlobalKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName
-      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+      const typing = isTypingTarget(e.target)
       if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) {
         e.preventDefault()
         onOpenChange(!open)
         return
       }
-      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping) {
+      if (
+        allowSlashShortcut &&
+        e.key === '/' &&
+        !e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !typing
+      ) {
         e.preventDefault()
         onOpenChange(true)
         return
@@ -77,7 +87,7 @@ export function FloatingAiWidget({
     }
     window.addEventListener('keydown', onGlobalKey)
     return () => window.removeEventListener('keydown', onGlobalKey)
-  }, [open, onOpenChange, registerHotkey])
+  }, [open, onOpenChange, registerHotkey, allowSlashShortcut])
 
   useEffect(() => {
     if (!open || !registerHotkey) return
@@ -92,7 +102,7 @@ export function FloatingAiWidget({
   }, [open, onOpenChange, registerHotkey])
 
   return (
-    <div ref={wrapRef} data-kasku-ai-widget="" className="relative flex items-center">
+    <div ref={wrapRef} data-kasku-ai-widget="" data-kasku-ai-open={open ? 'true' : 'false'} className="relative flex items-center">
       {open && (
         <>
           <div
@@ -246,7 +256,7 @@ export function FloatingAiWidget({
         {geminiEnabled && (
           <span
             aria-hidden="true"
-            className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#30D086] ring-2 ring-[var(--btn-primary-bg)]"
+            className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--nav-active-icon)] ring-2 ring-[var(--btn-primary-bg)]"
           />
         )}
       </button>

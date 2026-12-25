@@ -34,6 +34,7 @@ import { usePreferences } from '../lib/preferences'
 import { MonthPicker } from './ui/MonthPicker'
 import { KasKuLogo } from './KasKuLogo'
 import { LiveClock } from './ui/LiveClock'
+import { GlidingTabs } from './ui/GlidingTabs'
 
 function HamburgerIcon({ open, mode }: { open: boolean; mode: 'desktop' | 'mobile' }) {
   const barCls =
@@ -551,7 +552,13 @@ export function AppShell({
                       >
                         <span>{bi('Transaksi', 'Transactions')}</span>
                         {txCount > 0 && (
-                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] leading-none">
+                          <span
+                            className={`text-[11px] font-semibold font-mono-num min-w-[24px] text-center px-1.5 py-0.5 rounded-[6px] leading-none ${
+                              route === 'transactions'
+                                ? 'bg-[var(--nav-active-chip-bg)] text-[var(--nav-active-text)] border border-transparent'
+                                : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-hairline)]'
+                            }`}
+                          >
                             {txCount}
                           </span>
                         )}
@@ -644,7 +651,11 @@ export function AppShell({
                       >
                         <span>{bi('Anggaran', 'Budgets')}</span>
                         {overBudgetCount > 0 && (
-                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--neg-bar)] text-[var(--neg-bar-ink)] leading-none">
+                          <span
+                            className={`text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--neg-bar)] text-[var(--neg-bar-ink)] leading-none ${
+                              route === 'budgets' ? 'ring-1 ring-white/30' : ''
+                            }`}
+                          >
                             {overBudgetCount}
                           </span>
                         )}
@@ -673,7 +684,11 @@ export function AppShell({
                           <span>{bi('Utang & Piutang', 'Debts & Splits')}</span>
                         </span>
                         {debtsCount > 0 && (
-                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--warn-bar)] text-[var(--warn-bar-ink)] leading-none">
+                          <span
+                            className={`text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--warn-bar)] text-[var(--warn-bar-ink)] leading-none ${
+                              route === 'debts' ? 'ring-1 ring-black/15' : ''
+                            }`}
+                          >
                             {debtsCount}
                           </span>
                         )}
@@ -689,7 +704,13 @@ export function AppShell({
                       >
                         <span>{bi('Tunggu 48 Jam', '48h Pause')}</span>
                         {coolingWaitingCount > 0 && (
-                          <span className="text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] leading-none">
+                          <span
+                            className={`text-[11px] font-semibold font-mono-num min-w-[22px] text-center px-1.5 py-0.5 rounded-[6px] leading-none ${
+                              route === 'cooling'
+                                ? 'bg-[var(--nav-active-chip-bg)] text-[var(--nav-active-text)]'
+                                : 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                            }`}
+                          >
                             {coolingWaitingCount}
                           </span>
                         )}
@@ -817,13 +838,14 @@ export function AppShell({
         </div>
         {/* Frosted glass Top Navbar with generous mobile outer breathing room */}
         <header className="kasku-glass-chrome sticky top-0 z-20 shrink-0 bg-[var(--header-bg)] border-b border-[var(--glass-border-outer)] px-4 sm:px-7 pb-3.5 pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between gap-1.5 sm:gap-3 relative shadow-[var(--glass-highlight)]">
-          {loadingData && (
-            <div
-              role="progressbar"
-              aria-label={bi('Memuat data terbaru...', 'Loading latest data...')}
-              className="kasku-shimmer-bar !h-[2.5px] !rounded-none pointer-events-none absolute inset-x-0 top-0 z-30"
-            />
-          )}
+          <div
+            role={loadingData ? 'progressbar' : undefined}
+            aria-hidden={!loadingData}
+            aria-label={loadingData ? bi('Memuat data terbaru...', 'Loading latest data...') : undefined}
+            className={`kasku-shimmer-bar !h-[2.5px] !rounded-none pointer-events-none absolute inset-x-0 top-0 z-30 transition-opacity duration-200 ${
+              loadingData ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
           {/* Left: Hamburger + Single page h1 (sm+) or compact brand mark (< sm) */}
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             {/* Desktop sidebar collapse hamburger (lg+) */}
@@ -991,6 +1013,7 @@ export function AppShell({
         {/* Mobile & Tablet Portrait Left Slide-In Menu Drawer (< lg) */}
         {drawerOpen && (
           <div
+            data-kasku-overlay-open="true"
             className="kasku-backdrop-enter kasku-overlay-backdrop lg:hidden fixed inset-0 z-40 flex"
             onClick={() => {
               setDrawerOpen(false)
@@ -1117,7 +1140,7 @@ export function AppShell({
         )}
 
         {/* Scrollable Main Area — airy non-full-bleed mobile gutters (20px sides & top) */}
-        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 md:overflow-y-auto pb-40 md:pb-28 focus:outline-none relative z-10">
+        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 md:overflow-y-auto pb-44 md:pb-24 focus:outline-none relative z-10">
           <div
             key={route}
             className="kasku-page-enter max-w-[1360px] mx-auto px-5 sm:px-7 pt-5 pb-6 sm:py-6"
@@ -1220,6 +1243,7 @@ export function AppShell({
       {/* Compact 13-Feature Mobile Frosted Bottom Hub Sheet */}
       {mobileHubTab && (
         <div
+          data-kasku-overlay-open="true"
           className="kasku-backdrop-enter kasku-overlay-backdrop md:hidden fixed inset-0 z-30"
           onClick={() => setMobileHubTab(null)}
         >
@@ -1232,33 +1256,19 @@ export function AppShell({
           >
             {/* Sheet Header: Quick Category Switcher + Close */}
             <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 pt-3 pb-2.5 border-b border-[var(--border-hairline)]">
-              <div className="flex items-center gap-1 overflow-x-auto min-w-0" role="tablist" aria-label={bi('Kategori menu', 'Menu categories')}>
-                {(
-                  [
-                    { id: 'finance' as const, label: bi('Keuangan', 'Finance') },
-                    { id: 'plan' as const, label: bi('Rencana', 'Plan') },
-                    { id: 'tools' as const, label: bi('Alat', 'Tools') },
-                    { id: 'all' as const, label: bi(`Semua ${totalFeatureCount}`, `All ${totalFeatureCount}`) },
-                  ]
-                ).map((tab) => {
-                  const active = mobileHubTab === tab.id
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setMobileHubTab(tab.id)}
-                      className={`px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap border-0 cursor-pointer transition-colors ${
-                        active
-                          ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
-                          : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  )
-                })}
+              <div className="min-w-0 flex-1 overflow-x-auto">
+                <GlidingTabs
+                  variant="compact"
+                  ariaLabel={bi('Kategori menu', 'Menu categories')}
+                  value={mobileHubTab}
+                  onChange={(id) => setMobileHubTab(id)}
+                  items={[
+                    { id: 'finance', label: bi('Keuangan', 'Finance') },
+                    { id: 'plan', label: bi('Rencana', 'Plan') },
+                    { id: 'tools', label: bi('Alat', 'Tools') },
+                    { id: 'all', label: bi(`Semua ${totalFeatureCount}`, `All ${totalFeatureCount}`) },
+                  ]}
+                />
               </div>
               <button
                 type="button"
@@ -1418,7 +1428,7 @@ export function AppShell({
                 <span className="truncate">
                   {user.is_demo
                     ? bi('Sesi Demo', 'Demo Session')
-                    : 'HttpOnly · Argon2id'}
+                    : bi('Sesi Terlindungi', 'Protected Session')}
                 </span>
               </span>
               <div className="flex items-center gap-1 shrink-0">
@@ -1576,13 +1586,14 @@ export function AppShell({
               ref={bellPanelRef}
               role="dialog"
               aria-modal="true"
+              data-kasku-overlay-open="true"
               aria-label={bi('Daftar notifikasi', 'Notifications list')}
               onClick={(e) => e.stopPropagation()}
               className="kasku-popover-enter kasku-glass-overlay fixed z-50 rounded-[22px] p-3.5 border-[var(--border-strong)]"
               style={
                 bellAnchor.isMobile
-                  ? { top: bellAnchor.top, left: 16, right: 16, maxWidth: 360, marginInline: 'auto' }
-                  : { top: bellAnchor.top, right: bellAnchor.right, width: 336 }
+                  ? { top: bellAnchor.top, left: 16, right: 16, maxWidth: 360, marginInline: 'auto', transformOrigin: 'top right' }
+                  : { top: bellAnchor.top, right: bellAnchor.right, width: 336, transformOrigin: 'top right' }
               }
             >
               <div className="flex items-center justify-between px-1 pb-2 mb-2 border-b border-[var(--border-hairline)]">

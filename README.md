@@ -4,7 +4,7 @@
 
 **Pencatat Keuangan Pribadi Berbasis Perilaku dengan Sistem 4 Amplop & Asisten Gemini AI**
 
-[![Version](https://img.shields.io/badge/Version-2.1.0-2563EB)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-3.0.0-2563EB)](CHANGELOG.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Hono](https://img.shields.io/badge/Hono-4-E36002?logo=hono&logoColor=white)](https://hono.dev/)
@@ -22,7 +22,7 @@ Aplikasi web multi-user dan multi-mata uang untuk mengatur uang tanpa harus menc
 
 ## Daftar Isi
 
-- [Yang Baru di v2.1](#yang-baru-di-v21)
+- [Yang Baru di v3.0](#yang-baru-di-v30)
 - [Fitur Utama](#fitur-utama)
 - [Arsitektur Sistem](#arsitektur-sistem)
 - [Keamanan & Privasi](#keamanan--privasi)
@@ -36,20 +36,20 @@ Aplikasi web multi-user dan multi-mata uang untuk mengatur uang tanpa harus menc
 
 ---
 
-## Yang Baru di v2.1
+## Yang Baru di v3.0
 
-| Fitur | Ringkasan |
+| Pembaruan | Ringkasan |
 |---|---|
-| **Bunga tabungan harian** | Bunga `% p.a.` dihitung per hari dan dicatat otomatis. Pajak 0% untuk saldo `<= Rp7,5 juta`, 20% di atasnya. |
-| **Cicilan PayLater per bulan** | Nominal tiap bulan boleh berbeda, ditanyakan saat onboarding dan di halaman Utang. |
-| **Peringatan saldo kurang** | Banner muncul jika saldo tidak cukup menutup cicilan bulan ini. |
-| **Biaya admin transfer** | Otomatis tercatat sebagai pengeluaran `Biaya Admin`. |
-| **Potong saldo saat pinjamkan uang** | Piutang bisa langsung mengurangi saldo dompet sumber. |
-| **Kategori `Kerja & AI`** | Untuk langganan AI, hosting, domain, dan tools kerja. |
-| **Bensin per liter (harga Bali)** | Isi bensin berkali-kali per bulan dengan kalkulator liter. |
-| **Edit tagihan rutin lengkap** | Ubah dompet, kategori, frekuensi, dan jatuh tempo. |
+| **iOS Glassmorphism (Light & Dark)** | Tampilan kaca translusen selektif dengan border `1px` specular, header/overlay frosted, dan kontras jernih di Mode Terang & Gelap. |
+| **Motion halus & responsif** | `GlidingTabs` meluncur mulus, transisi geser berarah antar tab, animasi angka (`AnimatedMoney`), animasi error field + getar mikro input, dan toast dengan bilah progres. |
+| **Landing Page v3** | Kartu vault 3D interaktif (`HeroVault3D`), grafik arus kas asli aplikasi, simulasi cek beli AI, pratinjau dompet, serta kartu `Total Saldo` & `Cicilan PayLater` yang mengorbit melingkar (dengan tombol Jeda/Putar). |
+| **Demo Sandbox 1-klik** | Langsung coba dari landing page dengan dataset positif 6 bulan yang terrekonsiliasi, sesi terisolasi otomatis tereset saat logout, dan kuota 3 prompt AI. |
+| **Lab Praktik & Manual Book interaktif** | 8 studi kasus nyata di `/learn`, simulator bagi uang (`Bulanan \| Bonus \| Custom %`), alat uji belanja, mini-preview Manual Book, stepper 3 langkah buram, dan pencarian cepat `/`. |
+| **Hub mobile 13 fitur** | Navigasi bawah ringkas, drawer responsif, dan bottom sheet nyaman di layar kecil (`360px` sampai `390px`). |
+| **Simulasi PayLater & Cicilan baru** | Bahasa ramah QRIS/PayLater dan dropdown `Biaya admin / penanganan` yang bersih dengan opsi nominal manual. |
+| **Navigasi, AI, & bahasa end-user** | Sub-URL `/overview/*`, jam zona waktu (`WIB`/`WITA`/`WIT`), login username atau email, pintasan keyboard global (`Ctrl+K`, `/`, `Shift+/`, panah, `Esc`), guardrail AI khusus keuangan, serta penghapusan istilah teknis dari UI pengguna. |
 
-Detail lengkap ada di [CHANGELOG.md](CHANGELOG.md).
+Riwayat lengkap rilis v2.1 dan v2.0 ada di [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -62,13 +62,16 @@ Detail lengkap ada di [CHANGELOG.md](CHANGELOG.md).
 - **Scan Struk:** Foto struk dibaca Gemini Vision langsung dari memori, tanpa menyimpan file di server.
 - **Jeda 48 Jam:** Belanja non-wajib di atas ambang tertentu disarankan diparkir 48 jam dulu.
 - **Tagihan Rutin & Kalender Jatuh Tempo:** Langganan mingguan/bulanan/tahunan, pengingat free trial, dan tanda "bisa di-cut".
-- **Utang, PayLater & Simulasi Sebelum Gesek:** Jadwal cicilan fleksibel, analisis pelunasan, batas aman PayLater, dan perbandingan biaya jika tidak memakai PayLater.
+- **Utang, PayLater & Simulasi PayLater & Cicilan:** Jadwal cicilan fleksibel, analisis pelunasan, batas aman PayLater, dropdown `Biaya admin / penanganan` (termasuk input manual), dan perbandingan biaya cicilan QRIS/PayLater dibanding bayar tunai.
 - **Piutang & Split Bill:** Catat teman yang berutang, tandai lunas, dan opsional potong saldo dompet.
 - **Multi Dompet & Multi Mata Uang:** Tunai, bank, e-wallet, kurs manual atau sinkron, rekonsiliasi saldo, dan bunga tabungan harian.
+- **Lab Praktik & Manual Book Interaktif:** 8 studi kasus keuangan nyata, simulator pembagian uang, alat uji belanja, mini-preview fitur, dan pencarian cepat lewat `/`.
+- **Mode Demo Sandbox 1-Klik:** Data positif 6 bulan siap pakai langsung dari landing page dengan sesi sementara yang otomatis tereset saat keluar.
+- **Hub Mobile 13 Fitur & Pintasan Keyboard Global:** Bottom bar ringkas, drawer responsif, plus pintasan `Ctrl+K`, `/`, `Shift+/`, `ArrowLeft`/`ArrowRight`, dan `Esc`.
 - **Analitik:** Kurva kumulatif, arus kas, simulasi tabungan, laporan tahunan, inflasi pribadi, radar bocor halus, cost per use, dan dana darurat.
-- **Cegah Input Ganda:** Transaksi, anggaran, dan utang yang mirip akan dikonfirmasi dulu sebelum disimpan.
+- **Cegah Input Ganda & Umpan Balik Halus:** Konfirmasi duplikat, animasi error field yang jelas, toast berprogres, dan transisi antar tab yang mulus.
 - **Import & Export:** Import mutasi bank CSV dengan deteksi duplikat, export CSV aman formula injection, dan backup JSON.
-- **Bilingual (ID / EN), Mode Gelap, Mode Privasi Nominal, Tur Panduan,** dan halaman **Manual** untuk setiap menu.
+- **Bilingual (ID / EN), Mode Gelap Glassmorphism, Mode Privasi Nominal, Tur Panduan,** dan jam zona waktu (`WIB`/`WITA`/`WIT`).
 
 ### Admin (Satu Orang)
 - **Portal Admin Terpisah (`/admin`):** Kelola user, reset password, suspend, cabut sesi, dan hapus akun.
@@ -293,16 +296,19 @@ kasku/
 │   ├── money.ts                   # Helper nominal minor unit & mata uang
 │   ├── dev.ts                     # Server lokal (port 3001)
 │   ├── routes/                    # accounts, transactions, debts, receivables, recurring, ai, admin, ...
-│   ├── scripts/init-db.ts         # Inisialisasi skema manual
+│   ├── scripts/
+│   │   ├── init-db.ts             # Inisialisasi skema manual
+│   │   └── seed-demo.ts           # Seeding idempoten akun demo 6 bulan
 │   └── tests/api.test.ts          # Suite Vitest
 ├── frontend/
 │   ├── public/                    # Logo & skrip tema awal
 │   └── src/
 │       ├── App.tsx                # Router & state aplikasi
 │       ├── components/            # AppShell, TransactionSheet, OnboardingWizard, GuidedTour, ...
-│       ├── components/ui/         # DatePicker, CustomSelect, MoneyInput, MonthPicker, ...
-│       ├── pages/                 # Dashboard, Transaksi, Utang, Tagihan, Laporan, Admin, Manual, ...
-│       └── lib/                   # api, format, preferensi, toast, fuelBali, duplicateCheck
+│       ├── components/landing/    # HeroVault3D (kartu vault 3D landing page)
+│       ├── components/ui/         # GlidingTabs, AnimatedMoney, WalletStack3D, DatePicker, CustomSelect, MoneyInput, ...
+│       ├── pages/                 # Landing, Dashboard, Transaksi, Utang, Tagihan, Lab Praktik (LearnPage), Laporan, Admin, Manual, ...
+│       └── lib/                   # api, format, preferensi, toast, shortcuts, useSlideDirection, learnCurriculum, fuelBali, duplicateCheck
 ├── .env.example                   # Contoh environment variable
 ├── vercel.json                    # Konfigurasi build & rewrite Vercel
 ├── start-kasku.ps1                # Jalankan lokal (Windows)

@@ -125,7 +125,7 @@ describe('KasKu v2.0 security, auth, Google OAuth & audit sync', () => {
     const { app } = await makeTestApp()
     const h = await reqJson(app, 'GET', '/api/health')
     expect(h.status).toBe(200)
-    expect(h.json.version).toBe('2.1.0')
+    expect(h.json.version).toBe('3.0.0')
     expect(h.headers.get('x-content-type-options')).toBe('nosniff')
     expect(h.headers.get('x-frame-options')).toBe('DENY')
     expect(h.headers.get('referrer-policy')).toBe('same-origin')

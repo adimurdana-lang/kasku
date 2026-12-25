@@ -15,6 +15,7 @@ import { DuplicateGuardDialog } from '../components/DuplicateGuardDialog'
 import { checkCoolingDuplicate, type DuplicateMatch } from '../lib/duplicateCheck'
 import { CustomSelect } from '../components/ui/CustomSelect'
 import { MoneyInput } from '../components/ui/MoneyInput'
+import { AnimatedMoney, AnimatedNumber } from '../components/ui/AnimatedMoney'
 
 interface Props {
   items: CoolingItem[]
@@ -173,16 +174,19 @@ export function CoolingPage({
 
       {err && <div role="alert" className="text-xs font-medium text-[var(--neg-text)] bg-[var(--neg-bg)] px-4 py-3 rounded-[10px]">{err}</div>}
 
-      <div data-tour="cooling-hero" className="hero-midnight rounded-[16px] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div data-tour="cooling-hero" className="card-finstack-mint rounded-[22px] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="text-xs text-[#C4D6FF]">{bi('Total uang terselamatkan dari batal beli', 'Total money saved by skipping')}</div>
-          <div className="font-mono-num font-bold text-3xl mt-1.5 money-val text-white">
-            {formatMoney(totalSaved, baseCurrency, lang)}
+          <div className="text-xs font-semibold text-[var(--ink-secondary)]">{bi('Total uang terselamatkan dari batal beli', 'Total money saved by skipping')}</div>
+          <div className="font-mono-num font-bold text-3xl mt-1.5 money-val text-[var(--pos-text)]">
+            <AnimatedMoney
+              value={totalSaved}
+              format={(n) => formatMoney(n, baseCurrency, lang)}
+            />
           </div>
         </div>
-        <div className="text-xs text-[#C4D6FF]/90 max-w-[340px] leading-relaxed">
+        <div className="text-xs text-[var(--ink-secondary)] max-w-[360px] leading-relaxed">
           {bi('Tanya sebelum beli: ', 'Ask before buying: ')}
-          <span className="font-semibold text-white">
+          <span className="font-semibold text-[var(--ink-primary)]">
             &quot;{bi(
               'Beneran butuh dipakai sekarang, atau cuma seru pas dibayangin?',
               'Do I actually need this now, or just like the idea of owning it?',
@@ -201,11 +205,13 @@ export function CoolingPage({
           <div>
             <label htmlFor="cool-amt" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-2">{bi('Harga', 'Price')} ({baseCurrency})</label>
             <MoneyInput id="cool-amt" currency={baseCurrency} required value={amount} onChange={setAmount} placeholder="350.000" />
-            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 mt-1.5 min-h-[24px]">
               {toWorkHours(toMinor(amount, baseCurrency)) > 0 && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] text-[11px] font-semibold font-mono-num">
                   <Hourglass size={11} aria-hidden="true" />
-                  <span>≈ {toWorkHours(toMinor(amount, baseCurrency)).toFixed(1)} {bi('jam kerja', 'work hrs')}</span>
+                  <span>
+                    ≈ <AnimatedNumber value={toWorkHours(toMinor(amount, baseCurrency))} decimals={1} /> {bi('jam kerja', 'work hrs')}
+                  </span>
                 </span>
               )}
               {(() => {
@@ -223,7 +229,9 @@ export function CoolingPage({
                     : { label: bi('Per pakai', 'Per use'), cls: 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]' }
                 return (
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold font-mono-num ${verdict.cls}`}>
-                    <span>{formatMoney(cpu, baseCurrency, lang)}/{bi('pakai', 'use')} · {verdict.label}</span>
+                    <span>
+                      <AnimatedMoney value={cpu} format={(n) => formatMoney(n, baseCurrency, lang)} />/{bi('pakai', 'use')} · {verdict.label}
+                    </span>
                   </span>
                 )
               })()}

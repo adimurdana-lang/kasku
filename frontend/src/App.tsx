@@ -3,7 +3,9 @@ import { X, MessageSquare, PencilLine } from 'lucide-react'
 import { ApiError, api } from './lib/api'
 import { currentMonth, getBucketMeta } from './lib/format'
 import { getRouteTitles, usePreferences } from './lib/preferences'
+import { useToast } from './lib/toast'
 import { buildAppUrl, buildUnauthUrl, parseAppUrl, type DashSection, type UnauthRoute } from './lib/routing'
+import { isTypingTarget } from './lib/shortcuts'
 import type {
   Account,
   BucketKey,
@@ -59,6 +61,7 @@ function readPublicViewFromPath(): PublicView {
 
 export function App() {
   const { lang, bi } = usePreferences()
+  const toast = useToast()
   const routeTitles = useMemo(() => getRouteTitles(lang), [lang])
   const initialParsed = useMemo(() => parseAppUrl(window.location.pathname), [])
   const [user, setUser] = useState<User | null>(null)
@@ -76,6 +79,38 @@ export function App() {
   const [bucketFilter, setBucketFilter] = useState<BucketKey | ''>('')
   const [navSearchQuery, setNavSearchQuery] = useState('')
   const [month, setMonth] = useState(currentMonth())
+  const autoMonthRef = useRef(currentMonth())
+  const manualMonthRef = useRef(false)
+
+  const handleMonthChange = useCallback((nextM: string) => {
+    manualMonthRef.current = nextM !== currentMonth()
+    setMonth(nextM)
+  }, [])
+
+  // Automatic month rollover (updates from Desember -> Januari seamlessly when month changes)
+  useEffect(() => {
+    const checkRollover = () => {
+      const latest = currentMonth()
+      if (latest !== autoMonthRef.current) {
+        autoMonthRef.current = latest
+        if (!manualMonthRef.current) {
+          setMonth(latest)
+        }
+      }
+    }
+    const id = window.setInterval(checkRollover, 60_000)
+    const onFocus = () => checkRollover()
+    const onVis = () => {
+      if (document.visibilityState === 'visible') checkRollover()
+    }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.clearInterval(id)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [])
   const [privacyMode, setPrivacyMode] = useState(() => {
     try {
       return localStorage.getItem('kasku_privacy') === '1'
@@ -360,6 +395,40 @@ export function App() {
     setTourOpen(true)
   }, [])
 
+  // Global keyboard shortcuts: ? (Guided Tour), Ctrl+K on /ai (focus prompt), Esc (blur search inputs)
+  useEffect(() => {
+    if (!user || user.must_change_password || user.onboarding_completed === false || replayOnboarding) return
+    const onGlobalKey = (e: KeyboardEvent) => {
+      const targetEl = e.target instanceof HTMLElement ? e.target : null
+      if (e.key === 'Escape' && (targetEl?.id === 'manual-search' || targetEl?.id === 'top-nav-search')) {
+        targetEl.blur()
+        return
+      }
+      if (route === 'ai' && (e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault()
+        const aiInput = document.querySelector<HTMLElement>(
+          '#ai-prompt-input, #main-content textarea, #main-content input[type="text"]',
+        )
+        aiInput?.focus()
+        return
+      }
+      const isQuestionMark =
+        (e.key === '?' || (e.shiftKey && e.code === 'Slash')) &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      if (isQuestionMark && !isTypingTarget(e.target)) {
+        if (document.querySelector('dialog[open]')) return
+        e.preventDefault()
+        if (floatingAiOpen) setFloatingAiOpen(false)
+        if (tourOpen) markTourSeen()
+        else startTour()
+      }
+    }
+    window.addEventListener('keydown', onGlobalKey)
+    return () => window.removeEventListener('keydown', onGlobalKey)
+  }, [user, replayOnboarding, route, floatingAiOpen, tourOpen, markTourSeen, startTour])
+
   const startPageTour = useCallback((target: PageRoute) => {
     const nextUrl = buildAppUrl(target, target === 'overview' ? dashSection : 'overview')
     if (window.location.pathname !== nextUrl || window.location.hash) {
@@ -421,6 +490,28 @@ export function App() {
       // Defense-in-depth: never navigate non-admin or demo sessions to /admin
       const targetRoute: PageRoute =
         r === 'admin' && (!user?.is_admin || user?.is_demo) ? 'overview' : r
+      const hasNewFilter = opts?.bucket !== undefined || opts?.search !== undefined
+
+      if (targetRoute === route && !hasNewFilter) {
+        if (targetRoute === 'overview' && dashSection !== 'overview') {
+          setDashSection('overview')
+          const url = buildAppUrl('overview', 'overview')
+          if (window.location.pathname !== url || window.location.hash) {
+            window.history.pushState(null, '', url)
+          }
+          return
+        }
+        document.getElementById('main-content')?.scrollTo({ top: 0, behavior: 'smooth' })
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        toast.info(
+          bi(
+            `Kamu sudah di ${routeTitles[targetRoute]}`,
+            `You're already on ${routeTitles[targetRoute]}`,
+          ),
+        )
+        return
+      }
+
       const nextUrl = buildAppUrl(targetRoute, targetRoute === 'overview' ? dashSection : 'overview')
       if (window.location.pathname !== nextUrl || window.location.hash) {
         window.history.pushState(null, '', nextUrl)
@@ -437,7 +528,7 @@ export function App() {
       }
       setRoute(targetRoute)
     },
-    [dashSection, user?.is_admin, user?.is_demo],
+    [dashSection, route, routeTitles, toast, bi, user?.is_admin, user?.is_demo],
   )
 
   const handleDashSectionChange = useCallback((next: DashSection) => {
@@ -699,7 +790,7 @@ export function App() {
         route={route}
         pageTitle={routeTitles[route]}
         month={month}
-        onMonthChange={setMonth}
+        onMonthChange={handleMonthChange}
         onNavigate={navigate}
         onOpenNewTx={() => openNewTx()}
         onOpenQuickCapture={() => setMobileCaptureOpen(true)}
@@ -732,6 +823,7 @@ export function App() {
               onReloginSession={handleReloginSession}
               open={floatingAiOpen}
               onOpenChange={setFloatingAiOpen}
+              allowSlashShortcut={route !== 'manual'}
               onRefreshAll={loadAll}
               onEditDraft={(d) => openNewTx(d)}
               onOpenFullChat={(prefill) => {
@@ -762,7 +854,7 @@ export function App() {
             userName={user.name}
             privacyMode={privacyMode}
             onTogglePrivacy={togglePrivacy}
-            onMonthChange={setMonth}
+            onMonthChange={handleMonthChange}
             onOpenNewTx={(d) => openNewTx(d)}
             onOpenQuickCapture={() => setMobileCaptureOpen(true)}
             onOpenCheckin={() => setCheckinOpen(true)}
@@ -813,7 +905,7 @@ export function App() {
           <BudgetsPage
             user={user}
             month={month}
-            onMonthChange={setMonth}
+            onMonthChange={handleMonthChange}
             buckets={bucketBudgets}
             categoryCaps={categoryCaps}
             categories={categories}

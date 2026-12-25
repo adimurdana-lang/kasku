@@ -15,6 +15,7 @@ import { usePreferences } from '../lib/preferences'
 import { useToast } from '../lib/toast'
 import { CustomSelect } from './ui/CustomSelect'
 import { MoneyInput } from './ui/MoneyInput'
+import { AnimatedMoney, AnimatedNumber } from './ui/AnimatedMoney'
 
 interface Props {
   baseCurrency: string
@@ -45,6 +46,7 @@ export function PrePayLaterSimulator({
   const [tenor, setTenor] = useState('3')
   const [ratePct, setRatePct] = useState('2.95')
   const [adminFeeStr, setAdminFeeStr] = useState(baseCurrency === 'IDR' ? '2500' : '1')
+  const [adminPreset, setAdminPreset] = useState(baseCurrency === 'IDR' ? '2500' : '1')
   const [estUses, setEstUses] = useState('100')
   const [parking, setParking] = useState(false)
 
@@ -90,7 +92,7 @@ export function PrePayLaterSimulator({
 
     if (newRatioPct > 20 || nextSafeDaily < 0) {
       verdict = 'stop'
-      verdictTitle = bi('Mending Jangan Gesek Dulu', 'Hold Off on PayLater')
+      verdictTitle = bi('Mending Tahan Cicilan Dulu', 'Hold Off on PayLater')
       verdictDesc = bi(
         `Cicilan baru bikin rasio PayLater jadi ${newRatioPct.toFixed(1)}% atau jatah harianmu minus. Lebih aman parkir 48 jam atau nabung dulu.`,
         `This installment pushes PayLater to ${newRatioPct.toFixed(1)}% or drags daily safe spend negative. Park it for 48 hours first.`,
@@ -136,7 +138,7 @@ export function PrePayLaterSimulator({
       await api('/api/cooling', {
         method: 'POST',
         body: JSON.stringify({
-          name: itemName.trim() || bi('Rencana gesek PayLater', 'Planned PayLater item'),
+          name: itemName.trim() || bi('Rencana cicilan PayLater', 'Planned PayLater item'),
           amount_minor: calc.price,
           currency: baseCurrency,
           reason: bi(
@@ -163,10 +165,10 @@ export function PrePayLaterSimulator({
           <Scale size={18} className="text-[var(--accent-primary)]" aria-hidden="true" />
           <div>
             <h2 className="text-[15.5px] font-bold text-[var(--ink-primary)] m-0">
-              {bi('Simulasi Sebelum Gesek', 'Pre-PayLater Simulator')}
+              {bi('Simulasi PayLater & Cicilan', 'PayLater & Installment Simulator')}
             </h2>
             <p className="text-xs text-[var(--ink-muted)] mt-0.5 m-0">
-              {bi('Bandingkan biaya PayLater vs bayar tunai atau nabung.', 'Compare PayLater cost vs paying cash or saving up.')}
+              {bi('Bandingkan total bayar PayLater atau cicilan QRIS vs bayar tunai / nabung dulu.', 'Compare PayLater or QRIS installment totals vs paying cash or saving up.')}
             </p>
           </div>
         </div>
@@ -234,45 +236,49 @@ export function PrePayLaterSimulator({
               />
             </div>
             <div>
-              <label htmlFor="sim-pl-admin" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+              <label htmlFor="sim-pl-admin-preset" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
                 {bi('Biaya admin / penanganan', 'Admin fee')}
               </label>
-              <MoneyInput
-                id="sim-pl-admin"
-                currency={baseCurrency}
-                value={adminFeeStr}
-                onChange={setAdminFeeStr}
+              <CustomSelect
+                id="sim-pl-admin-preset"
+                value={adminPreset}
+                onChange={(val) => {
+                  setAdminPreset(val)
+                  if (val !== 'custom') setAdminFeeStr(val)
+                }}
+                ariaLabel={bi('Pilih rata-rata biaya admin', 'Choose average admin fee')}
+                options={
+                  baseCurrency === 'IDR'
+                    ? [
+                        { value: '0', label: bi('Tanpa biaya admin', 'No admin fee'), meta: 'Rp 0' },
+                        { value: '1000', label: bi('QRIS / admin ringan', 'Light QRIS / fee'), meta: 'Rp 1.000' },
+                        { value: '2500', label: bi('Rata-rata umum / BI-FAST', 'Average / BI-FAST'), meta: 'Rp 2.500' },
+                        { value: '6500', label: bi('Transfer antarbank', 'Interbank transfer'), meta: 'Rp 6.500' },
+                        { value: '15000', label: bi('Biaya layanan aplikasi', 'App service fee'), meta: 'Rp 15.000' },
+                        { value: 'custom', label: bi('Nominal lain (isi manual)...', 'Custom amount...') },
+                      ]
+                    : [
+                        { value: '0', label: bi('Tanpa biaya admin', 'No admin fee'), meta: '0' },
+                        { value: '1', label: bi('Rata-rata ringan', 'Light fee'), meta: '1' },
+                        { value: '2.50', label: bi('Biaya layanan standar', 'Standard fee'), meta: '2.50' },
+                        { value: 'custom', label: bi('Nominal lain (isi manual)...', 'Custom amount...') },
+                      ]
+                }
               />
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {(baseCurrency === 'IDR'
-                  ? [
-                      { label: 'Rp0', val: '0' },
-                      { label: 'Rp1.000', val: '1000' },
-                      { label: 'Rp2.500', val: '2500' },
-                      { label: 'Rp6.500', val: '6500' },
-                    ]
-                  : [
-                      { label: '0', val: '0' },
-                      { label: '1', val: '1' },
-                      { label: '2.50', val: '2.50' },
-                    ]
-                ).map((p) => {
-                  const active = p.val === '0' ? !adminFeeStr || adminFeeStr === '0' : adminFeeStr === p.val
-                  return (
-                    <button
-                      key={p.label}
-                      type="button"
-                      onClick={() => setAdminFeeStr(p.val)}
-                      className={`text-[11.5px] font-semibold font-mono-num px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
-                        active
-                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
-                          : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)]'
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  )
-                })}
+            </div>
+          </div>
+          <div className="kasku-expand" data-open={adminPreset === 'custom'} aria-hidden={adminPreset !== 'custom'}>
+            <div className="kasku-expand-inner">
+              <div className="pt-0.5">
+                <label htmlFor="sim-pl-admin-custom" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                  {bi('Nominal biaya admin manual', 'Custom admin fee amount')} ({baseCurrency})
+                </label>
+                <MoneyInput
+                  id="sim-pl-admin-custom"
+                  currency={baseCurrency}
+                  value={adminFeeStr}
+                  onChange={setAdminFeeStr}
+                />
               </div>
             </div>
           </div>
@@ -338,34 +344,36 @@ export function PrePayLaterSimulator({
             <div>
               <div className="text-[11px] text-white/60">{bi('Total dibayar', 'Total paid')}</div>
               <div className="text-[24px] font-semibold font-mono-num text-white money-val">
-                {formatMoney(calc.totalPayLater, baseCurrency, lang)}
+                <AnimatedMoney value={calc.totalPayLater} format={(n) => formatMoney(n, baseCurrency, lang)} />
               </div>
               <div className="text-xs font-mono-num text-[#FDA4AF] mt-0.5">
-                +{formatCompact(calc.extraCost, baseCurrency, lang)} {bi('bunga & admin', 'interest & fees')}
+                +<AnimatedMoney value={calc.extraCost} format={(n) => formatCompact(n, baseCurrency, lang)} /> {bi('bunga & admin', 'interest & fees')}
               </div>
             </div>
             <div className="pt-3 border-t border-white/10 space-y-2 text-xs text-[#CBD5E1] font-mono-num">
               <div className="flex justify-between gap-2">
                 <span>{bi('Cicilan / bln', 'Monthly pay')}</span>
-                <strong className="text-white">{formatCompact(calc.monthlyInstallment, baseCurrency, lang)}</strong>
+                <strong className="text-white">
+                  <AnimatedMoney value={calc.monthlyInstallment} format={(n) => formatCompact(n, baseCurrency, lang)} />
+                </strong>
               </div>
               <div className="flex justify-between gap-2">
                 <span>{bi('Rasio PayLater baru', 'New ratio')}</span>
                 <strong className={calc.newRatioPct > 10 ? 'text-[#FDA4AF]' : 'text-[#86EFAC]'}>
-                  {calc.newRatioPct.toFixed(1)}%
+                  <AnimatedNumber value={calc.newRatioPct} decimals={1} suffix="%" />
                 </strong>
               </div>
               <div className="flex justify-between gap-2">
                 <span>{bi('Jatah / hari jadi', 'Daily limit drops to')}</span>
                 <strong className={calc.nextSafeDaily < 0 ? 'text-[#FDA4AF]' : 'text-white'}>
-                  {formatCompact(calc.nextSafeDaily, baseCurrency, lang)}
+                  <AnimatedMoney value={calc.nextSafeDaily} format={(n) => formatCompact(n, baseCurrency, lang)} />
                 </strong>
               </div>
               {Number(estUses) > 0 && (
                 <div className="flex justify-between gap-2">
                   <span>{bi('Biaya / pakai', 'Cost / use')}</span>
                   <strong className="text-[#FDA4AF]">
-                    {formatCompact(Math.round(calc.totalPayLater / Math.max(1, Number(estUses))), baseCurrency, lang)}
+                    <AnimatedMoney value={Math.round(calc.totalPayLater / Math.max(1, Number(estUses)))} format={(n) => formatCompact(n, baseCurrency, lang)} />
                   </strong>
                 </div>
               )}
@@ -375,7 +383,7 @@ export function PrePayLaterSimulator({
                     <Hourglass size={12} aria-hidden="true" /> {bi('Energi Hidup', 'Life Energy')}
                   </span>
                   <strong className="text-[#86EFAC]">
-                    ≈ {calc.hoursPayLater.toFixed(1)} {bi('jam kerja', 'work hrs')}
+                    ≈ <AnimatedNumber value={calc.hoursPayLater} decimals={1} /> {bi('jam kerja', 'work hrs')}
                   </strong>
                 </div>
               )}
@@ -393,10 +401,10 @@ export function PrePayLaterSimulator({
             <div>
               <div className="text-[11px] text-[var(--ink-muted)]">{bi('Total dibayar', 'Total paid')}</div>
               <div className="text-[24px] font-semibold font-mono-num text-[var(--pos-text)] money-val">
-                {formatMoney(calc.price, baseCurrency, lang)}
+                <AnimatedMoney value={calc.price} format={(n) => formatMoney(n, baseCurrency, lang)} />
               </div>
               <div className="text-xs font-mono-num text-[var(--pos-text)] mt-0.5">
-                {bi('Hemat', 'Save')} {formatCompact(calc.extraCost, baseCurrency, lang)} {bi('tanpa bunga', 'in fees')}
+                {bi('Hemat', 'Save')} <AnimatedMoney value={calc.extraCost} format={(n) => formatCompact(n, baseCurrency, lang)} /> {bi('tanpa bunga', 'in fees')}
               </div>
             </div>
             <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2 text-xs text-[var(--ink-secondary)] font-mono-num">
@@ -408,7 +416,7 @@ export function PrePayLaterSimulator({
                 <span>{bi('Kurang berapa?', 'Shortfall')}</span>
                 <strong className={calc.cashShortfall > 0 ? 'text-[var(--warn-text)]' : 'text-[var(--pos-text)]'}>
                   {calc.cashShortfall > 0
-                    ? formatCompact(calc.cashShortfall, baseCurrency, lang)
+                    ? <AnimatedMoney value={calc.cashShortfall} format={(n) => formatCompact(n, baseCurrency, lang)} />
                     : bi('Cukup sekarang', 'Enough now')}
                 </strong>
               </div>
@@ -422,7 +430,7 @@ export function PrePayLaterSimulator({
                 <div className="flex justify-between gap-2">
                   <span>{bi('Biaya / pakai', 'Cost / use')}</span>
                   <strong className="text-[var(--pos-text)]">
-                    {formatCompact(Math.round(calc.price / Math.max(1, Number(estUses))), baseCurrency, lang)}
+                    <AnimatedMoney value={Math.round(calc.price / Math.max(1, Number(estUses)))} format={(n) => formatCompact(n, baseCurrency, lang)} />
                   </strong>
                 </div>
               )}
@@ -432,7 +440,7 @@ export function PrePayLaterSimulator({
                     <Hourglass size={12} aria-hidden="true" /> {bi('Energi Hidup', 'Life Energy')}
                   </span>
                   <strong className="text-[var(--pos-text)]">
-                    ≈ {calc.hoursCash.toFixed(1)} {bi('jam', 'hrs')}
+                    ≈ <AnimatedNumber value={calc.hoursCash} decimals={1} /> {bi('jam', 'hrs')}
                     {calc.extraHours >= 0.2 ? ` (-${calc.extraHours.toFixed(1)})` : ''}
                   </strong>
                 </div>

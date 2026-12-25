@@ -8,6 +8,8 @@ import {
   Loader2,
   Lock,
   Menu,
+  Pause,
+  Play,
   ShieldCheck,
   Sparkles,
   Ticket,
@@ -19,8 +21,8 @@ import { usePreferences } from '../lib/preferences'
 import { KasKuLogo } from '../components/KasKuLogo'
 import { CashflowChart } from '../components/CashflowChart'
 import { AnimatedMoney } from '../components/ui/AnimatedMoney'
+import { HeroVault3D } from '../components/landing/HeroVault3D'
 import type { AuthPolicy, User } from '../types'
-import heroKaskuImg from '../assets/3d/hero-kasku-3d.jpg'
 
 interface Props {
   onAuth?: (user: User) => void
@@ -129,6 +131,9 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
   const [heroEmail, setHeroEmail] = useState('')
   const [inviteInput, setInviteInput] = useState('')
   const [ctaError, setCtaError] = useState('')
+  const [ctaErrorSeq, setCtaErrorSeq] = useState(0)
+  const [ctaInvalidField, setCtaInvalidField] = useState<'email' | 'invite' | null>(null)
+  const [orbitPaused, setOrbitPaused] = useState(false)
   const [demoBusy, setDemoBusy] = useState(false)
   const [demoError, setDemoError] = useState('')
   const [income, setIncome] = useState(3_000_000)
@@ -249,7 +254,9 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
   const handleSignup = (e: FormEvent) => {
     e.preventDefault()
     setCtaError('')
+    setCtaInvalidField(null)
     if (isClosed) {
+      setCtaErrorSeq((n) => n + 1)
       setCtaError(
         bi(
           'Maaf, web ini saat ini tidak menerima pendaftaran atau undangan baru.',
@@ -258,16 +265,32 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
       )
       return
     }
+    const emailVal = heroEmail.trim()
+    if (emailVal.length > 0 && (!emailVal.includes('@') || !emailVal.includes('.'))) {
+      setCtaInvalidField('email')
+      setCtaErrorSeq((n) => n + 1)
+      setCtaError(
+        bi(
+          'Format email belum valid (contoh: nama@gmail.com).',
+          'Please enter a valid email address.',
+        ),
+      )
+      document.getElementById('cta-email')?.focus()
+      return
+    }
     if (needsInvite && !inviteInput.trim()) {
+      setCtaInvalidField('invite')
+      setCtaErrorSeq((n) => n + 1)
       setCtaError(
         bi(
           'Masukkan kode undangan dulu untuk melanjutkan pendaftaran.',
           'Please enter your invite code before continuing.',
         ),
       )
+      document.getElementById('cta-invite')?.focus()
       return
     }
-    onGoRegister(heroEmail.trim(), inviteInput.trim().toUpperCase())
+    onGoRegister(emailVal, inviteInput.trim().toUpperCase())
   }
 
   const handlePrimaryRegisterClick = () => {
@@ -509,8 +532,8 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
 
             <p className="text-[15.5px] sm:text-[16.5px] text-[#B4C6CB] leading-[1.65] max-w-[460px] m-0">
               {bi(
-                'Bagi pemasukan ke amplop anggaran begitu masuk, jaga cicilan PayLater tetap aman, dan cek kelayakan belanja lewat Asisten AI sebelum checkout.',
-                'Split income into budget envelopes right when it lands, keep PayLater safe, and check purchases with the AI Assistant before checkout.',
+                'Rencanakan porsi pemasukan ke pos anggaran begitu masuk, jaga cicilan PayLater tetap aman, dan cek kelayakan belanja lewat Asisten AI sebelum checkout.',
+                'Plan income splits into budget envelopes as soon as it lands, keep PayLater safe, and check purchases with the AI Assistant before checkout.',
               )}
             </p>
 
@@ -565,72 +588,38 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
             )}
           </div>
 
-          {/* Right KasKu-Native 3D 4-Envelope Vault Cards Stage */}
-          <div className="lg:col-span-6 relative flex items-center justify-center min-h-[300px] sm:min-h-[410px] lg:min-h-[480px]">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 600 420"
-              className="pointer-events-none absolute inset-0 w-full h-full opacity-60"
-            >
-              <ellipse
-                cx="300"
-                cy="218"
-                rx="248"
-                ry="112"
-                fill="none"
-                stroke="rgba(139, 232, 211, 0.14)"
-                strokeWidth="1"
-                transform="rotate(-10 300 218)"
-              />
-            </svg>
-
-            <div className="kasku-lp-float-main relative w-full max-w-[430px] sm:max-w-[500px] aspect-square flex items-center justify-center">
-              <img
-                src={heroKaskuImg}
-                alt={bi('Visual 3D empat kartu dan amplop keuangan KasKu', '3D translucent teal and emerald financial envelope vault cards')}
-                className="w-full h-full object-contain select-none pointer-events-none mix-blend-screen"
-                style={{
-                  maskImage: 'radial-gradient(ellipse 72% 68% at 50% 48%, #000 50%, transparent 82%)',
-                  WebkitMaskImage: 'radial-gradient(ellipse 72% 68% at 50% 48%, #000 50%, transparent 82%)',
-                }}
-              />
-            </div>
-
-            <div className="kasku-lp-float-alt hidden sm:flex items-center gap-2 absolute top-[14%] left-[2%] rounded-full bg-[#0A1418]/82 backdrop-blur-md border border-white/15 px-3.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
-              <span className="w-2 h-2 rounded-full bg-[#30D086] shrink-0" aria-hidden="true" />
-              <span className="text-[11.5px] font-medium text-white/75">{bi('Sisa Harian', 'Daily Cap')}</span>
-              <span className="text-[12px] font-bold font-mono-num text-white">Rp 68.500</span>
-            </div>
-
-            <div className="kasku-lp-float-alt hidden sm:flex items-center gap-2 absolute bottom-[14%] right-[2%] rounded-full bg-[#0A1418]/82 backdrop-blur-md border border-[#14B8A6]/35 px-3.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
-              <span className="text-[11.5px] font-medium text-[#8BE8D3]">{bi('Cicilan PayLater', 'PayLater Bills')}</span>
-              <span className="text-[12px] font-bold font-mono-num text-white">{bi('Rp 145rb/bln', 'Rp 145k/mo')}</span>
-              <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#30D086]/20 text-[#6EE7B7]">
-                {bi('Aman (≤10% gaji)', 'Safe (≤10% inc.)')}
-              </span>
-            </div>
+          {/* Right Iconic 3D Fanned 4-Card Vault + 3-Tier Obsidian Pedestal */}
+          <div className="lg:col-span-6">
+            <HeroVault3D lang={lang} bi={bi} />
           </div>
         </div>
 
-        {/* End-user Benefit Strip (zero developer jargon) */}
+        {/* Seamless End-user Benefit Strip (uniform plain labels, crisp light text, opaque multi-stop dissolve) */}
         <div
-          className="relative z-10 w-full border-t border-white/10"
+          className="relative z-10 w-full"
           style={{
             background: isDark
-              ? 'linear-gradient(180deg, rgba(7,13,16,0.65) 0%, #0A1013 100%)'
-              : 'linear-gradient(180deg, rgba(7,13,16,0.9) 0%, rgba(11,36,44,0.98) 100%)',
+              ? 'linear-gradient(180deg, rgba(7,13,16,0) 0%, #070D10 42%, #07110D 100%)'
+              : 'linear-gradient(180deg, rgba(7,13,16,0) 0%, #070D10 42%)',
           }}
         >
-          <div className="max-w-[1220px] mx-auto px-5 sm:px-8 py-5 flex flex-wrap items-center justify-center sm:justify-between gap-x-8 gap-y-2 text-[12.5px] font-medium text-[#B4C6CB]">
-            <span className="inline-flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#30D086]" aria-hidden="true" />
-              {bi('Pembagian Amplop Otomatis', 'Automatic Envelope Split')}
-            </span>
+          <div className="max-w-[1220px] mx-auto px-5 sm:px-8 py-5 flex flex-wrap items-center justify-center sm:justify-between gap-x-8 gap-y-2 text-[12.5px] font-medium text-[#DCF0EC]">
+            <span>{bi('Simulasi Pos Anggaran', 'Budget Envelope Split')}</span>
             <span>{bi('Rem Cicilan PayLater', 'PayLater Guardrail')}</span>
             <span>{bi('Jeda Belanja Impulsif', 'Impulse Pause Timer')}</span>
             <span>{bi('Asisten AI Keuangan', 'AI Finance Assistant')}</span>
             <span>{bi('Tanpa Login Bank', 'No Bank Login Needed')}</span>
           </div>
+          {!isDark && (
+            <div
+              aria-hidden="true"
+              className="w-full h-24 sm:h-28 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, #070D10 0%, #0C1D20 18%, #18393D 38%, #38696C 58%, #75A8A7 76%, #B4D8D5 90%, #E0F0EE 100%)',
+              }}
+            />
+          )}
         </div>
       </section>
 
@@ -753,7 +742,7 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
                       {bi('Pembagian Uang Bulanan', 'Monthly Budget Split')}
                     </h3>
                     <p className="text-[13.5px] text-[var(--ink-secondary)] m-0 mt-0.5">
-                      {bi('Pilih nominal pemasukan bulanan untuk melihat pembagian amplop otomatis.', 'Pick monthly income to preview instant envelope allocations.')}
+                      {bi('Pilih nominal pemasukan bulanan untuk melihat estimasi porsi tiap pos anggaran.', 'Pick monthly income to preview estimated allocations per budget envelope.')}
                     </p>
                   </div>
                 </div>
@@ -1108,8 +1097,6 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
                         <button
                           key={wallet.id}
                           type="button"
-                          onMouseEnter={() => setActiveWalletIdx(idx)}
-                          onFocus={() => setActiveWalletIdx(idx)}
                           onClick={() => (isFront ? cycleWallet() : setActiveWalletIdx(idx))}
                           aria-pressed={isFront}
                           aria-label={bi(`Pilih kartu dompet (${idx + 1}/${PREVIEW_WALLETS.length}): ${wallet.nameId}`, `Select wallet card (${idx + 1}/${PREVIEW_WALLETS.length}): ${wallet.nameEn}`)}
@@ -1136,7 +1123,7 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
                               {wallet.balance}
                             </div>
                             <div className="text-[10.5px] text-white/60 mt-0.5">
-                              {isFront ? bi('Hover atau ketuk kartu', 'Hover or tap card') : bi('Arahkan untuk pilih', 'Hover to bring front')} · {idx + 1}/{PREVIEW_WALLETS.length}
+                              {isFront ? bi('Ketuk kartu untuk ganti', 'Tap card to cycle') : bi('Ketuk untuk pilih', 'Tap to select')} · {idx + 1}/{PREVIEW_WALLETS.length}
                             </div>
                           </div>
                         </button>
@@ -1209,8 +1196,8 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
               <div className="lg:col-span-6">
                 <p className="text-[15px] text-[var(--ink-secondary)] leading-[1.65] m-0 max-w-[500px] lg:ml-auto">
                   {bi(
-                    'Mudah dipahami pengguna biasa, dan cukup ketat untuk diaudit developer. Data transaksi terisolasi per akun sejak level query.',
-                    'Easy for everyday users to trust, strict enough for engineers to audit. Every ledger query is isolated per account.',
+                    'Mudah dipahami dan dirancang agar data keuangan pribadimu tetap terlindungi sejak awal.',
+                    'Built to be clear and trustworthy so your personal financial data stays protected from day one.',
                   )}
                 </p>
               </div>
@@ -1225,25 +1212,25 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
                     'Aplikasi tidak pernah meminta PIN, OTP, atau akses rekening. Catatan transaksi masuk lewat input manual, impor CSV, atau scan struk.',
                     'Never asks for banking PINs, OTPs, or sync tokens. Entries come from manual input, CSV imports, or receipt scans.',
                   ),
-                  techSpec: 'Zero OAuth Bank · In-Memory Receipt Scan · Parameterized SQL',
+                  techSpec: bi('Tanpa PIN / OTP Bank · Foto struk tidak disimpan permanen', 'No bank PIN/OTP · Receipt photos are never stored permanently'),
                 },
                 {
                   num: '02',
                   title: bi('Isolasi Akun & Admin Tanpa Intip', 'Tenant Isolation & Zero-Peek Admin'),
                   userDesc: bi(
                     'Admin server hanya dapat mengelola pendaftaran, reset sandi, dan kode undangan. Saldo dan mutasi pribadimu tidak pernah terbuka di portal admin.',
-                    'Server admin only manages access, password resets, and invite codes. Personal balances never touch admin endpoints.',
+                    'Server admin only manages access, password resets, and invite codes. Personal balances never touch admin portals.',
                   ),
-                  techSpec: 'Strict WHERE user_id = ? · Decoupled Admin Routes · CSRF Guards',
+                  techSpec: bi('Saldo & catatan tetap privat · Tidak bisa diintip admin', 'Balances & ledger stay private · Never visible to admins'),
                 },
                 {
                   num: '03',
-                  title: bi('Hash Password & Enkripsi Kunci AI', 'Password Hashing & AI Key Encryption'),
+                  title: bi('Sandi Terkunci & Bebas Ekspor', 'Protected Passwords & Full Export'),
                   userDesc: bi(
-                    'Password di-hash satu arah dengan Argon2id sehingga tidak bisa dibalik, sedangkan kunci AI pribadimu dienkripsi AES-256-GCM saat disimpan. Tersedia ekspor penuh CSV dan JSON kapan saja.',
-                    'Passwords use one-way Argon2id hashing that cannot be reversed, while personal AI keys are encrypted at rest with AES-256-GCM. Full CSV and JSON exports remain available anytime.',
+                    'Kata sandi terkunci satu arah sehingga tidak bisa dibaca ulang, dan seluruh data tetap milikmu dengan ekspor CSV maupun JSON kapan saja.',
+                    'Passwords use one-way protection so they cannot be read back, and your records stay yours with full CSV and JSON export anytime.',
                   ),
-                  techSpec: 'Argon2id One-Way Hash · HttpOnly SameSite=Lax · AES-256-GCM Keys · Rate Limit',
+                  techSpec: bi('Sandi Terkunci Satu Arah · Sesi Privat · Ekspor CSV & JSON', 'One-Way Password Protection · Private Sessions · CSV & JSON Export'),
                 },
               ].map((item) => (
                 <article
@@ -1337,9 +1324,19 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
                           id="cta-email"
                           type="email"
                           value={heroEmail}
-                          onChange={(e) => setHeroEmail(e.target.value)}
+                          aria-invalid={ctaInvalidField === 'email'}
+                          aria-describedby={ctaInvalidField === 'email' && ctaError ? 'cta-form-error' : undefined}
+                          onChange={(e) => {
+                            setHeroEmail(e.target.value)
+                            if (ctaInvalidField === 'email') {
+                              setCtaInvalidField(null)
+                              setCtaError('')
+                            }
+                          }}
                           placeholder={bi('Masukkan email kamu', 'Enter your email')}
-                          className="w-full min-h-[46px] px-4 rounded-full bg-white/10 border border-white/22 text-white text-[13.5px] placeholder:text-white/55 focus:outline-none focus:border-[#30D086]"
+                          className={`w-full min-h-[46px] px-4 rounded-full bg-white/10 border text-white text-[13.5px] placeholder:text-white/55 focus:outline-none focus:border-[#30D086] ${
+                            ctaInvalidField === 'email' ? '!border-[#F87171]' : 'border-white/22'
+                          }`}
                         />
                       </div>
                       {needsInvite && (
@@ -1349,19 +1346,29 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
                             id="cta-invite"
                             type="text"
                             value={inviteInput}
+                            aria-invalid={ctaInvalidField === 'invite'}
+                            aria-describedby={ctaInvalidField === 'invite' && ctaError ? 'cta-form-error' : undefined}
                             onChange={(e) => {
                               setInviteInput(e.target.value.toUpperCase())
+                              if (ctaInvalidField === 'invite') setCtaInvalidField(null)
                               setCtaError('')
                             }}
                             placeholder={bi('Kode undangan (KASKU-...)', 'Invite code (KASKU-...)')}
-                            className="w-full min-h-[46px] px-4 rounded-full bg-white/10 border border-white/22 text-white text-[13.5px] font-mono-num uppercase placeholder:text-white/55 placeholder:normal-case focus:outline-none focus:border-[#30D086]"
+                            className={`w-full min-h-[46px] px-4 rounded-full bg-white/10 border text-white text-[13.5px] font-mono-num uppercase placeholder:text-white/55 placeholder:normal-case focus:outline-none focus:border-[#30D086] ${
+                              ctaInvalidField === 'invite' ? '!border-[#F87171]' : 'border-white/22'
+                            }`}
                           />
                         </div>
                       )}
                     </div>
 
                     {ctaError && (
-                      <div role="alert" className="text-xs font-medium text-[#FECDD3] bg-[#7F1D1D]/45 border border-[#F87171]/35 px-3.5 py-2 rounded-[12px]">
+                      <div
+                        id="cta-form-error"
+                        key={`${ctaErrorSeq}-${ctaError}`}
+                        role="alert"
+                        className="kasku-field-error text-xs font-medium text-[#FECDD3] bg-[#7F1D1D]/45 border border-[#F87171]/35 px-3.5 py-2 rounded-[12px]"
+                      >
                         {ctaError}
                       </div>
                     )}
@@ -1369,14 +1376,9 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
                     <div className="flex flex-wrap items-center gap-3">
                       <button
                         type="submit"
-                        className="group inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer shrink-0"
+                        className="inline-flex items-center justify-center min-h-[46px] px-7 rounded-full bg-[#30D086] hover:bg-[#3CE094] text-[#061310] border-0 text-[13.5px] font-bold cursor-pointer transition-colors shrink-0"
                       >
-                        <span className="inline-flex items-center justify-center min-h-[46px] px-6 rounded-full bg-[#30D086] group-hover:bg-[#3CE094] text-[#061310] text-[13.5px] font-bold transition-colors">
-                          {bi('Lanjut Daftar', 'Continue to Sign Up')}
-                        </span>
-                        <span className="inline-flex items-center justify-center w-[46px] h-[46px] rounded-full bg-white text-[#070D10] -ml-1.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                          <ArrowUpRight size={17} aria-hidden="true" />
-                        </span>
+                        {bi('Lanjut Daftar', 'Continue to Sign Up')}
                       </button>
 
                       <button
@@ -1392,27 +1394,42 @@ export function LandingPage({ onAuth, onGoLogin, onGoRegister, onGoAdmin }: Prop
                 )}
               </div>
 
-              {/* Right Orbital Cards (smooth counter-phased orbit) */}
-              <div className="kasku-lp-orbit-stage relative z-10 lg:col-span-5 hidden lg:flex flex-col gap-5 items-end py-2">
-                <div className="kasku-lp-orbit-a rounded-[18px] bg-white text-[#0B161A] px-5 py-4 w-[258px] shadow-[0_18px_36px_rgba(0,0,0,0.3)]">
-                  <div className="text-[11px] font-semibold text-[#4B646B]">{bi('Total Saldo', 'Total Balance')}</div>
-                  <div className="text-[22px] font-bold font-mono-num tracking-[-0.03em] mt-1">Rp 4.250.000</div>
-                  <div className="text-[11px] font-bold text-[#15804D] mt-1">+14,2% vs {bi('bln lalu', 'last mo')}</div>
-                </div>
-                <div className="kasku-lp-orbit-b rounded-[18px] bg-[#0B1A1F] border border-[#30D086]/40 text-white px-5 py-4 w-[262px] shadow-[0_18px_36px_rgba(0,0,0,0.35)] mr-6">
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#8BE8D3]">
-                    <span className="font-semibold">{bi('Cicilan PayLater', 'PayLater Bills')}</span>
-                    <span className="font-bold text-[#6EE7B7] px-2 py-0.5 rounded-full bg-[#30D086]/18">
-                      {bi('Aman', 'Safe')}
-                    </span>
-                  </div>
-                  <div className="text-[20px] font-bold font-mono-num mt-1">
-                    {bi('Rp 145.000/bln', 'Rp 145,000/mo')}
-                  </div>
-                  <div className="text-[11px] text-white/70 mt-1 leading-snug">
-                    {bi('Baru 4,8% dari batas aman 10% pemasukan', 'Only 4.8% of the 10% income safety cap')}
+              {/* Right Orbital Cards (smooth circular orbit keeping cards upright) */}
+              <div
+                data-paused={orbitPaused ? 'true' : 'false'}
+                className="kasku-lp-orbit-stage relative z-10 lg:col-span-5 hidden lg:flex flex-col gap-9 items-end py-6 pr-5"
+              >
+                <div className="kasku-lp-orbit-card-a">
+                  <div className="rounded-[18px] bg-white text-[#0B161A] px-5 py-4 w-[258px] shadow-[0_18px_36px_rgba(0,0,0,0.3)] -rotate-2">
+                    <div className="text-[11px] font-semibold text-[#4B646B]">{bi('Total Saldo', 'Total Balance')}</div>
+                    <div className="text-[22px] font-bold font-mono-num tracking-[-0.03em] mt-1">Rp 4.250.000</div>
+                    <div className="text-[11px] font-bold text-[#15804D] mt-1">+14,2% vs {bi('bln lalu', 'last mo')}</div>
                   </div>
                 </div>
+                <div className="kasku-lp-orbit-card-b mr-6">
+                  <div className="rounded-[18px] bg-[#0B1A1F] border border-[#30D086]/40 text-white px-5 py-4 w-[262px] shadow-[0_18px_36px_rgba(0,0,0,0.35)] rotate-2">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#8BE8D3]">
+                      <span className="font-semibold">{bi('Cicilan PayLater', 'PayLater Bills')}</span>
+                      <span className="font-bold text-[#6EE7B7] px-2 py-0.5 rounded-full bg-[#30D086]/18">
+                        {bi('Aman', 'Safe')}
+                      </span>
+                    </div>
+                    <div className="text-[20px] font-bold font-mono-num mt-1">
+                      {bi('Rp 145.000/bln', 'Rp 145,000/mo')}
+                    </div>
+                    <div className="text-[11px] text-white/70 mt-1 leading-snug">
+                      {bi('Baru 4,8% dari batas aman 10% pemasukan', 'Only 4.8% of the 10% income safety cap')}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOrbitPaused((v) => !v)}
+                  aria-label={orbitPaused ? bi('Putar animasi kartu', 'Play card animation') : bi('Jeda animasi kartu', 'Pause card animation')}
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-white/18 border border-white/20 text-white/80 hover:text-white cursor-pointer transition-colors -mt-3"
+                >
+                  {orbitPaused ? <Play size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}
+                </button>
               </div>
             </div>
           </div>

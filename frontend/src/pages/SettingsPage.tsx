@@ -43,6 +43,8 @@ import {
 } from '../lib/fuelBali'
 import { usePreferences, type ThemeMode } from '../lib/preferences'
 import { useToast } from '../lib/toast'
+import { GlidingTabs } from '../components/ui/GlidingTabs'
+import { useSlideDirection } from '../lib/useSlideDirection'
 import { CustomSelect } from '../components/ui/CustomSelect'
 import { MoneyInput } from '../components/ui/MoneyInput'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -98,6 +100,8 @@ export function SettingsPage({
   const activeTzOption = TIMEZONE_OPTIONS.find((t) => t.id === timeZonePref) || TIMEZONE_OPTIONS[0]
   const toast = useToast()
   const [tab, setTab] = useState<SettingsTab>('profile')
+  const tabIdx = tab === 'profile' ? 0 : tab === 'security' ? 1 : tab === 'data' ? 2 : 3
+  const tabSlideCls = useSlideDirection(tabIdx)
   const [name, setName] = useState(user.name)
   const [baseCurrency, setBaseCurrency] = useState(user.base_currency)
   const [threshold, setThreshold] = useState(toMajorString(user.cooling_threshold_minor, user.base_currency))
@@ -358,15 +362,15 @@ export function SettingsPage({
           <KasKuLogo size={42} />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">KasKu v2.1</h2>
+              <h2 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">KasKu v3.0</h2>
               <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
-                {bi('Privat & Lokal', 'Private & Local')}
+                {bi('Privat & Aman', 'Private & Safe')}
               </span>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5 m-0 leading-relaxed">
               {bi(
-                'Pos Anggaran · Hono + Turso SQLite · Hash Password Argon2id · Asisten AI',
-                'Budget Envelopes · Hono + Turso SQLite · Argon2id Password Hashing · AI Assistant',
+                'Atur anggaran, cicilan, & arus kas harian dalam satu tempat.',
+                'Manage budgets, installments, and daily cashflow in one place.',
               )}
             </p>
           </div>
@@ -419,35 +423,27 @@ export function SettingsPage({
       )}
 
       {/* Sub-navigation Tabs */}
-      <div data-tour="settings-tabs" className="flex flex-wrap gap-2" role="tablist" aria-label={bi('Kategori pengaturan', 'Settings categories')}>
-        {(
-          [
-            { id: 'profile', label: bi('Profil & Preferensi', 'Profile'), Icon: UserIcon },
-            { id: 'security', label: bi('Keamanan & Privat', 'Security & Private'), Icon: ShieldCheck },
-            { id: 'data', label: bi('Data & Mesin AI', 'Data & AI'), Icon: Database },
-            { id: 'roadmap', label: bi('Roadmap Versi', 'Roadmap'), Icon: Rocket },
-          ] as const
-        ).map(({ id, label, Icon }) => {
-          const active = tab === id
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(id)}
-              className={`btn rounded-full text-[13px] ${active ? 'btn-primary' : 'btn-secondary'}`}
-            >
-              <Icon size={15} aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          )
-        })}
+      <div className="flex items-start">
+        <GlidingTabs
+          dataTour="settings-tabs"
+          variant="finstack"
+          fullWidthMobile
+          enableArrowShortcut
+          ariaLabel={bi('Kategori pengaturan', 'Settings categories')}
+          value={tab}
+          onChange={(id) => setTab(id)}
+          items={[
+            { id: 'profile', label: bi('Profil & Preferensi', 'Profile'), shortLabel: bi('Profil', 'Profile'), icon: <UserIcon size={15} aria-hidden="true" /> },
+            { id: 'security', label: bi('Keamanan & Privat', 'Security & Private'), shortLabel: bi('Keamanan', 'Security'), icon: <ShieldCheck size={15} aria-hidden="true" /> },
+            { id: 'data', label: bi('Data & Mesin AI', 'Data & AI'), shortLabel: bi('Data', 'Data'), icon: <Database size={15} aria-hidden="true" /> },
+            { id: 'roadmap', label: bi('Roadmap Versi', 'Roadmap'), shortLabel: bi('Versi', 'Plan'), icon: <Rocket size={15} aria-hidden="true" /> },
+          ]}
+        />
       </div>
 
       {/* Tab 1: Profile & Preferences */}
       {tab === 'profile' && (
-        <div className="kasku-tab-enter grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div key="profile" className={`${tabSlideCls} grid grid-cols-1 lg:grid-cols-12 gap-5`}>
           <form data-tour="settings-profile" onSubmit={handleSaveProfile} noValidate className="lg:col-span-7 surface-card p-6 flex flex-col gap-5">
             <div className="flex items-center gap-2">
               <UserIcon size={17} className="text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
@@ -553,33 +549,17 @@ export function SettingsPage({
                   </div>
                 </div>
               </div>
-              <div
-                className="seg-group relative rounded-full grid grid-cols-2 p-[3px] min-w-[98px] shrink-0"
-                role="group"
-                aria-label={bi('Pilih bahasa', 'Select language')}
-              >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/2)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(10,42,48,0.16)] transition-transform duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                  style={{ transform: `translate3d(${lang === 'id' ? 0 : 100}%, 0, 0)` }}
-                />
-                <button
-                  type="button"
-                  className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-3 ${lang === 'id' ? '!text-[var(--seg-active-text)]' : ''}`}
-                  aria-pressed={lang === 'id'}
-                  onClick={(e) => setLang('id', e)}
-                >
-                  ID
-                </button>
-                <button
-                  type="button"
-                  className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-3 ${lang === 'en' ? '!text-[var(--seg-active-text)]' : ''}`}
-                  aria-pressed={lang === 'en'}
-                  onClick={(e) => setLang('en', e)}
-                >
-                  EN
-                </button>
-              </div>
+              <GlidingTabs
+                variant="seg"
+                roleMode="group"
+                ariaLabel={bi('Pilih bahasa', 'Select language')}
+                value={lang}
+                onChange={(id, e) => setLang(id, e)}
+                items={[
+                  { id: 'id', label: 'ID' },
+                  { id: 'en', label: 'EN' },
+                ]}
+              />
             </div>
 
             <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
@@ -607,38 +587,18 @@ export function SettingsPage({
                   </div>
                 </div>
               </div>
-              <div
-                className="seg-group relative rounded-full grid grid-cols-3 p-[3px] min-w-[216px] shrink-0"
-                role="group"
-                aria-label={bi('Pilih tema tampilan', 'Select theme')}
-              >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/3)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(10,42,48,0.16)] transition-transform duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                  style={{
-                    transform: `translate3d(${(themeMode === 'system' ? 0 : themeMode === 'light' ? 1 : 2) * 100}%, 0, 0)`,
-                  }}
-                />
-                {(
-                  [
-                    { id: 'system', label: bi('Sistem', 'System') },
-                    { id: 'light', label: bi('Terang', 'Light') },
-                    { id: 'dark', label: bi('Gelap', 'Dark') },
-                  ] as { id: ThemeMode; label: string }[]
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-3 whitespace-nowrap ${
-                      themeMode === opt.id ? '!text-[var(--seg-active-text)]' : ''
-                    }`}
-                    aria-pressed={themeMode === opt.id}
-                    onClick={(e) => setThemeMode(opt.id, e)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+              <GlidingTabs
+                variant="seg"
+                roleMode="group"
+                ariaLabel={bi('Pilih tema tampilan', 'Select theme')}
+                value={themeMode}
+                onChange={(id, e) => setThemeMode(id as ThemeMode, e)}
+                items={[
+                  { id: 'system', label: bi('Sistem', 'System') },
+                  { id: 'light', label: bi('Terang', 'Light') },
+                  { id: 'dark', label: bi('Gelap', 'Dark') },
+                ]}
+              />
             </div>
 
             <div className="p-4 rounded-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
@@ -749,7 +709,7 @@ export function SettingsPage({
 
       {/* Tab 2: Security & Private Hosting */}
       {tab === 'security' && (
-        <div className="kasku-tab-enter grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div key="security" className={`${tabSlideCls} grid grid-cols-1 lg:grid-cols-12 gap-5`}>
           <div className="lg:col-span-7 flex flex-col gap-5">
             <form onSubmit={handleChangePassword} noValidate className="surface-card p-6 flex flex-col gap-5">
               <div className="flex items-center gap-2">
@@ -827,38 +787,19 @@ export function SettingsPage({
                   </div>
                 </div>
 
-                <div
-                  className="seg-group relative rounded-full grid grid-cols-3 p-[3px] min-w-[300px] self-start"
-                  role="group"
-                  aria-label={bi('Mode registrasi', 'Registration mode')}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/3)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(10,42,48,0.16)] transition-transform duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                    style={{
-                      transform: `translate3d(${(regMode === 'open' ? 0 : regMode === 'invite_only' ? 1 : 2) * 100}%, 0, 0)`,
-                    }}
-                  />
-                  {(
-                    [
+                <div className={invBusy || envLocked ? 'opacity-60 pointer-events-none self-start' : 'self-start'}>
+                  <GlidingTabs
+                    variant="seg"
+                    roleMode="group"
+                    ariaLabel={bi('Mode registrasi', 'Registration mode')}
+                    value={regMode}
+                    onChange={(id) => handleModeChange(id)}
+                    items={[
                       { id: 'open', label: bi('Terbuka', 'Open') },
                       { id: 'invite_only', label: bi('Undangan', 'Invite Only') },
                       { id: 'closed', label: bi('Tertutup', 'Closed') },
-                    ] as const
-                  ).map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      disabled={invBusy || envLocked}
-                      className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-3 whitespace-nowrap ${
-                        regMode === m.id ? '!text-[var(--seg-active-text)]' : ''
-                      }`}
-                      aria-pressed={regMode === m.id}
-                      onClick={() => handleModeChange(m.id)}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
+                    ]}
+                  />
                 </div>
 
                 {envLocked && (
@@ -933,15 +874,15 @@ export function SettingsPage({
               <div className="flex flex-col gap-2.5 text-xs text-[var(--ink-secondary)]">
                 <div className="flex items-start gap-2">
                   <CheckCircle2 size={15} className="text-[var(--pos-bar)] shrink-0 mt-0.5" />
-                  <span>{bi('Password di-hash dengan Argon2id (tahan brute-force GPU).', 'Argon2id password hashing (resistant to GPU brute-force).')}</span>
+                  <span>{bi('Kata sandi terkunci satu arah sehingga tidak bisa dibaca siapa pun.', 'Passwords use one-way protection so nobody can read them.')}</span>
                 </div>
                 <div className="flex items-start gap-2">
                   <CheckCircle2 size={15} className="text-[var(--pos-bar)] shrink-0 mt-0.5" />
-                  <span>{bi('Tanpa SMS/Email OTP ribet: Mode Undangan + Password Kuat + Cookie HttpOnly lebih stabil di VPS hemat.', 'No fragile SMS OTP needed: Invite-Only + Strong Auth + HttpOnly Cookies is safer on lean hosting.')}</span>
+                  <span>{bi('Sesi login terproteksi otomatis tanpa perlu kode SMS yang merepotkan.', 'Login sessions stay protected automatically without SMS hassle.')}</span>
                 </div>
                 <div className="flex items-start gap-2">
                   <CheckCircle2 size={15} className="text-[var(--pos-bar)] shrink-0 mt-0.5" />
-                  <span>{bi('SQLite secure_delete + query berparameter mencegah injeksi DB.', 'SQLite secure_delete + parameterized queries block SQL injection.')}</span>
+                  <span>{bi('Catatan keuanganmu terpisah penuh dari akun lain dan bisa dicadangkan kapan saja.', 'Your records stay isolated from other accounts and can be backed up anytime.')}</span>
                 </div>
               </div>
 
@@ -973,7 +914,7 @@ export function SettingsPage({
 
       {/* Tab 3: Data & AI Engine (Generous Negative Space!) */}
       {tab === 'data' && (
-        <div className="kasku-tab-enter grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div key="data" className={`${tabSlideCls} grid grid-cols-1 lg:grid-cols-12 gap-5`}>
           <div className="lg:col-span-7 surface-card p-6 flex flex-col gap-5">
             <div className="flex items-center gap-2">
               <Database size={17} className="text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
@@ -1005,7 +946,7 @@ export function SettingsPage({
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-[var(--ink-primary)]">{bi('Export Semua Transaksi (CSV)', 'Export Transactions (CSV)')}</div>
                   <div className="text-xs text-[var(--ink-muted)] mt-1 leading-relaxed">
-                    {bi('Aman dibuka di Excel / Google Sheets (bebas formula injection).', 'Formula-safe CSV ready for spreadsheets.')}
+                    {bi('Siap dibuka langsung di Excel atau Google Sheets.', 'Ready to open directly in Excel or Google Sheets.')}
                   </div>
                 </div>
               </div>
@@ -1052,12 +993,12 @@ export function SettingsPage({
             <p className="text-[13px] text-[var(--ink-inverse-muted)] leading-relaxed">
               {geminiEnabled
                 ? bi(
-                    `Terhubung ke Asisten AI (${geminiSource === 'user' ? 'key pribadi' : geminiSource === 'shared' ? 'key server admin' : 'env server'}${geminiKeyHint ? ` · ${geminiKeyHint}` : ''}). Bar perintah cepat, ruang Chat AI penuh, dan OCR struk sudah aktif.`,
-                    `Connected to AI Assistant (${geminiSource === 'user' ? 'personal key' : geminiSource === 'shared' ? 'shared admin key' : 'server env'}${geminiKeyHint ? ` · ${geminiKeyHint}` : ''}). Quick bar, full AI Workspace, and receipt OCR are live.`,
+                    `Terhubung ke Asisten AI (${geminiSource === 'user' ? 'key pribadi' : geminiSource === 'shared' ? 'key server admin' : 'key server'}${geminiKeyHint ? ` · ${geminiKeyHint}` : ''}). Bar perintah cepat, ruang Chat AI penuh, dan scan foto struk sudah aktif.`,
+                    `Connected to AI Assistant (${geminiSource === 'user' ? 'personal key' : geminiSource === 'shared' ? 'shared admin key' : 'server key'}${geminiKeyHint ? ` · ${geminiKeyHint}` : ''}). Quick bar, full AI Workspace, and receipt photo scanning are live.`,
                   )
                 : bi(
-                    'Sekarang memakai Mode Lokal offline. Pasang API key Gemini gratis dari Google AI Studio untuk obrolan mendalam dan scan struk otomatis.',
-                    'Running on offline Local Engine. Paste a free Gemini API key from Google AI Studio for deep chat and OCR.',
+                    'Sekarang memakai Mode Lokal offline. Pasang kunci AI pribadi gratis dari Google AI Studio untuk obrolan mendalam dan scan foto struk otomatis.',
+                    'Running on offline Local Engine. Paste a free AI key from Google AI Studio for deep chat and receipt scanning.',
                   )}
             </p>
 
@@ -1111,7 +1052,7 @@ export function SettingsPage({
             </form>
 
             <div className="hero-glass rounded-[12px] p-4 flex items-center justify-between gap-3 text-[11.5px] text-[#C4D6FF] leading-relaxed">
-              <span>{bi('Key disimpan terisolasi di SQLite & tidak pernah ditampilkan utuh.', 'Key stays isolated in SQLite and is always masked.')}</span>
+              <span>{bi('Kunci tersimpan aman di server dan tidak pernah ditampilkan utuh.', 'Keys stay safely protected and are never shown in full.')}</span>
               <a
                 href="https://aistudio.google.com/apikey"
                 target="_blank"
@@ -1128,40 +1069,40 @@ export function SettingsPage({
 
       {/* Tab 4: Version Roadmap */}
       {tab === 'roadmap' && (
-        <div className="kasku-tab-enter grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div key="roadmap" className={`${tabSlideCls} grid grid-cols-1 md:grid-cols-3 gap-5`}>
           {[
             {
-              ver: 'v2.1',
+              ver: 'v3.0',
               status: bi('Aktif Sekarang', 'Live Now'),
               active: true,
               Icon: CheckCircle2,
               items: [
+                bi('Tampilan kaca transparan modern seragam di Light & Dark Mode', 'Modern frosted glass look harmonized across Light & Dark Mode'),
+                bi('Perpindahan menu, tab, dan tombol lebih halus di laptop maupun HP', 'Smoother sliding tabs and controls across desktop and mobile'),
+                bi('Lab Praktik 8 studi kasus nyata & Manual Book interaktif', 'Practice Lab with 8 real case drills & interactive Manual Book'),
+                bi('Simulasi PayLater, jeda 48 jam, dan Asisten AI lebih responsif', 'PayLater simulator, 48h pause, and responsive AI Assistant'),
+              ],
+            },
+            {
+              ver: 'v2.1',
+              status: bi('Versi Sebelumnya', 'Previous Release'),
+              active: false,
+              Icon: Rocket,
+              items: [
                 bi('Bunga tabungan harian otomatis (mis. 3,5% p.a.) lengkap dengan aturan pajak bunga', 'Automatic daily savings interest (e.g. 3.5% p.a.) with interest tax rules'),
                 bi('Cicilan PayLater per bulan dengan nominal berbeda + peringatan saldo tidak cukup', 'Monthly PayLater installments with varying amounts + low-balance warning'),
-                bi('Biaya admin transfer, potong saldo saat catat piutang, kategori Kerja & AI', 'Transfer admin fees, wallet deduction for receivables, Work & AI category'),
                 bi('Isi bensin per liter harga Bali + edit kategori, dompet, & frekuensi tagihan rutin', 'Per-liter Bali fuel refills + edit category, wallet & frequency of recurring bills'),
               ],
             },
             {
-              ver: 'v2.2',
+              ver: 'v3.1',
               status: bi('Rencana Berikutnya', 'Up Next'),
-              active: false,
-              Icon: Rocket,
-              items: [
-                bi('TOTP 2FA opsional (Authenticator App) tanpa SMS OTP', 'Optional TOTP 2FA via Authenticator App'),
-                bi('Lampiran foto struk opsional via Vercel Blob', 'Optional receipt photo storage via Vercel Blob'),
-                bi('Preset impor CSV mutasi bank lokal tambahan', 'More preset CSV templates for local banks'),
-              ],
-            },
-            {
-              ver: 'v2.3',
-              status: bi('Jangka Panjang', 'Later'),
               active: false,
               Icon: Compass,
               items: [
-                bi('PWA offline-first buat catat cepat tanpa sinyal', 'Offline-first PWA for fast mobile capture'),
-                bi('Notifikasi pengingat jatuh tempo native di HP', 'Native due-date reminder notifications'),
-                bi('Mode anggaran keluarga / pasangan dengan dompet terpisah', 'Shared household envelope mode with separate wallets'),
+                bi('Verifikasi 2 langkah opsional lewat aplikasi Authenticator', 'Optional 2-step verification via Authenticator app'),
+                bi('Mode aplikasi HP ringan saat sinyal lemah', 'Lightweight mobile mode for weak signal'),
+                bi('Foto profil akun & mode anggaran keluarga / pasangan', 'Account profile picture & shared household budgets'),
               ],
             },
           ].map((col) => (

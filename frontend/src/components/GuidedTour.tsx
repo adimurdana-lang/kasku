@@ -662,12 +662,17 @@ export function GuidedTour({ open, route, initialSelector = null, onClose, onCom
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onClose()
+      }
       if (e.key === 'ArrowRight') {
+        e.preventDefault()
         if (safeIdx < steps.length - 1) setStepIdx((i) => i + 1)
         else onComplete()
       }
       if (e.key === 'ArrowLeft' && safeIdx > 0) {
+        e.preventDefault()
         setStepIdx((i) => i - 1)
       }
     }
@@ -779,6 +784,7 @@ export function GuidedTour({ open, route, initialSelector = null, onClose, onCom
     <div
       role="dialog"
       aria-modal="true"
+      data-kasku-tour="open"
       aria-label={bi(`Tur singkat ${routeTitles[route]}`, `${routeTitles[route]} quick tour`)}
       className="fixed inset-0 z-[90]"
     >

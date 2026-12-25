@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import type { AuthPolicy, User } from '../types'
 import { usePreferences } from '../lib/preferences'
 import { KasKuLogo } from '../components/KasKuLogo'
+import { GlidingTabs } from '../components/ui/GlidingTabs'
 
 function GoogleIcon() {
   return (
@@ -22,7 +23,7 @@ interface Props {
 }
 
 export function AdminLoginPage({ onAdminAuth, onBackLanding }: Props) {
-  const { bi } = usePreferences()
+  const { lang, setLang, bi } = usePreferences()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
@@ -103,7 +104,7 @@ export function AdminLoginPage({ onAdminAuth, onBackLanding }: Props) {
 
   return (
     <div className="min-h-dvh flex items-center justify-center p-4 sm:p-8" style={{ background: 'var(--bg-canvas-gradient)' }}>
-      <div className="w-full max-w-[920px] grid grid-cols-1 md:grid-cols-12 rounded-[24px] overflow-hidden border border-[var(--border-hairline)] shadow-[var(--shadow-float)] bg-[var(--bg-surface)]">
+      <div className="w-full max-w-[920px] grid grid-cols-1 md:grid-cols-12 rounded-[26px] overflow-hidden border border-[var(--glass-border-outer)] shadow-[var(--shadow-float),var(--glass-highlight)] bg-[var(--glass-overlay-bg)] backdrop-blur-2xl">
         {/* Obsidian Privacy-Guarantee Panel */}
         <div className="md:col-span-5 card-obsidian p-7 sm:p-8 flex flex-col justify-between gap-8">
           <div className="flex flex-col gap-5">
@@ -111,7 +112,7 @@ export function AdminLoginPage({ onAdminAuth, onBackLanding }: Props) {
               <KasKuLogo size={32} />
               <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-white text-[11.5px] font-semibold">
                 <ShieldCheck size={14} aria-hidden="true" />
-                <span>{bi('Portal Admin Tunggal', 'Single-Admin Portal')}</span>
+                <span>{bi('Portal Admin v3.0', 'Admin Portal v3.0')}</span>
               </span>
             </div>
             <div>
@@ -153,13 +154,26 @@ export function AdminLoginPage({ onAdminAuth, onBackLanding }: Props) {
 
         {/* Admin Login Form */}
         <div className="md:col-span-7 p-7 sm:p-10 flex flex-col justify-center gap-6">
-          <div>
-            <h2 className="text-[22px] font-bold text-[var(--ink-primary)] m-0">
-              {bi('Masuk sebagai Admin', 'Sign in as Admin')}
-            </h2>
-            <p className="text-xs text-[var(--ink-muted)] mt-1">
-              {bi('Tanpa OTP. Akses dibatasi rate-limit & cookie HttpOnly.', 'No OTP. Protected with rate-limiting and HttpOnly cookies.')}
-            </p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-[22px] font-bold text-[var(--ink-primary)] m-0">
+                {bi('Masuk sebagai Admin', 'Sign in as Admin')}
+              </h2>
+              <p className="text-xs text-[var(--ink-muted)] mt-1">
+                {bi('Tanpa OTP. Akses dibatasi rate-limit & cookie HttpOnly.', 'No OTP. Protected with rate-limiting and HttpOnly cookies.')}
+              </p>
+            </div>
+            <GlidingTabs
+              variant="compact"
+              roleMode="group"
+              ariaLabel={bi('Pilih bahasa', 'Select language')}
+              value={lang}
+              onChange={(id) => setLang(id)}
+              items={[
+                { id: 'id', label: 'ID' },
+                { id: 'en', label: 'EN' },
+              ]}
+            />
           </div>
 
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">

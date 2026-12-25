@@ -5,6 +5,7 @@ import { formatCompact, formatMoney } from '../lib/format'
 import { usePreferences, type Lang } from '../lib/preferences'
 import { RangeSlider } from './ui/RangeSlider'
 import { ToggleSwitch } from './ui/ToggleSwitch'
+import { GlidingTabs } from './ui/GlidingTabs'
 
 interface Props {
   currency: string
@@ -527,66 +528,31 @@ export function FutureSelfSimulator({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="seg-group relative rounded-full grid grid-cols-2 p-[3px]" role="group" aria-label={bi('Mode simulasi', 'Simulation mode')}>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/2)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(17,18,22,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              style={{ transform: `translateX(${simMode === 'quick' ? 0 : 100}%)` }}
-            />
-            <button
-              type="button"
-              className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none whitespace-nowrap ${
-                simMode === 'quick' ? '!text-[var(--seg-active-text)]' : ''
-              }`}
-              aria-pressed={simMode === 'quick'}
-              onClick={() => {
-                userToggledModeRef.current = true
-                setSimMode('quick')
-              }}
-            >
-              {bi('Cepat', 'Quick')}
-            </button>
-            <button
-              type="button"
-              className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none whitespace-nowrap ${
-                simMode === 'budget' ? '!text-[var(--seg-active-text)]' : ''
-              }`}
-              aria-pressed={simMode === 'budget'}
-              onClick={() => {
-                userToggledModeRef.current = true
-                setSimMode('budget')
-              }}
-            >
-              {bi('Anggaran', 'Budget')}
-            </button>
-          </div>
-          <div className="seg-group relative rounded-full grid grid-cols-2 p-[3px]" role="group" aria-label={bi('Mode imbal hasil simulasi', 'Simulator return mode')}>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/2)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(17,18,22,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              style={{ transform: `translateX(${yieldMode === 'flat' ? 0 : 100}%)` }}
-            />
-            <button
-              type="button"
-              className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none whitespace-nowrap ${
-                yieldMode === 'flat' ? '!text-[var(--seg-active-text)]' : ''
-              }`}
-              aria-pressed={yieldMode === 'flat'}
-              onClick={() => setYieldMode('flat')}
-            >
-              {bi('Polos 0%', 'Flat 0%')}
-            </button>
-            <button
-              type="button"
-              className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none whitespace-nowrap ${
-                yieldMode === 'yield' ? '!text-[var(--seg-active-text)]' : ''
-              }`}
-              aria-pressed={yieldMode === 'yield'}
-              onClick={() => setYieldMode('yield')}
-            >
-              {bi('4%/thn', '4%/yr')}
-            </button>
-          </div>
+          <GlidingTabs
+            variant="seg"
+            roleMode="group"
+            ariaLabel={bi('Mode simulasi', 'Simulation mode')}
+            value={simMode}
+            onChange={(id) => {
+              userToggledModeRef.current = true
+              setSimMode(id)
+            }}
+            items={[
+              { id: 'quick', label: bi('Cepat', 'Quick') },
+              { id: 'budget', label: bi('Anggaran', 'Budget') },
+            ]}
+          />
+          <GlidingTabs
+            variant="seg"
+            roleMode="group"
+            ariaLabel={bi('Mode imbal hasil simulasi', 'Simulator return mode')}
+            value={yieldMode}
+            onChange={(id) => setYieldMode(id)}
+            items={[
+              { id: 'flat', label: bi('Polos 0%', 'Flat 0%') },
+              { id: 'yield', label: bi('4%/thn', '4%/yr') },
+            ]}
+          />
         </div>
       </div>
 

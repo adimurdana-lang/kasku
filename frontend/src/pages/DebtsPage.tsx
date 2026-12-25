@@ -43,6 +43,8 @@ import { PrePayLaterSimulator } from '../components/PrePayLaterSimulator'
 import { DueCalendarPanel } from '../components/DueCalendarPanel'
 import { CustomSelect } from '../components/ui/CustomSelect'
 import { MoneyInput } from '../components/ui/MoneyInput'
+import { GlidingTabs } from '../components/ui/GlidingTabs'
+import { useSlideDirection } from '../lib/useSlideDirection'
 import { DatePicker } from '../components/ui/DatePicker'
 import { ToggleSwitch } from '../components/ui/ToggleSwitch'
 
@@ -414,59 +416,42 @@ export function DebtsPage({
     }
   }
 
-  const tabs: { id: DebtsTab; label: string }[] = [
-    { id: 'debts', label: bi('Utang & PayLater', 'Debts & PayLater') },
-    { id: 'receivables', label: bi('Piutang & Split Bill', 'Splits & Owed') },
-    { id: 'simulate', label: bi('Simulasi Gesek', 'PayLater Sim') },
-    { id: 'calendar', label: bi('Kalender Jatuh Tempo', 'Due Calendar') },
+  const tabs: { id: DebtsTab; label: string; shortLabel: string }[] = [
+    { id: 'debts', label: bi('Utang & PayLater', 'Debts & PayLater'), shortLabel: bi('Utang', 'Debts') },
+    { id: 'receivables', label: bi('Piutang & Split Bill', 'Splits & Owed'), shortLabel: bi('Piutang', 'Splits') },
+    { id: 'simulate', label: bi('Simulasi PayLater', 'PayLater Sim'), shortLabel: bi('Simulasi', 'Sim') },
+    { id: 'calendar', label: bi('Kalender Jatuh Tempo', 'Due Calendar'), shortLabel: bi('Kalender', 'Due') },
   ]
   const tabIdx = Math.max(0, tabs.findIndex((t) => t.id === tab))
+  const tabSlideCls = useSlideDirection(tabIdx)
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
       <div className="flex flex-col gap-3">
         <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed m-0">
           {bi(
-            'Satu pusat kontrol untuk utang, split bill teman, simulasi sebelum gesek PayLater, dan kalender jatuh tempo.',
+            'Satu pusat kontrol untuk utang, split bill teman, simulasi sebelum pakai PayLater, dan kalender jatuh tempo.',
             'One hub for debts, friend split bills, pre-PayLater simulation, and a unified due-date calendar.',
           )}
         </p>
 
-        {/* Responsive 4-tab bar: 2x2 grid on mobile, sliding pill on sm+ */}
-        <div data-tour="debts-tabs">
-          <div
-            role="tablist"
-            aria-label={bi('Menu utang dan piutang', 'Debts and splits sections')}
-            className="seg-group relative rounded-[16px] sm:rounded-full grid grid-cols-2 gap-1 sm:gap-0 sm:inline-grid sm:grid-cols-4 w-full sm:w-auto p-[4px] sm:p-[3px]"
-          >
-            <span
-              aria-hidden="true"
-              className="hidden sm:block pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/4)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(17,18,22,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              style={{ transform: `translateX(${tabIdx * 100}%)` }}
-            />
-            {tabs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                aria-pressed={tab === item.id}
-                onClick={() => setTab(item.id)}
-                className={`seg-btn relative z-10 rounded-[12px] sm:rounded-full sm:!bg-transparent sm:!shadow-none px-2.5 sm:px-4 text-[12px] sm:text-[0.76rem] truncate ${
-                  tab === item.id
-                    ? 'bg-[var(--seg-active-bg)] !text-[var(--seg-active-text)] shadow-[0_2px_6px_rgba(17,18,22,0.16)]'
-                    : '!bg-transparent !shadow-none'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+        {/* Responsive gliding 4-tab bar with global Left/Right arrow support */}
+        <div className="flex items-start">
+          <GlidingTabs
+            dataTour="debts-tabs"
+            variant="finstack"
+            fullWidthMobile
+            enableArrowShortcut
+            ariaLabel={bi('Menu utang dan piutang', 'Debts and splits sections')}
+            value={tab}
+            onChange={(id) => setTab(id)}
+            items={tabs}
+          />
         </div>
       </div>
 
       {tab === 'receivables' && (
-        <div key="receivables" className="kasku-tab-enter">
+        <div key="receivables" className={tabSlideCls}>
           <ReceivablesPanel
             receivables={receivables}
             summary={receivableSummary}
@@ -478,7 +463,7 @@ export function DebtsPage({
       )}
 
       {tab === 'simulate' && (
-        <div key="simulate" className="kasku-tab-enter">
+        <div key="simulate" className={tabSlideCls}>
           <PrePayLaterSimulator
             baseCurrency={baseCurrency}
             debtSummary={summary}
@@ -493,7 +478,7 @@ export function DebtsPage({
       )}
 
       {tab === 'calendar' && (
-        <div key="calendar" className="kasku-tab-enter">
+        <div key="calendar" className={tabSlideCls}>
           <DueCalendarPanel
             recurringRules={recurringRules}
             debts={debts}
@@ -504,7 +489,7 @@ export function DebtsPage({
       )}
 
       {tab === 'debts' && (
-      <div key="debts" className="kasku-tab-enter flex flex-col gap-6">
+      <div key="debts" className={`${tabSlideCls} flex flex-col gap-6`}>
 
       {/* Debt Coverage Warning Banner */}
       {coverage && coverage.severity !== 'ok' && (
@@ -696,18 +681,26 @@ export function DebtsPage({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left: Gemini Payoff Coach + Active/Paid List */}
         <div className="lg:col-span-7 flex flex-col gap-5 min-w-0">
-          {/* Gemini AI Strategy Card */}
-          <section className="card-obsidian rounded-[18px] p-5 sm:p-6 flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-[10px] hero-glass flex items-center justify-center text-white">
-                  <Sparkles size={16} aria-hidden="true" />
+          {/* AI Assistant Strategy Card (v3 Alif Frosted Glass) */}
+          <section className="surface-card relative overflow-hidden p-5 sm:p-6 flex flex-col gap-4">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-75"
+              style={{
+                background:
+                  'radial-gradient(ellipse 56% 80% at 96% 0%, rgba(46,195,124,0.16) 0%, transparent 66%), radial-gradient(ellipse 46% 70% at 4% 100%, rgba(14,116,144,0.11) 0%, transparent 64%)',
+              }}
+            />
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-[11px] bg-[var(--accent-primary-soft)] border border-[var(--accent-primary-border)] flex items-center justify-center text-[var(--accent-primary)] shrink-0">
+                  <Sparkles size={17} aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="text-[15.5px] font-bold text-white m-0">
+                  <h2 className="text-[15.5px] font-bold text-[var(--ink-primary)] m-0">
                     {bi('Strategi Lunas (Asisten AI)', 'Payoff Coach (AI Assistant)')}
                   </h2>
-                  <p className="text-[11.5px] text-[#9FB0C3] mt-0.5">
+                  <p className="text-[11.5px] text-[var(--ink-secondary)] mt-0.5 m-0">
                     {bi('Analisis rasio, urutan pelunasan, dan tagihan yang bisa dijeda.', 'Ratio review, payoff order, and cuttable bill tips.')}
                   </p>
                 </div>
@@ -716,7 +709,7 @@ export function DebtsPage({
                 type="button"
                 disabled={aiBusy}
                 onClick={runAnalyze}
-                className="h-9 px-4 rounded-full bg-white text-[#101921] hover:bg-white/90 text-xs font-semibold border-0 cursor-pointer transition-colors disabled:opacity-70 inline-flex items-center gap-1.5"
+                className="btn btn-primary rounded-full min-h-[38px] px-4 text-xs"
               >
                 {aiBusy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
                 <span>{aiBusy ? bi('Menganalisa...', 'Analyzing...') : bi('Analisis Sekarang', 'Analyze Now')}</span>
@@ -724,9 +717,9 @@ export function DebtsPage({
             </div>
 
             {aiBusy && (
-              <div className="kasku-popover-enter rounded-[12px] bg-white/[0.06] border border-white/[0.08] p-4 flex flex-col gap-2.5">
-                <div className="inline-flex items-center gap-2 text-xs font-semibold text-white">
-                  <Loader2 size={14} className="animate-spin text-[#30D086]" aria-hidden="true" />
+              <div className="relative z-10 kasku-popover-enter rounded-[14px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-2.5">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--ink-primary)]">
+                  <Loader2 size={14} className="animate-spin text-[var(--accent-primary)]" aria-hidden="true" />
                   <span>{bi('Asisten AI sedang menyusun urutan pelunasan...', 'AI Assistant is building your payoff order...')}</span>
                 </div>
                 <div className="kasku-shimmer-bar opacity-90" aria-hidden="true" />
@@ -734,18 +727,18 @@ export function DebtsPage({
             )}
 
             {aiErr && (
-              <div role="alert" className="text-xs rounded-[10px] bg-white/10 text-[#FDA4AF] px-3.5 py-2.5">
+              <div role="alert" className="relative z-10 text-xs font-medium rounded-[12px] bg-[var(--neg-bg)] border border-[var(--neg-border)] text-[var(--neg-text)] px-3.5 py-2.5">
                 {aiErr}
               </div>
             )}
 
             {analysis ? (
-              <div className="kasku-popover-enter rounded-[14px] bg-white/[0.06] border border-white/[0.08] p-4 flex flex-col gap-3 text-xs text-[#E2E8F0]">
+              <div className="relative z-10 kasku-popover-enter rounded-[16px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-4 flex flex-col gap-3 text-xs text-[var(--ink-secondary)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 text-white font-semibold">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] border border-[var(--accent-primary-border)] font-semibold">
                     {analysis.analysis.strategy_name}
                   </span>
-                  <span className="text-[11px] font-mono-num text-[#9FB0C3]">
+                  <span className="text-[11px] font-mono-num text-[var(--ink-muted)]">
                     {analysis.engine === 'gemini'
                       ? bi('Asisten AI', 'AI Assistant')
                       : bi('Mode Lokal', 'Local Engine')}
@@ -754,22 +747,22 @@ export function DebtsPage({
                       : ''}
                   </span>
                 </div>
-                <p className="text-[13px] text-white leading-relaxed m-0">
+                <p className="text-[13px] font-medium text-[var(--ink-primary)] leading-relaxed m-0">
                   {analysis.analysis.summary}
                 </p>
-                <ol className="list-decimal pl-4 space-y-1.5 text-[#CBD5E1] leading-relaxed m-0">
+                <ol className="list-decimal pl-4 space-y-1.5 text-[var(--ink-secondary)] leading-relaxed m-0">
                   {analysis.analysis.steps.map((s, idx) => (
                     <li key={idx}>{s}</li>
                   ))}
                 </ol>
                 {analysis.analysis.cuttable_tip && (
-                  <div className="pt-2 border-t border-white/10 text-[#86EFAC]">
+                  <div className="pt-2.5 border-t border-[var(--border-hairline)] text-[var(--pos-text)]">
                     <strong>{bi('Saran pangkas:', 'Cut tip:')}</strong> {analysis.analysis.cuttable_tip}
                   </div>
                 )}
               </div>
             ) : (
-              <p className="text-xs text-[#9FB0C3] m-0">
+              <p className="relative z-10 text-xs text-[var(--ink-secondary)] m-0 leading-relaxed">
                 {bi(
                   'Klik "Analisis Sekarang" buat dapat urutan pelunasan Avalanche/Snowball sesuai daftar utang dan langganan aktifmu.',
                   'Click "Analyze Now" to get an Avalanche/Snowball plan based on your active debts and bills.',

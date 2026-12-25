@@ -5,33 +5,34 @@
   --in-oklab: ;
   --in-oklch: ;
 
-  /* Unified 5-Dribbble Design System: Fynn + Nixtio + Modern Finance Glass */
-  --bg-backdrop: #E6F0EC;
-  --bg-shell: rgba(255, 255, 255, 0.72);
-  --bg-canvas: #F3F7F5;
+  /* Unified Alif-Inspired Glassmorphism UI (24929515) */
+  --bg-backdrop: #D7EAE8;
+  --bg-shell: rgba(255, 255, 255, 0.44);
+  --bg-canvas: #E0F0EE;
   --bg-canvas-gradient:
-    radial-gradient(ellipse 62% 48% at 12% 8%, rgba(167, 243, 208, 0.44) 0%, transparent 62%),
-    radial-gradient(ellipse 56% 44% at 90% 14%, rgba(186, 230, 253, 0.42) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 48% at 82% 88%, rgba(253, 230, 138, 0.34) 0%, transparent 64%),
-    radial-gradient(ellipse 50% 42% at 18% 86%, rgba(199, 238, 79, 0.16) 0%, transparent 62%),
-    #F3F7F5;
+    radial-gradient(ellipse 56% 48% at 8% 10%, rgba(56, 206, 182, 0.52) 0%, transparent 62%),
+    radial-gradient(ellipse 52% 46% at 92% 14%, rgba(92, 178, 248, 0.48) 0%, transparent 60%),
+    radial-gradient(ellipse 48% 44% at 10% 82%, rgba(174, 146, 248, 0.34) 0%, transparent 60%),
+    radial-gradient(ellipse 56% 50% at 86% 86%, rgba(102, 226, 172, 0.44) 0%, transparent 64%),
+    #DCEEEB;
   --bg-surface: #FFFFFF;
-  --bg-subtle: rgba(235, 244, 241, 0.72);
-  --bg-subtle-hover: rgba(224, 238, 233, 0.88);
-  --bg-seg-track: rgba(230, 240, 237, 0.76);
+  --bg-subtle: rgba(255, 255, 255, 0.46);
+  --bg-subtle-hover: rgba(255, 255, 255, 0.68);
+  --bg-seg-track: rgba(255, 255, 255, 0.48);
   --bg-navy: #0B1612;
   --bg-navy-track: #1C3128;
   --bg-anchor: #0B1612;
   --bg-anchor-elevated: #12241D;
 
-  /* Modern Finance Glassmorphism Tokens */
-  --glass-bg: rgba(255, 255, 255, 0.68);
-  --glass-bg-strong: rgba(255, 255, 255, 0.80);
-  --glass-overlay-bg: rgba(255, 255, 255, 0.90);
+  /* Selective iOS Glassmorphism Tokens */
+  --glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.64) 0%, rgba(255, 255, 255, 0.44) 100%);
+  --glass-bg-strong: rgba(255, 255, 255, 0.72);
+  --glass-overlay-bg: rgba(255, 255, 255, 0.97);
   --overlay-scrim-bg: rgba(11, 22, 18, 0.28);
-  --glass-border: rgba(255, 255, 255, 0.82);
-  --glass-border-outer: rgba(15, 58, 46, 0.09);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(15, 58, 46, 0.03);
+  --glass-border: rgba(255, 255, 255, 0.80);
+  --glass-border-outer: rgba(255, 255, 255, 0.58);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  --step-done-bg: #DCF5E7;
 
   /* Fynn Expressive Accent Tokens */
   --fynn-lime: #C7EE4F;
@@ -40,8 +41,8 @@
   --fynn-coral: #FF7D54;
   --fynn-periwinkle: #8E9BFF;
 
-  --header-bg: rgba(255, 255, 255, 0.72);
-  --dock-bg: rgba(255, 255, 255, 0.88);
+  --header-bg: rgba(255, 255, 255, 0.50);
+  --dock-bg: rgba(255, 255, 255, 0.72);
   --nav-text: #46555B;
   --nav-hover-bg: #EAF3F2;
   --nav-active-bg: #0B191E;
@@ -68,9 +69,9 @@
   --neg-border: #F4C0C5;
   --warn-border: #F2D39A;
 
-  --ink-primary: #0B161A;
-  --ink-secondary: #3E5056;
-  --ink-muted: #5A6D74;
+  --ink-primary: #0B191E;
+  --ink-secondary: #334A52;
+  --ink-muted: #4E666E;
   --ink-inverse: #FFFFFF;
   --ink-inverse-muted: #B4C6CB;
 
@@ -142,7 +143,7 @@
   --font-mono: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* Quiet architectural ocean-teal tinted shadows */
-  --shadow-card: 0 10px 30px rgba(10, 38, 30, 0.065), 0 1px 3px rgba(10, 38, 30, 0.04);
+  --shadow-card: 0 8px 20px rgba(13, 74, 72, 0.085), 0 1px 3px rgba(13, 74, 72, 0.05);
   --shadow-active: 0 4px 14px rgba(10, 42, 32, 0.18);
   --shadow-float: 0 16px 40px rgba(10, 38, 30, 0.14), 0 2px 10px rgba(10, 38, 30, 0.06);
 
@@ -157,34 +158,35 @@
 }
 
 :root[data-theme="dark"] {
-  --bg-backdrop: #060C09;
-  --bg-shell: rgba(13, 22, 18, 0.76);
-  --bg-canvas: #09110D;
+  --bg-backdrop: #050C0A;
+  --bg-shell: rgba(12, 24, 20, 0.52);
+  --bg-canvas: #07110D;
   --bg-canvas-gradient:
-    radial-gradient(ellipse 58% 44% at 14% 12%, rgba(199, 238, 79, 0.11) 0%, transparent 60%),
-    radial-gradient(ellipse 56% 42% at 88% 16%, rgba(79, 209, 155, 0.14) 0%, transparent 60%),
-    radial-gradient(ellipse 58% 46% at 78% 88%, rgba(56, 189, 248, 0.10) 0%, transparent 64%),
-    radial-gradient(ellipse 46% 38% at 18% 84%, rgba(142, 155, 255, 0.08) 0%, transparent 60%),
-    #09110D;
+    radial-gradient(ellipse 52% 46% at 10% 12%, rgba(48, 208, 134, 0.22) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 44% at 90% 16%, rgba(56, 189, 248, 0.18) 0%, transparent 60%),
+    radial-gradient(ellipse 46% 40% at 12% 82%, rgba(142, 155, 255, 0.13) 0%, transparent 58%),
+    radial-gradient(ellipse 52% 46% at 84% 86%, rgba(199, 238, 79, 0.14) 0%, transparent 62%),
+    #07110D;
   --bg-surface: #121F19;
-  --bg-subtle: #182921;
-  --bg-subtle-hover: #20342A;
-  --bg-seg-track: #16251E;
+  --bg-subtle: rgba(255, 255, 255, 0.065);
+  --bg-subtle-hover: rgba(255, 255, 255, 0.11);
+  --bg-seg-track: rgba(255, 255, 255, 0.06);
   --bg-navy: #0B1611;
   --bg-navy-track: #1E3228;
   --bg-anchor: #0B1611;
   --bg-anchor-elevated: #12231B;
 
-  --glass-bg: rgba(18, 31, 25, 0.68);
-  --glass-bg-strong: rgba(16, 28, 22, 0.82);
-  --glass-overlay-bg: rgba(14, 24, 19, 0.88);
+  --glass-bg: linear-gradient(155deg, rgba(22, 42, 34, 0.50) 0%, rgba(11, 22, 18, 0.34) 100%);
+  --glass-bg-strong: rgba(16, 30, 24, 0.68);
+  --glass-overlay-bg: rgba(11, 22, 17, 0.97);
   --overlay-scrim-bg: rgba(5, 11, 8, 0.62);
-  --glass-border: rgba(199, 238, 79, 0.14);
-  --glass-border-outer: rgba(255, 255, 255, 0.08);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-border-outer: rgba(255, 255, 255, 0.11);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --step-done-bg: #11291F;
 
-  --header-bg: rgba(11, 20, 16, 0.74);
-  --dock-bg: rgba(14, 24, 19, 0.88);
+  --header-bg: rgba(10, 20, 16, 0.58);
+  --dock-bg: rgba(14, 26, 21, 0.78);
   --nav-text: #9CB2A5;
   --nav-hover-bg: rgba(199, 238, 79, 0.07);
   --nav-active-bg: #C7EE4F;
@@ -268,7 +270,7 @@
   --neg-bar: #E55A66;
   --neg-bar-ink: #061310;
 
-  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-card: 0 8px 20px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --shadow-active: 0 4px 14px rgba(0, 0, 0, 0.48);
   --shadow-float: 0 18px 42px rgba(0, 0, 0, 0.62), 0 2px 8px rgba(0, 0, 0, 0.42);
 
@@ -313,8 +315,13 @@ body {
 }
 
 ::selection {
-  background: var(--accent-primary-soft);
-  color: var(--ink-primary);
+  background: rgba(21, 128, 77, 0.22);
+  color: #0B191E;
+}
+
+:root[data-theme="dark"] ::selection {
+  background: rgba(199, 238, 79, 0.32);
+  color: #F4F7F2;
 }
 
 a {
@@ -325,6 +332,14 @@ input,
 textarea,
 .input-field {
   caret-color: var(--accent-primary);
+}
+
+.input-field,
+input,
+textarea,
+select {
+  scroll-margin-top: 96px;
+  scroll-margin-bottom: 120px;
 }
 
 /* Hide native browser number spinners and search cancel icon for custom KasKu chrome */
@@ -432,36 +447,42 @@ p {
     box-shadow: 0 10px 28px rgba(7, 19, 23, 0.22);
   }
 
-  /* Frosted mint-washed Income card (Modern Finance + Fynn glass) */
+  /* Frosted mint-washed Income card (Selective iOS Glassmorphism) */
   .card-finstack-mint {
     position: relative;
-    background: linear-gradient(155deg var(--in-oklab), rgba(255, 255, 255, 0.78) 28%, rgba(226, 249, 234, 0.72) 100%);
-    backdrop-filter: blur(16px) saturate(140%);
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
-    border: 1px solid rgba(34, 160, 85, 0.16);
+    isolation: isolate;
+    background-clip: padding-box;
+    background: linear-gradient(155deg var(--in-oklab), rgba(255, 255, 255, 0.62) 24%, rgba(167, 243, 208, 0.42) 100%);
+    backdrop-filter: blur(18px) saturate(165%);
+    -webkit-backdrop-filter: blur(18px) saturate(165%);
+    border: 1px solid rgba(255, 255, 255, 0.68);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card), var(--glass-highlight);
   }
 
   :root[data-theme="dark"] .card-finstack-mint {
-    background: linear-gradient(155deg var(--in-oklab), rgba(18, 34, 26, 0.72) 32%, rgba(79, 209, 155, 0.18) 100%);
-    border-color: rgba(79, 209, 155, 0.24);
+    background: linear-gradient(155deg var(--in-oklab), rgba(18, 36, 28, 0.54) 30%, rgba(48, 208, 134, 0.20) 100%);
+    border-width: 1px;
+    border-color: rgba(79, 209, 155, 0.26);
   }
 
-  /* Frosted rose-washed Spending card */
+  /* Frosted rose-washed Spending card (Selective iOS Glassmorphism) */
   .card-finstack-rose {
     position: relative;
-    background: linear-gradient(155deg var(--in-oklab), rgba(255, 255, 255, 0.78) 28%, rgba(254, 235, 239, 0.72) 100%);
-    backdrop-filter: blur(16px) saturate(140%);
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
-    border: 1px solid rgba(217, 78, 90, 0.16);
+    isolation: isolate;
+    background-clip: padding-box;
+    background: linear-gradient(155deg var(--in-oklab), rgba(255, 255, 255, 0.62) 24%, rgba(254, 215, 224, 0.44) 100%);
+    backdrop-filter: blur(18px) saturate(165%);
+    -webkit-backdrop-filter: blur(18px) saturate(165%);
+    border: 1px solid rgba(255, 255, 255, 0.68);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card), var(--glass-highlight);
   }
 
   :root[data-theme="dark"] .card-finstack-rose {
-    background: linear-gradient(155deg var(--in-oklab), rgba(24, 26, 25, 0.72) 32%, rgba(217, 78, 90, 0.18) 100%);
-    border-color: rgba(217, 78, 90, 0.24);
+    background: linear-gradient(155deg var(--in-oklab), rgba(28, 24, 27, 0.58) 30%, rgba(217, 78, 90, 0.22) 100%);
+    border-width: 1px;
+    border-color: rgba(217, 78, 90, 0.28);
   }
 
   /* Frosted horizontal pill section bar (single-row scroll with snap) */
@@ -474,8 +495,8 @@ p {
     padding: 5px;
     border-radius: var(--radius-pill);
     background: var(--glass-bg);
-    backdrop-filter: blur(16px) saturate(140%);
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(20px) saturate(175%);
+    -webkit-backdrop-filter: blur(20px) saturate(175%);
     border: 1px solid var(--glass-border-outer);
     box-shadow: 0 4px 16px rgba(10, 38, 30, 0.05), var(--glass-highlight);
     max-width: 100%;
@@ -514,7 +535,7 @@ p {
     transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms ease;
   }
 
-  .finstack-tab-pill:hover:not([aria-selected="true"]) {
+  .finstack-tab-pill:hover:not([aria-selected="true"]):not([aria-pressed="true"]) {
     background: var(--bg-subtle);
     color: var(--ink-primary);
   }
@@ -523,17 +544,87 @@ p {
     transform: scale(0.97);
   }
 
-  .finstack-tab-pill[aria-selected="true"] {
+  .finstack-tab-strip-gliding {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .finstack-tab-glide-pill {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: 0;
+    border-radius: var(--radius-pill);
+    background: var(--btn-primary-bg);
+    box-shadow: var(--shadow-active);
+    pointer-events: none;
+    z-index: 0;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease;
+    will-change: transform, width;
+  }
+
+  .finstack-tab-glide-pill[data-syncing="true"] {
+    transition: none !important;
+  }
+
+  .finstack-tab-strip-gliding .finstack-tab-pill {
+    position: relative;
+    z-index: 1;
+  }
+
+  .finstack-tab-strip-gliding .finstack-tab-pill[aria-selected="true"],
+  .finstack-tab-strip-gliding .finstack-tab-pill[aria-selected="true"]:hover,
+  .finstack-tab-strip-gliding .finstack-tab-pill[aria-pressed="true"],
+  .finstack-tab-strip-gliding .finstack-tab-pill[aria-pressed="true"]:hover {
+    background: transparent;
+    box-shadow: none;
+    color: var(--btn-primary-text);
+  }
+
+  .finstack-tab-pill[aria-selected="true"],
+  .finstack-tab-pill[aria-pressed="true"] {
     background: var(--btn-primary-bg);
     color: var(--btn-primary-text);
     box-shadow: var(--shadow-active);
   }
 
-  /* Multi-layer 3D Card shell (preserve-3d safe: no overflow:hidden on surface) */
+  /* Vertical desktop gliding rail (Manual Book Daftar Bab & Lab Praktik Daftar Kasus) */
+  .kasku-gliding-rail {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .kasku-gliding-rail-pill {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    border-radius: 14px;
+    background: var(--nav-active-bg);
+    box-shadow: var(--shadow-active);
+    pointer-events: none;
+    z-index: 0;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), height 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease;
+    will-change: transform, height;
+  }
+
+  .kasku-gliding-rail-item {
+    position: relative;
+    z-index: 1;
+  }
+
+  .kasku-gliding-rail-item[data-rail-active="true"],
+  .kasku-gliding-rail-item[data-rail-active="true"]:hover {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--nav-active-text) !important;
+  }
+
+  /* Multi-layer 3D Card shell (flat hit-test safe on wrap, preserve-3d on surface) */
   .kasku-3d-wrap {
     position: relative;
     perspective: 1200px;
-    transform-style: preserve-3d;
   }
 
   .kasku-3d-shadow {
@@ -559,7 +650,7 @@ p {
 
   .kasku-3d-surface[data-tilting="true"] {
     will-change: transform;
-    transition: none;
+    transition: transform 90ms ease-out;
   }
 
   /* Clips glare & metallic rim cleanly without flattening sibling preserve-3d layers */
@@ -668,27 +759,33 @@ p {
     border: 1px solid rgba(255, 255, 255, 0.14);
   }
 
-  /* Frosted glass card (Modern Finance 27965973) */
+  /* Selective iOS frosted glass card */
   .surface-card {
+    isolation: isolate;
+    background-clip: padding-box;
     background: var(--glass-bg);
-    backdrop-filter: blur(18px) saturate(145%);
-    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    backdrop-filter: blur(18px) saturate(165%);
+    -webkit-backdrop-filter: blur(18px) saturate(165%);
     border: 1px solid var(--glass-border-outer);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card), var(--glass-highlight);
   }
 
+  :root[data-theme="dark"] .surface-card {
+    border-width: 1px;
+  }
+
   /* Frosted chrome utility for header, sidebar, mobile dock, and quick tiles */
   .kasku-glass-chrome {
-    backdrop-filter: blur(20px) saturate(150%);
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    backdrop-filter: blur(20px) saturate(175%);
+    -webkit-backdrop-filter: blur(20px) saturate(175%);
   }
 
   /* High-readability frosted overlay surface for notifications, menus, drawers, pickers, toasts */
   .kasku-glass-overlay {
     background: var(--glass-overlay-bg);
-    backdrop-filter: blur(28px) saturate(165%);
-    -webkit-backdrop-filter: blur(28px) saturate(165%);
+    backdrop-filter: blur(24px) saturate(175%);
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
     border: 1px solid var(--glass-border-outer);
     box-shadow: var(--shadow-float), var(--glass-highlight);
   }
@@ -700,20 +797,23 @@ p {
     -webkit-backdrop-filter: blur(10px) saturate(115%);
   }
 
-  /* Fynn-inspired springy card micro-interaction (ease-out fallback + linear() spring) */
+  /* Zero-flicker glass card press micro-interaction (no hover translateY shift) */
   .kasku-card-spring {
-    transition: transform 220ms ease-out, box-shadow 200ms ease-out, border-color 180ms ease;
-    transition-timing-function: linear(0, 0.45 18%, 1.06 42%, 0.98 68%, 1), ease-out, ease;
+    transition: transform 140ms ease-out, box-shadow 200ms ease-out, border-color 180ms ease, background-color 160ms ease;
   }
 
   @media (hover: hover) {
     .kasku-card-spring:hover {
-      transform: translateY(-2px);
+      border-color: var(--glass-border);
+      box-shadow: 0 16px 36px rgba(13, 74, 72, 0.13), var(--glass-highlight);
+    }
+    :root[data-theme="dark"] .kasku-card-spring:hover {
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.44), var(--glass-highlight);
     }
   }
 
   .kasku-card-spring:active {
-    transform: scale(0.975);
+    transform: scale(0.985);
   }
 
   /* Diagonal specular card sheen on hover/active */
@@ -766,15 +866,21 @@ p {
   }
 
   .surface-card-interactive {
-    transition: transform 180ms ease-out, border-color 140ms ease, box-shadow 180ms ease;
-    transition-timing-function: linear(0, 0.45 18%, 1.06 42%, 0.98 68%, 1), ease, ease;
+    transition: border-color 160ms ease, box-shadow 200ms ease, transform 140ms ease-out;
   }
 
   @media (hover: hover) {
     .surface-card-interactive:hover {
-      transform: translateY(-2px);
-      border-color: var(--border-strong);
+      border-color: var(--glass-border);
+      box-shadow: 0 16px 36px rgba(13, 74, 72, 0.13), var(--glass-highlight);
     }
+    :root[data-theme="dark"] .surface-card-interactive:hover {
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.44), var(--glass-highlight);
+    }
+  }
+
+  .surface-card-interactive:active {
+    transform: scale(0.99);
   }
 
   .icon-square-btn {
@@ -842,6 +948,21 @@ p {
 
   .btn-primary:hover {
     background: var(--btn-primary-hover);
+    color: var(--btn-primary-text);
+  }
+
+  .btn:disabled {
+    opacity: 0.56;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  .btn-primary:disabled {
+    background: var(--bg-subtle);
+    color: var(--ink-muted);
+    border-color: var(--border-hairline);
+    box-shadow: none;
+    opacity: 0.85;
   }
 
   .card-obsidian .btn-primary,
@@ -880,7 +1001,8 @@ p {
   }
 
   .btn-secondary:hover {
-    background: var(--bg-subtle);
+    background: var(--bg-subtle-hover);
+    color: var(--ink-primary);
   }
 
   .btn-ghost {
@@ -901,6 +1023,17 @@ p {
 
   .btn-danger:hover {
     background: var(--danger-hover-bg);
+  }
+
+  :root[data-theme="dark"] .btn-danger {
+    background: rgba(225, 68, 86, 0.28);
+    color: #FFE4E6;
+    border-color: rgba(248, 113, 129, 0.52);
+  }
+
+  :root[data-theme="dark"] .btn-danger:hover {
+    background: rgba(225, 68, 86, 0.44);
+    color: #FFFFFF;
   }
 
   .btn-icon {
@@ -933,8 +1066,25 @@ p {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 18%, transparent);
   }
 
+  .input-field[aria-invalid="true"] {
+    border-color: var(--neg-bar);
+  }
+
+  .input-field[aria-invalid="true"]:focus {
+    border-color: var(--neg-bar);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--neg-bar) 22%, transparent);
+  }
+
   .input-field::placeholder {
     color: var(--ink-muted);
+  }
+
+  .input-field:disabled {
+    background: var(--bg-subtle);
+    color: var(--ink-muted);
+    border-color: var(--border-hairline);
+    cursor: not-allowed;
+    opacity: 0.82;
   }
 
   /* Progressive enhancement for native <select> fallback if ever rendered */
@@ -986,7 +1136,7 @@ p {
     transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .nav-link:hover {
+  .nav-link:hover:not([aria-current="page"]) {
     background: var(--nav-hover-bg);
     color: var(--ink-primary);
   }
@@ -1154,7 +1304,7 @@ p {
     transition: background-color 140ms ease, color 140ms ease;
   }
 
-  .seg-btn:hover:not([aria-pressed="true"]):not(.is-active) {
+  .seg-btn:hover:not([aria-pressed="true"]):not([aria-selected="true"]):not(.is-active) {
     color: var(--ink-primary);
   }
 
@@ -1238,7 +1388,7 @@ p {
     box-shadow: var(--shadow-active);
     pointer-events: none;
     z-index: -1;
-    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), width 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 110ms ease;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 110ms ease;
     will-change: transform;
   }
 
@@ -1246,10 +1396,12 @@ p {
     transition: none;
   }
 
-  .sidebar-pill-nav .nav-link[aria-current="page"] {
+  .sidebar-pill-nav .nav-link[aria-current="page"],
+  .sidebar-pill-nav .nav-link[aria-current="page"]:hover {
     background: transparent;
     border-color: transparent;
     box-shadow: none;
+    color: var(--nav-active-text);
   }
 
   /* Responsive stacked transaction table inside @layer components so Tailwind .text-right wins */
@@ -1267,9 +1419,15 @@ p {
     font-size: 0.84rem;
   }
 
-  /* Harmonize nested canvas boxes inside frosted glass cards across all 13 features */
+  /* Crisp legible inner data surfaces inside frosted glass cards (no nested blur or clay puffiness) */
   .surface-card .bg-\[var\(--bg-canvas\)\] {
-    background-color: color-mix(in oklab, var(--bg-subtle) 65%, transparent);
+    background-color: rgba(255, 255, 255, 0.68);
+    border-color: rgba(13, 92, 99, 0.10);
+  }
+
+  :root[data-theme="dark"] .surface-card .bg-\[var\(--bg-canvas\)\] {
+    background-color: rgba(9, 19, 15, 0.52);
+    border-color: rgba(255, 255, 255, 0.08);
   }
 
   .tx-table thead {
@@ -1363,8 +1521,9 @@ dialog.modal-dialog[open] {
   inset: auto;
   color: inherit;
   background: var(--glass-overlay-bg);
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-float), var(--glass-highlight);
 }
 
@@ -1419,7 +1578,7 @@ dialog.sheet-dialog[open] {
 
 /* Container query stacked cards on narrow containers */
 
-@container (width < 640px) {
+@container (width < 780px) {
   .tx-table-wrap .tx-table,
   .tx-table-wrap .tx-table thead,
   .tx-table-wrap .tx-table tbody,
@@ -1738,7 +1897,7 @@ dialog.sheet-dialog[open] {
   }
 }
 
-/* Compositor-safe liquid entrance keyframes (start at opacity 0 with crisp short travel) */
+/* Compositor-safe liquid entrance keyframes (end at transform: none so glass cards never get trapped in a permanent transform layer) */
 @keyframes kaskuPopDown {
   from {
     opacity: 0;
@@ -1746,7 +1905,7 @@ dialog.sheet-dialog[open] {
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -1757,7 +1916,7 @@ dialog.sheet-dialog[open] {
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -1768,29 +1927,49 @@ dialog.sheet-dialog[open] {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 @keyframes kaskuPageIn {
   from {
     opacity: 0;
-    transform: translateY(5px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 @keyframes kaskuToastIn {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.985);
+    transform: translate3d(0, 8px, 0) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
+  }
+}
+
+@keyframes kaskuToastOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(12px, -4px, 0) scale(0.96);
+  }
+}
+
+@keyframes kaskuToastProgress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
   }
 }
 
@@ -1801,7 +1980,29 @@ dialog.sheet-dialog[open] {
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: none;
+  }
+}
+
+@keyframes kaskuSlideNext {
+  from {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes kaskuSlidePrev {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -1812,7 +2013,7 @@ dialog.sheet-dialog[open] {
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -1936,42 +2137,64 @@ dialog.sheet-dialog[open] {
 
 @media (prefers-reduced-motion: no-preference) {
   .kasku-popover-enter {
-    animation: kaskuPopDown 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuPopDown 140ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
     transform-origin: top center;
   }
 
   .kasku-popover-up {
-    animation: kaskuPopUp 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuPopUp 140ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
     transform-origin: bottom center;
   }
 
   .kasku-drawer-enter {
-    animation: kaskuDrawerIn 130ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuDrawerIn 150ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   .kasku-side-drawer-enter {
-    animation: kaskuSideDrawerIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: kaskuSideDrawerIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
     will-change: transform;
   }
 
   .kasku-page-enter {
-    animation: kaskuPageIn 125ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuPageIn 190ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   .kasku-toast-enter {
-    animation: kaskuToastIn 130ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuToastIn 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .kasku-toast-exit {
+    animation: kaskuToastOut 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    pointer-events: none;
+  }
+
+  .kasku-toast-progress {
+    transform-origin: left center;
+    animation: kaskuToastProgress linear forwards;
   }
 
   .kasku-step-enter {
-    animation: kaskuStepIn 125ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuStepIn 150ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   .kasku-tab-enter {
-    animation: kaskuPageIn 125ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuPageIn 190ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .kasku-slide-next {
+    animation: kaskuSlideNext 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .kasku-slide-prev {
+    animation: kaskuSlidePrev 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .kasku-v3-fade-up {
+    animation: kaskuPageIn 190ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   .kasku-msg-enter {
-    animation: kaskuMsgIn 125ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: kaskuMsgIn 140ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   .kasku-bar-rise {
@@ -2136,6 +2359,39 @@ dialog.sheet-dialog[open] {
   }
 }
 
+@keyframes kaskuFieldErrorIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(-4px, -5px, 0);
+  }
+  45% {
+    opacity: 1;
+    transform: translate3d(3px, 0, 0);
+  }
+  75% {
+    transform: translate3d(-1.5px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes kaskuInputShake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  22% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  48% {
+    transform: translate3d(4px, 0, 0);
+  }
+  74% {
+    transform: translate3d(-2px, 0, 0);
+  }
+}
+
 @keyframes kaskuAmbientOrbit {
   from {
     transform: translate3d(-50%, -50%, 0) rotate(0deg);
@@ -2164,19 +2420,33 @@ dialog.sheet-dialog[open] {
   max-height: 1800px;
   transform: translate3d(-50%, -50%, 0);
   background:
-    radial-gradient(circle 34% at 72% 24%, rgba(167, 243, 208, 0.30) 0%, transparent 70%),
-    radial-gradient(circle 32% at 24% 74%, rgba(253, 230, 138, 0.24) 0%, transparent 70%),
-    radial-gradient(circle 28% at 84% 76%, rgba(186, 230, 253, 0.28) 0%, transparent 70%);
+    radial-gradient(circle 38% at 70% 22%, rgba(75, 214, 192, 0.38) 0%, transparent 70%),
+    radial-gradient(circle 34% at 22% 72%, rgba(181, 156, 249, 0.28) 0%, transparent 70%),
+    radial-gradient(circle 32% at 84% 76%, rgba(105, 185, 248, 0.34) 0%, transparent 70%),
+    radial-gradient(circle 28% at 32% 28%, rgba(199, 238, 79, 0.22) 0%, transparent 68%);
 }
 
 :root[data-theme="dark"] .kasku-ambient-orbit {
   background:
-    radial-gradient(circle 34% at 72% 26%, rgba(79, 209, 155, 0.16) 0%, transparent 70%),
-    radial-gradient(circle 32% at 26% 74%, rgba(199, 238, 79, 0.11) 0%, transparent 70%),
-    radial-gradient(circle 28% at 82% 76%, rgba(56, 189, 248, 0.12) 0%, transparent 70%);
+    radial-gradient(circle 36% at 72% 26%, rgba(48, 208, 134, 0.22) 0%, transparent 70%),
+    radial-gradient(circle 34% at 24% 72%, rgba(142, 155, 255, 0.14) 0%, transparent 70%),
+    radial-gradient(circle 30% at 82% 76%, rgba(56, 189, 248, 0.18) 0%, transparent 70%),
+    radial-gradient(circle 26% at 34% 28%, rgba(199, 238, 79, 0.14) 0%, transparent 68%);
+}
+
+:root:has(input:focus, textarea:focus, select:focus) .kasku-ambient-orbit {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .kasku-field-error,
+  [role="alert"]:not(.kasku-toast-enter):not(.kasku-toast-exit):not(.kasku-popover-enter) {
+    animation: kaskuFieldErrorIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .input-field[aria-invalid="true"],
+  input[aria-invalid="true"] {
+    animation: kaskuInputShake 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
   .kasku-ambient-orbit {
     animation: kaskuAmbientOrbit 46s linear infinite;
     will-change: transform;
@@ -2256,6 +2526,7 @@ dialog.sheet-dialog[open] {
 :root[data-perf="low"] .kasku-mascot-bob,
 :root[data-perf="low"] .kasku-mascot-blink,
 :root[data-perf="low"] .kasku-shimmer-bar,
+:root[data-perf="low"] .kasku-toast-progress,
 :root[data-perf="low"] .kasku-ambient-orbit,
 :root[data-perf="low"] .kasku-stage-float {
   animation: none !important;
@@ -2278,6 +2549,11 @@ dialog.sheet-dialog[open] {
 :root[data-perf="low"] .kasku-popover-up,
 :root[data-perf="low"] .kasku-msg-enter {
   animation-duration: 95ms !important;
+}
+
+:root[data-perf="low"] .kasku-slide-next,
+:root[data-perf="low"] .kasku-slide-prev {
+  animation-duration: 120ms !important;
 }
 
 :root[data-perf="low"] .kasku-side-drawer-enter {
@@ -2332,8 +2608,12 @@ dialog.sheet-dialog[open] {
   .kasku-side-drawer-enter,
   .kasku-page-enter,
   .kasku-toast-enter,
+  .kasku-toast-exit,
+  .kasku-toast-progress,
   .kasku-step-enter,
   .kasku-tab-enter,
+  .kasku-slide-next,
+  .kasku-slide-prev,
   .kasku-msg-enter,
   .kasku-bar-rise,
   .kasku-bar-drop,
@@ -2391,6 +2671,15 @@ dialog.sheet-dialog[open] {
   will-change: transform, opacity;
 }
 
+.kasku-hero-card-inner {
+  transition:
+    transform 165ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 165ms ease,
+    border-color 165ms ease,
+    box-shadow 165ms ease;
+  will-change: transform;
+}
+
 .kasku-lp-reveal {
   opacity: 0;
   transform: translate3d(0, 14px, 0);
@@ -2430,8 +2719,8 @@ dialog.sheet-dialog[open] {
   .kasku-lp-float-alt,
   .kasku-lp-deck-card,
   .kasku-lp-reveal,
-  .kasku-lp-orbit-a,
-  .kasku-lp-orbit-b {
+  .kasku-lp-orbit-card-a,
+  .kasku-lp-orbit-card-b {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
@@ -2440,157 +2729,111 @@ dialog.sheet-dialog[open] {
   }
 }
 
-/* Smooth counter-phased orbital motion for #daftar showcase cards */
-@keyframes kaskuLpOrbitA {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(-3deg);
+/* Silky circular orbital motion keeping cards upright (compositor-only) */
+@keyframes kaskuOrbitPathA {
+  from {
+    transform: rotate(0deg) translate3d(13px, 0, 0) rotate(0deg);
   }
-  25% {
-    transform: translate3d(10px, -8px, 0) rotate(-1.5deg);
-  }
-  50% {
-    transform: translate3d(2px, -14px, 0) rotate(-3.5deg);
-  }
-  75% {
-    transform: translate3d(-10px, -5px, 0) rotate(-4.5deg);
+  to {
+    transform: rotate(360deg) translate3d(13px, 0, 0) rotate(-360deg);
   }
 }
 
-@keyframes kaskuLpOrbitB {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(2.5deg);
+@keyframes kaskuOrbitPathB {
+  from {
+    transform: rotate(180deg) translate3d(14px, 0, 0) rotate(-180deg);
   }
-  25% {
-    transform: translate3d(-10px, 7px, 0) rotate(1deg);
-  }
-  50% {
-    transform: translate3d(-2px, 13px, 0) rotate(3deg);
-  }
-  75% {
-    transform: translate3d(10px, 5px, 0) rotate(4deg);
+  to {
+    transform: rotate(-180deg) translate3d(14px, 0, 0) rotate(180deg);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .kasku-lp-orbit-a {
-    animation: kaskuLpOrbitA 9.5s ease-in-out infinite;
+  .kasku-lp-orbit-card-a {
+    animation: kaskuOrbitPathA 9s linear infinite;
     will-change: transform;
   }
-  .kasku-lp-orbit-b {
-    animation: kaskuLpOrbitB 10.5s ease-in-out infinite;
+  .kasku-lp-orbit-card-b {
+    animation: kaskuOrbitPathB 11s linear infinite;
     will-change: transform;
   }
-  .kasku-lp-orbit-stage:hover .kasku-lp-orbit-a,
-  .kasku-lp-orbit-stage:hover .kasku-lp-orbit-b {
+  .kasku-lp-orbit-stage[data-paused="true"] .kasku-lp-orbit-card-a,
+  .kasku-lp-orbit-stage[data-paused="true"] .kasku-lp-orbit-card-b {
     animation-play-state: paused;
   }
 }
 
-:root[data-perf="low"] .kasku-lp-orbit-a,
-:root[data-perf="low"] .kasku-lp-orbit-b {
-  animation: none !important;
-  will-change: auto;
-}
-
-/* Continuous seamless Landing Page surface synced with Fynn + Nixtio + Glass */
+/* Continuous seamless Alif Glassmorphism Landing Page surface (zero broken section seams) */
 .kasku-lp-main {
-  background: #F3F7F5;
+  background:
+    linear-gradient(180deg, #E0F0EE 0px, rgba(224, 240, 238, 0) 260px),
+    radial-gradient(ellipse 68% 42% at 10% 16%, rgba(75, 214, 192, 0.28) 0%, transparent 66%),
+    radial-gradient(ellipse 62% 40% at 92% 28%, rgba(105, 185, 248, 0.28) 0%, transparent 66%),
+    radial-gradient(ellipse 60% 42% at 12% 56%, rgba(181, 156, 249, 0.22) 0%, transparent 68%),
+    radial-gradient(ellipse 66% 42% at 88% 78%, rgba(124, 232, 181, 0.30) 0%, transparent 68%),
+    radial-gradient(ellipse 56% 36% at 50% 96%, rgba(199, 238, 79, 0.16) 0%, transparent 68%),
+    #E0F0EE;
 }
 
 :root[data-theme="dark"] .kasku-lp-main {
-  background: #09110D;
+  background:
+    linear-gradient(180deg, #07110D 0px, rgba(7, 17, 13, 0) 240px),
+    radial-gradient(ellipse 68% 44% at 10% 14%, rgba(48, 208, 134, 0.17) 0%, transparent 66%),
+    radial-gradient(ellipse 62% 40% at 92% 28%, rgba(56, 189, 248, 0.14) 0%, transparent 66%),
+    radial-gradient(ellipse 60% 42% at 12% 56%, rgba(142, 155, 255, 0.10) 0%, transparent 68%),
+    radial-gradient(ellipse 66% 42% at 88% 78%, rgba(199, 238, 79, 0.11) 0%, transparent 68%),
+    radial-gradient(ellipse 56% 36% at 50% 96%, rgba(48, 208, 134, 0.12) 0%, transparent 68%),
+    #07110D;
 }
 
 .kasku-lp-band {
   position: relative;
 }
 
-.kasku-lp-band-a {
-  background:
-    radial-gradient(ellipse 68% 64% at 88% 28%, rgba(186, 230, 253, 0.36) 0%, transparent 72%),
-    radial-gradient(ellipse 60% 58% at 10% 72%, rgba(167, 243, 208, 0.34) 0%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, rgba(235, 245, 241, 0.72) 24%, rgba(235, 245, 241, 0.72) 76%, transparent 100%);
-}
-
-:root[data-theme="dark"] .kasku-lp-band-a {
-  background:
-    radial-gradient(ellipse 68% 64% at 88% 28%, rgba(79, 209, 155, 0.14) 0%, transparent 72%),
-    radial-gradient(ellipse 60% 58% at 10% 72%, rgba(199, 238, 79, 0.09) 0%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, rgba(12, 22, 17, 0.72) 24%, rgba(12, 22, 17, 0.72) 76%, transparent 100%);
-}
-
-.kasku-lp-band-b {
-  background:
-    radial-gradient(ellipse 72% 56% at 50% 45%, rgba(253, 230, 138, 0.22) 0%, transparent 74%),
-    linear-gradient(180deg, transparent 0%, rgba(247, 251, 249, 0.75) 24%, rgba(247, 251, 249, 0.75) 76%, transparent 100%);
-}
-
-:root[data-theme="dark"] .kasku-lp-band-b {
-  background:
-    radial-gradient(ellipse 72% 56% at 50% 45%, rgba(56, 189, 248, 0.09) 0%, transparent 74%),
-    linear-gradient(180deg, transparent 0%, rgba(11, 20, 16, 0.68) 24%, rgba(11, 20, 16, 0.68) 76%, transparent 100%);
-}
-
-.kasku-lp-band-c {
-  background:
-    radial-gradient(ellipse 64% 62% at 12% 35%, rgba(199, 238, 79, 0.16) 0%, transparent 72%),
-    radial-gradient(ellipse 66% 62% at 90% 68%, rgba(167, 243, 208, 0.34) 0%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, rgba(232, 244, 239, 0.78) 24%, rgba(232, 244, 239, 0.78) 76%, transparent 100%);
-}
-
-:root[data-theme="dark"] .kasku-lp-band-c {
-  background:
-    radial-gradient(ellipse 64% 62% at 12% 35%, rgba(199, 238, 79, 0.10) 0%, transparent 72%),
-    radial-gradient(ellipse 66% 62% at 90% 68%, rgba(79, 209, 155, 0.14) 0%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, rgba(10, 20, 15, 0.78) 24%, rgba(10, 20, 15, 0.78) 76%, transparent 100%);
-}
-
-.kasku-lp-band-d {
-  background:
-    radial-gradient(ellipse 62% 56% at 18% 24%, rgba(186, 230, 253, 0.30) 0%, transparent 72%),
-    radial-gradient(ellipse 64% 58% at 84% 72%, rgba(253, 230, 138, 0.24) 0%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, rgba(238, 246, 243, 0.72) 24%, rgba(238, 246, 243, 0.58) 78%, transparent 100%);
-}
-
+.kasku-lp-band-a,
+.kasku-lp-band-b,
+.kasku-lp-band-c,
+.kasku-lp-band-d,
+:root[data-theme="dark"] .kasku-lp-band-a,
+:root[data-theme="dark"] .kasku-lp-band-b,
+:root[data-theme="dark"] .kasku-lp-band-c,
 :root[data-theme="dark"] .kasku-lp-band-d {
-  background:
-    radial-gradient(ellipse 62% 56% at 18% 24%, rgba(142, 155, 255, 0.08) 0%, transparent 72%),
-    radial-gradient(ellipse 64% 58% at 84% 72%, rgba(79, 209, 155, 0.11) 0%, transparent 72%),
-    linear-gradient(180deg, transparent 0%, rgba(10, 18, 14, 0.72) 24%, rgba(10, 18, 14, 0.55) 78%, transparent 100%);
+  background: transparent !important;
 }
 
-.kasku-lp-footer {
-  background: linear-gradient(180deg, transparent 0%, rgba(167, 243, 208, 0.16) 100%), #F3F7F5;
-}
-
+.kasku-lp-footer,
 :root[data-theme="dark"] .kasku-lp-footer {
-  background: linear-gradient(180deg, transparent 0%, rgba(6, 12, 9, 0.92) 100%), #09110D;
+  background: transparent;
 }
 
 .kasku-lp-card {
   background: var(--glass-bg);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
   border: 1px solid var(--glass-border-outer);
   box-shadow: var(--shadow-card), var(--glass-highlight);
 }
 
 :root[data-theme="dark"] .kasku-lp-card {
   background: var(--glass-bg);
+  border-width: 1px;
   border-color: var(--glass-border-outer);
   box-shadow: var(--shadow-card), var(--glass-highlight);
 }
 
 .kasku-lp-card-tinted {
-  background: color-mix(in oklab, var(--bg-subtle) 78%, transparent);
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
   border: 1px solid var(--glass-border-outer);
-  box-shadow: 0 4px 18px rgba(10, 38, 30, 0.045);
+  box-shadow: var(--shadow-card), var(--glass-highlight);
 }
 
 :root[data-theme="dark"] .kasku-lp-card-tinted {
-  background: rgba(18, 31, 25, 0.76);
-  border-color: rgba(199, 238, 79, 0.12);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34), var(--glass-highlight);
+  background: var(--glass-bg);
+  border-width: 1px;
+  border-color: var(--glass-border-outer);
+  box-shadow: var(--shadow-card), var(--glass-highlight);
 }
 
 .kasku-lp-subtile {

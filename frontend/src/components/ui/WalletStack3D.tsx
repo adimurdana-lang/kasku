@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type TouchEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type TouchEvent } from 'react'
 import { ChevronRight, Layers, LayoutGrid, Percent, ShieldCheck } from 'lucide-react'
 import type { Account } from '../../types'
 import { formatMoney, localizeAccountName, localizeAccountType } from '../../lib/format'
 import { usePreferences } from '../../lib/preferences'
 import { KasKuLogo } from '../KasKuLogo'
 import { TiltCard3D } from './TiltCard3D'
+import { AnimatedMoney } from './AnimatedMoney'
 
 export function EmvChipSvg({ tone = 'gold' }: { tone?: 'gold' | 'silver' | 'emerald' }) {
-  const gradId = `emv-${tone}`
+  const reactId = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const gradId = `emv-${tone}-${reactId}`
   const stops =
     tone === 'gold'
-      ? ['#F6E2A1', '#D9B15F', '#A37A2D']
+      ? ['#F8E6A8', '#DFB75E', '#A87C28']
       : tone === 'emerald'
       ? ['#B9F6D0', '#30D086', '#15804D']
       : ['#F1F5F9', '#CBD5E1', '#64748B']
@@ -75,20 +77,28 @@ export function VaultCard3D({
         )
       : bi('Tidak ada cicilan PayLater aktif bulan ini.', 'No active PayLater installments this month.')
   return (
+    <div
+      onClick={onClick}
+      className="cursor-pointer"
+    >
     <TiltCard3D maxTilt={7} className="rounded-[22px] pt-2.5" wrapClassName="pt-2">
       {/* Recessed physical emerald card layer peeking out behind obsidian card */}
       <span aria-hidden="true" className="kasku-vault-back" />
 
       <button
         type="button"
-        onClick={onClick}
-        className="w-full relative text-left card-obsidian kasku-card-spring kasku-card-sheen rounded-[22px] p-5 sm:p-6 flex flex-col justify-between gap-5 cursor-pointer border border-[#C7EE4F]/22 [transform-style:preserve-3d]"
+        onClick={(e) => {
+          e.stopPropagation()
+          onClick()
+        }}
+        aria-label={bi('Buka Pos & Dompet dari KasKu Vault', 'Open Envelopes & Wallets from KasKu Vault')}
+        className="w-full relative z-10 text-left card-obsidian kasku-card-sheen rounded-[22px] p-5 sm:p-6 flex flex-col justify-between gap-5 cursor-pointer border border-[#C7EE4F]/22"
         style={{
           background:
             'radial-gradient(ellipse 68% 72% at 92% 100%, rgba(199, 238, 79, 0.24) 0%, transparent 66%), radial-gradient(ellipse 52% 48% at 14% 0%, rgba(79, 209, 155, 0.22) 0%, transparent 68%), linear-gradient(155deg, #12241C 0%, #09120D 100%)',
         }}
       >
-        <div className="kasku-3d-z2 flex items-center justify-between gap-2 relative z-10">
+        <div className="kasku-3d-z2 pointer-events-none flex items-center justify-between gap-2 relative z-10">
           <div className="flex items-center gap-2.5">
             <KasKuLogo size={28} />
             <span className="text-[13px] font-bold text-white/95 tracking-[-0.01em]">
@@ -107,7 +117,7 @@ export function VaultCard3D({
           </span>
         </div>
 
-        <div className="kasku-3d-z1 flex items-center justify-between gap-3 relative z-10">
+        <div className="kasku-3d-z1 pointer-events-none flex items-center justify-between gap-3 relative z-10">
           <div className="flex items-center gap-2.5">
             <EmvChipSvg tone="gold" />
             <ContactlessSvg />
@@ -117,16 +127,16 @@ export function VaultCard3D({
           </span>
         </div>
 
-        <div className="kasku-3d-z3 relative z-10 pl-3 sm:pl-4">
+        <div className="kasku-3d-z3 pointer-events-none relative z-10 pl-3 sm:pl-4">
           <div className="text-[11.5px] text-white/65">
             {bi(`Kas cair di ${activeAccountsCount} dompet aktif`, `Liquid cash across ${activeAccountsCount} active wallet(s)`)}
           </div>
           <div className="text-[26px] sm:text-[28px] font-bold font-mono-num text-white tracking-[-0.03em] mt-1 money-val drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]">
-            {formatMoney(liquidCashMinor, currency, lang)}
+            <AnimatedMoney value={liquidCashMinor} format={(n) => formatMoney(n, currency, lang)} />
           </div>
         </div>
 
-        <div className="kasku-3d-z1 flex items-center justify-between gap-3 pt-3 border-t border-white/10 text-[12px] relative z-10">
+        <div className="kasku-3d-z1 pointer-events-none flex items-center justify-between gap-3 pt-3 border-t border-white/10 text-[12px] relative z-10">
           <span className="inline-flex items-center gap-1.5 text-white/80">
             <ShieldCheck size={14} className="text-[#30D086]" aria-hidden="true" />
             <span>
@@ -142,6 +152,7 @@ export function VaultCard3D({
         </div>
       </button>
     </TiltCard3D>
+    </div>
   )
 }
 

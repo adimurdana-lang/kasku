@@ -22,6 +22,9 @@ import {
 } from '../lib/format'
 import { usePreferences } from '../lib/preferences'
 import { KasKuMascot } from '../components/KasKuMascot'
+import { GlidingTabs } from '../components/ui/GlidingTabs'
+import { AnimatedMoney, AnimatedNumber } from '../components/ui/AnimatedMoney'
+import { useSlideDirection } from '../lib/useSlideDirection'
 
 interface Props {
   month: string
@@ -70,14 +73,9 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
     load()
   }, [load])
 
-  const tabs: { id: ReportTab; label: string }[] = [
-    { id: 'annual', label: bi('Tahunan & Kuartal', 'Annual & Quarterly') },
-    { id: 'inflation', label: bi('Inflasi Pribadi', 'Personal Inflation') },
-    { id: 'leaks', label: bi('Bocor Halus', 'Micro-Leaks') },
-    { id: 'subs', label: bi('Langganan & Kuartal', 'Subscriptions') },
-  ]
-  const tabIdx = Math.max(0, tabs.findIndex((t) => t.id === tab))
   const cur = data?.base_currency || baseCurrency
+  const reportTabIdx = tab === 'annual' ? 0 : tab === 'inflation' ? 1 : tab === 'leaks' ? 2 : 3
+  const reportSlideCls = useSlideDirection(reportTabIdx)
   const monthLabels = lang === 'en' ? MONTH_SHORT_EN : MONTH_SHORT_ID
 
   const hasAlert =
@@ -143,36 +141,23 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
         </div>
       </section>
 
-      {/* Responsive 4-tab bar: 2x2 grid on mobile, sliding pill on sm+ */}
-      <div data-tour="reports-tabs">
-        <div
-          role="tablist"
-          aria-label={bi('Kategori laporan', 'Report categories')}
-          className="seg-group relative rounded-[16px] sm:rounded-full grid grid-cols-2 gap-1 sm:gap-0 sm:inline-grid sm:grid-cols-4 w-full sm:w-auto p-[4px] sm:p-[3px]"
-        >
-          <span
-            aria-hidden="true"
-            className="hidden sm:block pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/4)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(17,18,22,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            style={{ transform: `translateX(${tabIdx * 100}%)` }}
-          />
-          {tabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              aria-pressed={tab === item.id}
-              onClick={() => setTab(item.id)}
-              className={`seg-btn relative z-10 rounded-[12px] sm:rounded-full sm:!bg-transparent sm:!shadow-none px-2.5 sm:px-4 text-[12px] sm:text-[0.76rem] truncate ${
-                tab === item.id
-                  ? 'bg-[var(--seg-active-bg)] !text-[var(--seg-active-text)] shadow-[0_2px_6px_rgba(17,18,22,0.16)]'
-                  : '!bg-transparent !shadow-none'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+      {/* Responsive gliding 4-tab bar with global Left/Right arrow support */}
+      <div className="flex items-start">
+        <GlidingTabs
+          dataTour="reports-tabs"
+          variant="finstack"
+          fullWidthMobile
+          enableArrowShortcut
+          ariaLabel={bi('Kategori laporan', 'Report categories')}
+          value={tab}
+          onChange={(id) => setTab(id)}
+          items={[
+            { id: 'annual', label: bi('Tahunan & Kuartal', 'Annual & Quarterly'), shortLabel: bi('Tahunan', 'Annual') },
+            { id: 'inflation', label: bi('Inflasi Pribadi', 'Inflation'), shortLabel: bi('Inflasi', 'Inflation') },
+            { id: 'leaks', label: bi('Bocor Halus', 'Micro-Leaks'), shortLabel: bi('Bocor', 'Leaks') },
+            { id: 'subs', label: bi('Langganan', 'Subscriptions'), shortLabel: bi('Rutin', 'Bills') },
+          ]}
+        />
       </div>
 
       {err && (
@@ -182,14 +167,28 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
       )}
 
       {loading && !data ? (
-        <div className="surface-card p-8 text-center text-sm text-[var(--ink-muted)]">
-          {bi('Memuat laporan...', 'Loading report...')}
+        <div className="flex flex-col gap-5" aria-busy="true" aria-label={bi('Memuat laporan...', 'Loading report...')}>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[0, 1, 2, 3].map((k) => (
+              <div key={k} className="surface-card p-5 flex flex-col gap-2.5">
+                <div className="kasku-skeleton h-3.5 w-24 rounded-full" />
+                <div className="kasku-skeleton h-7 w-32 rounded-[10px]" />
+              </div>
+            ))}
+          </div>
+          <div className="surface-card p-6 flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="kasku-skeleton h-5 w-48 rounded-full" />
+              <div className="kasku-skeleton h-8 w-28 rounded-full" />
+            </div>
+            <div className="kasku-skeleton h-[220px] w-full rounded-[16px]" />
+          </div>
         </div>
       ) : data ? (
         <>
           {/* TAB 1: ANNUAL & QUARTERLY */}
           {tab === 'annual' && (
-            <div key="annual" className="kasku-tab-enter flex flex-col gap-5">
+            <div key="annual" className={`${reportSlideCls} flex flex-col gap-5`}>
               {/* 4 Annual KPIs */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="card-finstack-mint p-5">
@@ -198,7 +197,7 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
                     title={formatMoney(data.annual.income_minor, cur, lang)}
                     className="text-[18px] xl:text-[20px] font-bold font-mono-num text-[var(--pos-text)] mt-1 whitespace-nowrap money-val"
                   >
-                    {formatMoney(data.annual.income_minor, cur, lang)}
+                    <AnimatedMoney value={data.annual.income_minor} format={(n) => formatMoney(n, cur, lang)} />
                   </div>
                 </div>
                 <div className="card-finstack-rose p-5">
@@ -207,7 +206,7 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
                     title={formatMoney(data.annual.expense_minor, cur, lang)}
                     className="text-[18px] xl:text-[20px] font-bold font-mono-num text-[var(--ink-primary)] mt-1 whitespace-nowrap money-val"
                   >
-                    {formatMoney(data.annual.expense_minor, cur, lang)}
+                    <AnimatedMoney value={data.annual.expense_minor} format={(n) => formatMoney(n, cur, lang)} />
                   </div>
                 </div>
                 <div className="surface-card p-5">
@@ -216,13 +215,13 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
                     title={formatMoney(data.annual.net_savings_minor, cur, lang)}
                     className={`text-[18px] xl:text-[20px] font-semibold font-mono-num mt-1 whitespace-nowrap money-val ${data.annual.net_savings_minor < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--accent-primary)]'}`}
                   >
-                    {formatMoney(data.annual.net_savings_minor, cur, lang)}
+                    <AnimatedMoney value={data.annual.net_savings_minor} format={(n) => formatMoney(n, cur, lang)} />
                   </div>
                 </div>
                 <div className="surface-card p-5">
                   <div className="text-xs text-[var(--ink-muted)]">{bi('Rasio Tabungan', 'Savings Rate')}</div>
                   <div className={`text-[18px] xl:text-[20px] font-semibold font-mono-num mt-1 ${data.annual.savings_rate_pct >= 20 ? 'text-[var(--pos-text)]' : data.annual.savings_rate_pct < 0 ? 'text-[var(--neg-text)]' : 'text-[var(--ink-primary)]'}`}>
-                    {data.annual.savings_rate_pct.toFixed(1)}%
+                    <AnimatedNumber value={data.annual.savings_rate_pct} decimals={1} suffix="%" />
                   </div>
                 </div>
               </div>
@@ -249,29 +248,17 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
                     </div>
                   </div>
 
-                  <div className="seg-group relative rounded-full grid grid-cols-2 p-[3px]" role="group" aria-label={bi('Mode grafik tahunan', 'Annual chart mode')}>
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/2)] rounded-full bg-[var(--seg-active-bg)] shadow-[0_2px_6px_rgba(14,15,18,0.16)] transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                      style={{ transform: `translateX(${chartMode === 'bars' ? 0 : 100}%)` }}
-                    />
-                    <button
-                      type="button"
-                      aria-pressed={chartMode === 'bars'}
-                      onClick={() => setChartMode('bars')}
-                      className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-3 ${chartMode === 'bars' ? '!text-[var(--seg-active-text)]' : ''}`}
-                    >
-                      {bi('Batang', 'Bars')}
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={chartMode === 'curve'}
-                      onClick={() => setChartMode('curve')}
-                      className={`seg-btn relative z-10 rounded-full !bg-transparent !shadow-none px-3 ${chartMode === 'curve' ? '!text-[var(--seg-active-text)]' : ''}`}
-                    >
-                      {bi('Kurva', 'Curve')}
-                    </button>
-                  </div>
+                  <GlidingTabs
+                    variant="seg"
+                    roleMode="group"
+                    ariaLabel={bi('Mode grafik tahunan', 'Annual chart mode')}
+                    value={chartMode}
+                    onChange={(id) => setChartMode(id)}
+                    items={[
+                      { id: 'bars', label: bi('Batang', 'Bars') },
+                      { id: 'curve', label: bi('Kurva', 'Curve') },
+                    ]}
+                  />
                 </div>
 
                 {(() => {
@@ -624,7 +611,7 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
 
           {/* TAB 2: PERSONAL INFLATION */}
           {tab === 'inflation' && (
-            <div key="inflation" className="kasku-tab-enter flex flex-col gap-5">
+            <div key="inflation" className={`${reportSlideCls} flex flex-col gap-5`}>
               <section className="surface-card p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-start gap-3">
                   <span className={`w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0 ${data.inflation.overall_pct > 5 ? 'bg-[var(--neg-bg)] text-[var(--neg-bar)]' : 'bg-[var(--pos-bg)] text-[var(--pos-bar)]'}`}>
@@ -702,7 +689,7 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
 
           {/* TAB 3: MICRO-LEAKS */}
           {tab === 'leaks' && (
-            <div key="leaks" className="kasku-tab-enter flex flex-col gap-5">
+            <div key="leaks" className={`${reportSlideCls} flex flex-col gap-5`}>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="surface-card p-5">
                   <div className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5">
@@ -775,7 +762,7 @@ export function ReportsPage({ month, baseCurrency, onNavigate }: Props) {
 
           {/* TAB 4: SUBSCRIPTIONS, QUARTERLY & TRIALS */}
           {tab === 'subs' && (
-            <div key="subs" className="kasku-tab-enter flex flex-col gap-5">
+            <div key="subs" className={`${reportSlideCls} flex flex-col gap-5`}>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="surface-card p-5">
                   <div className="text-xs text-[var(--ink-muted)]">{bi('Beban Bulanan', 'Monthly Load')}</div>
