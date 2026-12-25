@@ -20,7 +20,7 @@ serve(
   },
   (info) => {
     console.log(
-      `KasKu v2.0 API running on http://${info.address}:${info.port} (DB: ${dbUrl.startsWith('file:') ? dbUrl : 'Turso Cloud'})`,
+      `KasKu v1.2.1 API running on http://${info.address}:${info.port} (DB: ${dbUrl.startsWith('file:') ? dbUrl : 'Turso Cloud'})`,
     )
   },
 )

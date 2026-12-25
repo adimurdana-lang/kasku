@@ -4,7 +4,7 @@
 
 **Pencatat Keuangan Pribadi Berbasis Perilaku dengan Sistem 4 Amplop & Asisten Gemini AI**
 
-[![Version](https://img.shields.io/badge/Version-3.0.0-2563EB)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-1.2.1-2563EB)](CHANGELOG.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Hono](https://img.shields.io/badge/Hono-4-E36002?logo=hono&logoColor=white)](https://hono.dev/)
@@ -22,7 +22,7 @@ Aplikasi web multi-user dan multi-mata uang untuk mengatur uang tanpa harus menc
 
 ## Daftar Isi
 
-- [Yang Baru di v3.0](#yang-baru-di-v30)
+- [Yang Baru di v1.2](#yang-baru-di-v12)
 - [Fitur Utama](#fitur-utama)
 - [Arsitektur Sistem](#arsitektur-sistem)
 - [Keamanan & Privasi](#keamanan--privasi)
@@ -36,20 +36,22 @@ Aplikasi web multi-user dan multi-mata uang untuk mengatur uang tanpa harus menc
 
 ---
 
-## Yang Baru di v3.0
+## Yang Baru di v1.2
 
 | Pembaruan | Ringkasan |
 |---|---|
-| **iOS Glassmorphism (Light & Dark)** | Tampilan kaca translusen selektif dengan border `1px` specular, header/overlay frosted, dan kontras jernih di Mode Terang & Gelap. |
+| **Optimisasi Performa (`v1.2.1`)** | Agregasi `GET /api/bootstrap` (11 request awal jadi 1, cache sesi `WeakMap` per-request), code-splitting `React.lazy` + vendor chunking (entry JS `1.135 KB` -> `108,94 kB`), serta lazy-fetch `/api/rates` & `/api/summary/insights`. |
+| **Perbaikan Ikon Mobile (`v1.2.1`)** | Menyeragamkan ukuran ikon tab `Keamanan` di layar HP (`360px` sampai `390px`) lewat `flex-shrink: 0` dan proporsi `flex-auto` di `GlidingTabs`. |
+| **Glassmorphism (Light & Dark)** | Tampilan kaca translusen selektif dengan border `1px` specular, header/overlay frosted, dan Dark Mode Obsidian Emerald-Cyan. |
 | **Motion halus & responsif** | `GlidingTabs` meluncur mulus, transisi geser berarah antar tab, animasi angka (`AnimatedMoney`), animasi error field + getar mikro input, dan toast dengan bilah progres. |
-| **Landing Page v3** | Kartu vault 3D interaktif (`HeroVault3D`), grafik arus kas asli aplikasi, simulasi cek beli AI, pratinjau dompet, serta kartu `Total Saldo` & `Cicilan PayLater` yang mengorbit melingkar (dengan tombol Jeda/Putar). |
+| **Landing Page modern** | Kartu vault 3D interaktif (`HeroVault3D`), grafik arus kas asli aplikasi, simulasi cek beli AI, pratinjau dompet, serta kartu `Total Saldo` & `Cicilan PayLater` yang mengorbit melingkar (dengan tombol Jeda/Putar). |
 | **Demo Sandbox 1-klik** | Langsung coba dari landing page dengan dataset positif 6 bulan yang terrekonsiliasi, sesi terisolasi otomatis tereset saat logout, dan kuota 3 prompt AI. |
 | **Lab Praktik & Manual Book interaktif** | 8 studi kasus nyata di `/learn`, simulator bagi uang (`Bulanan \| Bonus \| Custom %`), alat uji belanja, mini-preview Manual Book, stepper 3 langkah buram, dan pencarian cepat `/`. |
-| **Hub mobile 13 fitur** | Navigasi bawah ringkas, drawer responsif, dan bottom sheet nyaman di layar kecil (`360px` sampai `390px`). |
+| **Navigasi mobile dock langsung** | Navigasi bawah ringkas langsung ke section (`Home`, `Keuangan`, `+`, `Rencana`, `Alat`) dan tab pill atas yang seragam di layar kecil (`360px` sampai `390px`). |
 | **Simulasi PayLater & Cicilan baru** | Bahasa ramah QRIS/PayLater dan dropdown `Biaya admin / penanganan` yang bersih dengan opsi nominal manual. |
 | **Navigasi, AI, & bahasa end-user** | Sub-URL `/overview/*`, jam zona waktu (`WIB`/`WITA`/`WIT`), login username atau email, pintasan keyboard global (`Ctrl+K`, `/`, `Shift+/`, panah, `Esc`), guardrail AI khusus keuangan, serta penghapusan istilah teknis dari UI pengguna. |
 
-Riwayat lengkap rilis v2.1 dan v2.0 ada di [CHANGELOG.md](CHANGELOG.md).
+Riwayat lengkap rilis v1.1 dan v1.0 ada di [CHANGELOG.md](CHANGELOG.md).
 
 ---
 

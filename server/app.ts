@@ -211,7 +211,7 @@ export function createApp(opts: CreateAppOptions = {}) {
     c.json({
       ok: true,
       service: 'kasku-api',
-      version: '3.0.0',
+      version: '1.2.1',
       runtime: 'vercel-hono-turso',
     }),
   )

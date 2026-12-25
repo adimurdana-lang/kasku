@@ -546,6 +546,13 @@ p {
     transform: scale(0.97);
   }
 
+  .finstack-tab-pill > svg,
+  .finstack-tab-pill .tab-icon,
+  .seg-btn > svg,
+  .seg-btn .tab-icon {
+    flex-shrink: 0;
+  }
+
   .finstack-tab-strip-gliding {
     position: relative;
     isolation: isolate;

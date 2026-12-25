@@ -220,10 +220,10 @@ export function GlidingTabs<T extends string>({
         const selected = value === item.id
         const btnCls = isFinstack
           ? `finstack-tab-pill ${
-              fullWidthMobile ? 'max-sm:!flex-1 max-sm:!justify-center max-sm:!min-w-0 max-sm:!px-1.5 max-sm:!gap-1 max-sm:!text-[11.5px]' : ''
+              fullWidthMobile ? 'max-sm:!flex-auto max-sm:!justify-center max-sm:!min-w-0 max-sm:!px-2 max-sm:!gap-1 max-sm:!text-[11.5px]' : ''
             } ${buttonClassName}`
           : `seg-btn relative z-[1] !bg-transparent !shadow-none !rounded-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
-              fullWidthMobile ? 'max-sm:!flex-1 max-sm:!min-w-0 max-sm:!px-2' : ''
+              fullWidthMobile ? 'max-sm:!flex-auto max-sm:!min-w-0 max-sm:!px-2' : ''
             } ${isCompact ? '!min-h-[30px] !px-2.5 !text-[11.5px]' : '!px-3'} ${
               selected ? '!text-[var(--seg-active-text)]' : ''
             } ${buttonClassName}`
@@ -242,7 +242,11 @@ export function GlidingTabs<T extends string>({
             onClick={(e) => onChange(item.id, e)}
             className={btnCls}
           >
-            {item.icon}
+            {item.icon && (
+              <span className="tab-icon shrink-0 inline-flex items-center justify-center">
+                {item.icon}
+              </span>
+            )}
             {item.shortLabel ? (
               <>
                 <span className="sm:hidden">{item.shortLabel}</span>

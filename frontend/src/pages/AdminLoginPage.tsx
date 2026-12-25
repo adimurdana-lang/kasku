@@ -112,7 +112,7 @@ export function AdminLoginPage({ onAdminAuth, onBackLanding }: Props) {
               <KasKuLogo size={32} />
               <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-white text-[11.5px] font-semibold">
                 <ShieldCheck size={14} aria-hidden="true" />
-                <span>{bi('Portal Admin v3.0', 'Admin Portal v3.0')}</span>
+                <span>{bi('Portal Admin v1.2.1', 'Admin Portal v1.2.1')}</span>
               </span>
             </div>
             <div>

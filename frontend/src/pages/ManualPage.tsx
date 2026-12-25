@@ -1002,7 +1002,7 @@ export function ManualPage({ isAdmin, onNavigate, onStartPageTour, onTryAiPrompt
                   {bi('Manual Book KasKu', 'KasKu Manual Book')}
                 </h2>
                 <span className="text-[11px] font-bold font-mono-num px-2.5 py-0.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
-                  v3.0
+                  v1.2.1
                 </span>
               </div>
               <span className="text-[11.5px] font-mono-num font-semibold text-[var(--ink-secondary)]">
@@ -1012,8 +1012,8 @@ export function ManualPage({ isAdmin, onNavigate, onStartPageTour, onTryAiPrompt
 
             <p className="text-[13px] text-[var(--ink-secondary)] m-0 leading-relaxed">
               {bi(
-                'Panduan ringkas & interaktif semua fitur v3.0. Pilih bab di kiri untuk mencoba mini-simulasi atau mulai tur halaman langsung.',
-                'An interactive field guide for every v3.0 screen. Pick any chapter to test its mini-sandbox or launch its live tour.',
+                'Panduan ringkas & interaktif semua fitur v1.2.1. Pilih bab di kiri untuk mencoba mini-simulasi atau mulai tur halaman langsung.',
+                'An interactive field guide for every v1.2.1 screen. Pick any chapter to test its mini-sandbox or launch its live tour.',
               )}
             </p>
 

@@ -508,9 +508,9 @@ const TOUR_MOBILE_OVERRIDES: Partial<Record<PageRoute, TourStep[]>> = {
       titleId: 'Cari Menu di HP',
       titleEn: 'Search Mobile Guide',
       bodyId:
-        'Ketik kata kunci kayak bensin, bunga, CSV, atau PayLater buat langsung nemu bab panduan v2.1.',
+        'Ketik kata kunci kayak bensin, bunga, CSV, atau PayLater buat langsung nemu bab panduan KasKu.',
       bodyEn:
-        'Type a keyword like fuel, interest, CSV, or PayLater to jump straight to its v2.1 guide chapter.',
+        'Type a keyword like fuel, interest, CSV, or PayLater to jump straight to its guide chapter.',
     },
     {
       selector: '[data-tour="manual-grid"]',

@@ -76,7 +76,7 @@ async function registerUser(
   return { user: r.json.user, cookie: r.cookie! }
 }
 
-describe('KasKu v2.0 unit helpers', () => {
+describe('KasKu v1.x unit helpers', () => {
   it('verifies Argon2id hashing and rejects tampered passwords', () => {
     const h = hashPassword('KasKu#Pass1')
     expect(h.startsWith('$argon2id$') || h.startsWith('$scrypt$')).toBe(true)
@@ -120,12 +120,12 @@ describe('KasKu v2.0 unit helpers', () => {
   })
 })
 
-describe('KasKu v2.0 security, auth, Google OAuth & audit sync', () => {
+describe('KasKu v1.x security, auth, Google OAuth & audit sync', () => {
   it('sets security headers and enforces CSRF guards', async () => {
     const { app } = await makeTestApp()
     const h = await reqJson(app, 'GET', '/api/health')
     expect(h.status).toBe(200)
-    expect(h.json.version).toBe('3.0.0')
+    expect(h.json.version).toBe('1.2.1')
     expect(h.headers.get('x-content-type-options')).toBe('nosniff')
     expect(h.headers.get('x-frame-options')).toBe('DENY')
     expect(h.headers.get('referrer-policy')).toBe('same-origin')
@@ -507,7 +507,7 @@ describe('KasKu v2.0 security, auth, Google OAuth & audit sync', () => {
   })
 })
 
-describe('KasKu v2.0 core finance, multi-tenant isolation, backup & in-memory AI scan', () => {
+describe('KasKu v1.x core finance, multi-tenant isolation, backup & in-memory AI scan', () => {
   it('handles full finance lifecycle, IDOR isolation, insights, backup & receipt scan', async () => {
     const { app } = await makeTestApp()
     const a = await registerUser(app, 'Alice', 'alice@x.test', 'KasKu#Alice1')

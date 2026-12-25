@@ -252,15 +252,25 @@ export function AppShell({
   }, [route, finOpen, planOpen, sidebarOpen, activeHiddenInGroup, user.is_admin])
 
   useEffect(() => {
+    const html = document.documentElement
+    const body = document.body
+    const prevHtmlOverscroll = html.style.overscrollBehaviorY
+    const prevBodyOverscroll = body.style.overscrollBehaviorY
+    html.style.overscrollBehaviorY = 'none'
+    body.style.overscrollBehaviorY = 'none'
+    return () => {
+      html.style.overscrollBehaviorY = prevHtmlOverscroll
+      body.style.overscrollBehaviorY = prevBodyOverscroll
+    }
+  }, [])
+
+  useEffect(() => {
     const mainEl = mainRef.current
     let raf = 0
     const syncScroll = () => {
       raf = 0
-      const useWindow = window.innerWidth < 768
-      const top = useWindow ? window.scrollY : (mainEl?.scrollTop || 0)
-      const max = useWindow
-        ? Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
-        : Math.max(0, (mainEl?.scrollHeight || 0) - (mainEl?.clientHeight || 0))
+      const top = mainEl?.scrollTop || 0
+      const max = Math.max(0, (mainEl?.scrollHeight || 0) - (mainEl?.clientHeight || 0))
       const scrollable = max > 12
       const ratio = scrollable ? Math.min(1, Math.max(0, top / max)) : 0
       const pct = Math.round(ratio * 100)
@@ -463,7 +473,7 @@ export function AppShell({
 
   return (
     <div
-      className={`min-h-dvh md:h-dvh md:overflow-hidden flex flex-col md:flex-row ${
+      className={`h-dvh overflow-hidden overscroll-none flex flex-col md:flex-row relative ${
         privacyMode ? 'privacy-on' : ''
       }`}
       style={{ background: 'var(--bg-canvas-gradient)' }}
@@ -856,14 +866,14 @@ export function AppShell({
 
       {/* Main Panel — transparent over continuous unified mesh canvas */}
       <div
-        className="flex-1 min-w-0 md:h-full flex flex-col md:overflow-hidden relative"
+        className="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-hidden relative"
         style={{ background: 'transparent', contain: 'style' }}
       >
         <div aria-hidden="true" className="kasku-ambient-stage">
           <div className="kasku-ambient-orbit opacity-90" />
         </div>
         {/* Frosted glass Top Navbar with generous mobile outer breathing room */}
-        <header className="kasku-glass-chrome sticky top-0 z-20 shrink-0 bg-[var(--header-bg)] border-b border-[var(--glass-border-outer)] px-4 sm:px-7 pb-3.5 pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between gap-1.5 sm:gap-3 relative shadow-[var(--glass-highlight)]">
+        <header className="kasku-glass-chrome z-20 shrink-0 bg-[var(--header-bg)] border-b border-[var(--glass-border-outer)] px-4 sm:px-7 pb-3.5 pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between gap-1.5 sm:gap-3 relative shadow-[var(--glass-highlight)]">
           <div
             role={loadingData ? 'progressbar' : undefined}
             aria-hidden={!loadingData}
@@ -1166,12 +1176,12 @@ export function AppShell({
         )}
 
         {/* Scrollable Main Area — airy non-full-bleed mobile gutters (20px sides & top) */}
-        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 md:overflow-y-auto pb-44 md:pb-24 focus:outline-none relative z-10">
+        <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain pb-44 md:pb-24 focus:outline-none relative z-10">
           {/* Uniform Sticky Mobile Section Sub-Pill Strip (direct intra-section navigation, zero popup modal) */}
           {mobileSectionKey && (
             <div
               key={mobileSectionKey}
-              className="md:hidden sticky top-[calc(max(1rem,env(safe-area-inset-top))+56px)] z-[15] px-3 min-[390px]:px-5 pt-4 pb-1 flex items-center justify-center pointer-events-none"
+              className="md:hidden sticky top-0 z-[15] px-3 min-[390px]:px-5 pt-3 pb-1 flex items-center justify-center pointer-events-none"
             >
               <GlidingTabs
                 variant="finstack"
@@ -1254,7 +1264,7 @@ export function AppShell({
         </main>
 
         {/* Unified Responsive Bottom-Right Floating Utility Cluster: Scroll-to-Top (↑) + Guided Tour (?) + Floating AI */}
-        <div className="fixed right-5 bottom-[calc(94px+env(safe-area-inset-bottom,0px))] md:right-5 md:bottom-5 z-30 flex items-center gap-2">
+        <div className="absolute right-5 bottom-[calc(94px+env(safe-area-inset-bottom,0px))] md:right-5 md:bottom-5 z-30 flex items-center gap-2">
           {showScrollTop && (
             <button
               type="button"
@@ -1292,7 +1302,7 @@ export function AppShell({
       {/* Airy Non-Full-Bleed Frosted Pill Mobile Bottom Dock — Direct Section Navigation */}
       <nav
         aria-label={bi('Navigasi bawah', 'Bottom navigation')}
-        className="kasku-glass-chrome md:hidden fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-5 z-40 max-w-[420px] mx-auto rounded-[28px] bg-[var(--dock-bg)] border border-[var(--glass-border-outer)] shadow-[var(--shadow-float),var(--glass-highlight)] px-2 py-1.5 grid grid-cols-5 items-center gap-0.5"
+        className="kasku-glass-chrome md:hidden absolute bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-5 z-40 max-w-[420px] mx-auto rounded-[28px] bg-[var(--dock-bg)] border border-[var(--glass-border-outer)] shadow-[var(--shadow-float),var(--glass-highlight)] px-2 py-1.5 grid grid-cols-5 items-center gap-0.5"
       >
         {/* Slot 1: Home */}
         <button

@@ -764,7 +764,7 @@ export function LearnPage({
       </section>
 
       {/* Centered Gliding Finstack Tab Strip */}
-      <div className="flex items-center justify-center w-full sticky top-[calc(max(1rem,env(safe-area-inset-top))+60px)] md:top-3 z-[15] pointer-events-none">
+      <div className="flex items-center justify-center w-full sticky top-3 z-[15] pointer-events-none">
         <GlidingTabs
           dataTour="learn-tabs"
           variant="finstack"

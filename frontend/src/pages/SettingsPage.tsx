@@ -362,7 +362,7 @@ export function SettingsPage({
           <KasKuLogo size={42} />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">KasKu v3.0</h2>
+              <h2 className="text-[16px] font-bold text-[var(--ink-primary)] m-0">KasKu v1.2.1</h2>
               <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
                 {bi('Privat & Aman', 'Private & Safe')}
               </span>
@@ -792,7 +792,7 @@ export function SettingsPage({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <KeyRound size={17} className="text-[var(--accent-primary)]" aria-hidden="true" />
+                      <KeyRound size={17} className="text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
                       <h2 className="text-base font-bold">{bi('Kontrol Pendaftaran & Kode Undangan', 'Invite-Only & Registration Mode')}</h2>
                     </div>
                     <p className="text-xs text-[var(--ink-muted)] mt-1 leading-relaxed">
@@ -1089,20 +1089,20 @@ export function SettingsPage({
         <div key="roadmap" className={`${tabSlideCls} grid grid-cols-1 md:grid-cols-3 gap-5`}>
           {[
             {
-              ver: 'v3.0',
+              ver: 'v1.2.1',
               status: bi('Aktif Sekarang', 'Live Now'),
               active: true,
               Icon: CheckCircle2,
               items: [
                 bi('Tampilan kaca transparan modern seragam di Light & Dark Mode', 'Modern frosted glass look harmonized across Light & Dark Mode'),
-                bi('Perpindahan menu, tab, dan tombol lebih halus di laptop maupun HP', 'Smoother sliding tabs and controls across desktop and mobile'),
+                bi('Navigasi mobile dock langsung, tab meluncur halus, & ikon seragam', 'Direct mobile dock navigation, smooth sliding tabs, & crisp uniform icons'),
                 bi('Lab Praktik 8 studi kasus nyata & Manual Book interaktif', 'Practice Lab with 8 real case drills & interactive Manual Book'),
-                bi('Simulasi PayLater, jeda 48 jam, dan Asisten AI lebih responsif', 'PayLater simulator, 48h pause, and responsive AI Assistant'),
+                bi('Pemuatan jauh lebih ringan & cepat saat dibuka pertama kali', 'Significantly lighter & faster initial load'),
               ],
             },
             {
-              ver: 'v2.1',
-              status: bi('Versi Sebelumnya', 'Previous Release'),
+              ver: 'v1.1',
+              status: bi('Rilis Sebelumnya', 'Previous Release'),
               active: false,
               Icon: Rocket,
               items: [
@@ -1112,13 +1112,13 @@ export function SettingsPage({
               ],
             },
             {
-              ver: 'v3.1',
+              ver: 'v1.3',
               status: bi('Rencana Berikutnya', 'Up Next'),
               active: false,
               Icon: Compass,
               items: [
+                bi('Aplikasi Android siap Google Play Store', 'Android app ready for Google Play Store'),
                 bi('Verifikasi 2 langkah opsional lewat aplikasi Authenticator', 'Optional 2-step verification via Authenticator app'),
-                bi('Mode aplikasi HP ringan saat sinyal lemah', 'Lightweight mobile mode for weak signal'),
                 bi('Foto profil akun & mode anggaran keluarga / pasangan', 'Account profile picture & shared household budgets'),
               ],
             },

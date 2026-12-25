@@ -322,7 +322,7 @@ export function AdminPage({ user, onGeminiUpdated }: Props) {
                 {bi('Portal Admin Server', 'Admin Server Portal')}
               </h2>
               <span className="text-[10.5px] font-bold font-mono-num px-2 py-0.5 rounded-full bg-[var(--accent-cobalt-soft)] text-[var(--accent-cobalt)] border border-[var(--accent-cobalt-border)]">
-                v3.0
+                v1.2.1
               </span>
               <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--pos-bg)] text-[var(--pos-text)] border border-[var(--pos-border)]">
                 <Lock size={11} aria-hidden="true" />

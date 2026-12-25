@@ -460,7 +460,7 @@ export function DashboardPage({
       </div>
 
       {/* Sticky Centered 4-Section Pill Switcher (direct sibling so position: sticky follows full page scroll) */}
-      <div className="sticky top-[calc(max(1rem,env(safe-area-inset-top))+56px)] md:top-3 z-[15] flex items-center justify-center w-full pointer-events-none @[960px]:-mt-[82px] @[960px]:mb-[10px]">
+      <div className="sticky top-3 z-[15] flex items-center justify-center w-full pointer-events-none @[960px]:-mt-[82px] @[960px]:mb-[10px]">
         <GlidingTabs
           dataTour="dash-sections"
           variant="finstack"
