@@ -85,6 +85,7 @@ import {
   settleReceivable,
 } from './routes/receivables.js'
 import { getInsights, getSummary } from './routes/summary.js'
+import { getBootstrap } from './routes/bootstrap.js'
 import { listRates, syncRates, upsertRate } from './routes/rates.js'
 import { csvImport } from './routes/imports.js'
 import { aiChat, aiCommand, deleteAiConfig, saveAiConfig, scanReceipt } from './routes/ai.js'
@@ -298,6 +299,9 @@ export function createApp(opts: CreateAppOptions = {}) {
   app.post('/api/cooling', (c) => createCooling(c, db))
   app.patch('/api/cooling/:id', (c) => updateCooling(c, db))
   app.delete('/api/cooling/:id', (c) => removeCooling(c, db))
+
+  // Bootstrap (aggregated single-request initial state)
+  app.get('/api/bootstrap', (c) => getBootstrap(c, db))
 
   // Summary & Insights
   app.get('/api/summary', (c) => getSummary(c, db))

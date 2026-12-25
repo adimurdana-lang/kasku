@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { X, MessageSquare, PencilLine } from 'lucide-react'
 import { ApiError, api } from './lib/api'
 import { currentMonth, getBucketMeta } from './lib/format'
@@ -25,32 +25,70 @@ import type {
   User,
 } from './types'
 import { AppShell, type ShellAlertItem } from './components/AppShell'
-import { TransactionSheet, type TxDraftInitial } from './components/TransactionSheet'
-import { AiPromptBar } from './components/AiPromptBar'
-import { FloatingAiWidget } from './components/FloatingAiWidget'
-import { WeeklyCheckinDialog } from './components/WeeklyCheckinDialog'
-import { OnboardingWizard } from './components/OnboardingWizard'
-import { GuidedTour } from './components/GuidedTour'
+import type { TxDraftInitial } from './components/TransactionSheet'
 import { KasKuLoadingScreen } from './components/KasKuLoadingScreen'
 import { PasswordStrengthMeter } from './components/ui/PasswordStrengthMeter'
-import { LandingPage } from './pages/LandingPage'
-import { LoginPage } from './pages/LoginPage'
-import { RegisterPage } from './pages/RegisterPage'
-import { AdminLoginPage } from './pages/AdminLoginPage'
-import { DashboardPage } from './pages/DashboardPage'
-import { TransactionsPage } from './pages/TransactionsPage'
-import { AccountsPage } from './pages/AccountsPage'
-import { BudgetsPage } from './pages/BudgetsPage'
-import { RecurringPage } from './pages/RecurringPage'
-import { DebtsPage } from './pages/DebtsPage'
-import { CoolingPage } from './pages/CoolingPage'
-import { CategoriesPage } from './pages/CategoriesPage'
-import { ReportsPage } from './pages/ReportsPage'
-import { AiAssistantPage } from './pages/AiAssistantPage'
-import { LearnPage } from './pages/LearnPage'
-import { ManualPage } from './pages/ManualPage'
-import { AdminPage } from './pages/AdminPage'
-import { SettingsPage } from './pages/SettingsPage'
+
+function lazyNamed<T extends Record<string, any>, K extends keyof T>(
+  loader: () => Promise<T>,
+  key: K,
+) {
+  return lazy(() => loader().then((m) => ({ default: m[key] })))
+}
+
+const TransactionSheet = lazyNamed(() => import('./components/TransactionSheet'), 'TransactionSheet')
+const AiPromptBar = lazyNamed(() => import('./components/AiPromptBar'), 'AiPromptBar')
+const FloatingAiWidget = lazyNamed(() => import('./components/FloatingAiWidget'), 'FloatingAiWidget')
+const WeeklyCheckinDialog = lazyNamed(() => import('./components/WeeklyCheckinDialog'), 'WeeklyCheckinDialog')
+const OnboardingWizard = lazyNamed(() => import('./components/OnboardingWizard'), 'OnboardingWizard')
+const GuidedTour = lazyNamed(() => import('./components/GuidedTour'), 'GuidedTour')
+
+const LandingPage = lazyNamed(() => import('./pages/LandingPage'), 'LandingPage')
+const LoginPage = lazyNamed(() => import('./pages/LoginPage'), 'LoginPage')
+const RegisterPage = lazyNamed(() => import('./pages/RegisterPage'), 'RegisterPage')
+const AdminLoginPage = lazyNamed(() => import('./pages/AdminLoginPage'), 'AdminLoginPage')
+const DashboardPage = lazyNamed(() => import('./pages/DashboardPage'), 'DashboardPage')
+const TransactionsPage = lazyNamed(() => import('./pages/TransactionsPage'), 'TransactionsPage')
+const AccountsPage = lazyNamed(() => import('./pages/AccountsPage'), 'AccountsPage')
+const BudgetsPage = lazyNamed(() => import('./pages/BudgetsPage'), 'BudgetsPage')
+const RecurringPage = lazyNamed(() => import('./pages/RecurringPage'), 'RecurringPage')
+const DebtsPage = lazyNamed(() => import('./pages/DebtsPage'), 'DebtsPage')
+const CoolingPage = lazyNamed(() => import('./pages/CoolingPage'), 'CoolingPage')
+const CategoriesPage = lazyNamed(() => import('./pages/CategoriesPage'), 'CategoriesPage')
+const ReportsPage = lazyNamed(() => import('./pages/ReportsPage'), 'ReportsPage')
+const AiAssistantPage = lazyNamed(() => import('./pages/AiAssistantPage'), 'AiAssistantPage')
+const LearnPage = lazyNamed(() => import('./pages/LearnPage'), 'LearnPage')
+const ManualPage = lazyNamed(() => import('./pages/ManualPage'), 'ManualPage')
+const AdminPage = lazyNamed(() => import('./pages/AdminPage'), 'AdminPage')
+const SettingsPage = lazyNamed(() => import('./pages/SettingsPage'), 'SettingsPage')
+
+interface BootstrapResponse {
+  accounts: { accounts: Account[] }
+  categories: { categories: Category[] }
+  transactions: { transactions: Transaction[]; total_count: number }
+  summary: SummaryResponse
+  budgets: { buckets: BudgetItem[]; category_caps: BudgetItem[] }
+  recurring: { rules: RecurringRule[]; total_essential_monthly_minor: number; total_cuttable_monthly_minor: number }
+  cooling: { items: CoolingItem[]; total_saved_minor: number }
+  debts: { debts: DebtItem[]; summary: DebtSummary }
+  receivables: { receivables: ReceivableItem[]; summary: ReceivableSummary }
+}
+
+function PageChunkFallback() {
+  return (
+    <div className="space-y-4 py-2" aria-busy="true" aria-label="Memuat halaman">
+      <div className="surface-card p-6 space-y-3 animate-pulse">
+        <div className="h-6 w-48 rounded-lg bg-[var(--border-hairline)]" />
+        <div className="h-4 w-72 max-w-full rounded-md bg-[var(--border-hairline)] opacity-70" />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="surface-card p-5 h-32 animate-pulse" />
+        <div className="surface-card p-5 h-32 animate-pulse" />
+        <div className="surface-card p-5 h-32 hidden lg:block animate-pulse" />
+      </div>
+    </div>
+  )
+}
 
 type PublicView = UnauthRoute
 
@@ -137,11 +175,13 @@ export function App() {
   const [coolingItems, setCoolingItems] = useState<CoolingItem[]>([])
   const [coolingSaved, setCoolingSaved] = useState(0)
   const [rates, setRates] = useState<ExchangeRate[]>([])
+  const ratesLoadedRef = useRef(false)
   const [debts, setDebts] = useState<DebtItem[]>([])
   const [debtSummary, setDebtSummary] = useState<DebtSummary | null>(null)
   const [receivables, setReceivables] = useState<ReceivableItem[]>([])
   const [receivableSummary, setReceivableSummary] = useState<ReceivableSummary | null>(null)
   const [avgNeeds3mMinor, setAvgNeeds3mMinor] = useState(0)
+  const insightsMonthRef = useRef<string | null>(null)
   const [prefillDebtMinor, setPrefillDebtMinor] = useState<number | null>(null)
   const [tourOpen, setTourOpen] = useState(false)
   const [tourInitialSelector, setTourInitialSelector] = useState<string | null>(null)
@@ -317,37 +357,23 @@ export function App() {
     setLoadError('')
     setLoadingData(true)
     try {
-      const [acRes, catRes, txRes, sumRes, budRes, recRes, coolRes, rateRes, debtRes, recvRes, insRes] = await Promise.all([
-        api<{ accounts: Account[] }>('/api/accounts'),
-        api<{ categories: Category[] }>('/api/categories'),
-        api<{ transactions: Transaction[]; total_count: number }>('/api/transactions?limit=150'),
-        api<SummaryResponse>(`/api/summary?month=${month}`),
-        api<{ buckets: BudgetItem[]; category_caps: BudgetItem[] }>(`/api/budgets?month=${month}`),
-        api<{ rules: RecurringRule[]; total_essential_monthly_minor: number; total_cuttable_monthly_minor: number }>('/api/recurring'),
-        api<{ items: CoolingItem[]; total_saved_minor: number }>('/api/cooling'),
-        api<{ rates: ExchangeRate[] }>('/api/rates'),
-        api<{ debts: DebtItem[]; summary: DebtSummary }>('/api/debts'),
-        api<{ receivables: ReceivableItem[]; summary: ReceivableSummary }>('/api/receivables'),
-        api<InsightsResponse>(`/api/summary/insights?month=${month}`).catch(() => null),
-      ])
-      setAccounts(acRes.accounts)
-      setCategories(catRes.categories)
-      setTransactions(txRes.transactions)
-      setTxTotal(txRes.total_count)
-      setSummary(sumRes)
-      setBucketBudgets(budRes.buckets)
-      setCategoryCaps(budRes.category_caps)
-      setRecurringRules(recRes.rules)
-      setRecEssential(recRes.total_essential_monthly_minor)
-      setRecCuttable(recRes.total_cuttable_monthly_minor)
-      setCoolingItems(coolRes.items)
-      setCoolingSaved(coolRes.total_saved_minor)
-      setRates(rateRes.rates)
-      setDebts(debtRes.debts)
-      setDebtSummary(debtRes.summary)
-      setReceivables(recvRes.receivables)
-      setReceivableSummary(recvRes.summary)
-      if (insRes) setAvgNeeds3mMinor(insRes.inflation.avg_needs_3m_minor || 0)
+      const boot = await api<BootstrapResponse>(`/api/bootstrap?month=${month}`)
+      setAccounts(boot.accounts.accounts)
+      setCategories(boot.categories.categories)
+      setTransactions(boot.transactions.transactions)
+      setTxTotal(boot.transactions.total_count)
+      setSummary(boot.summary)
+      setBucketBudgets(boot.budgets.buckets)
+      setCategoryCaps(boot.budgets.category_caps)
+      setRecurringRules(boot.recurring.rules)
+      setRecEssential(boot.recurring.total_essential_monthly_minor)
+      setRecCuttable(boot.recurring.total_cuttable_monthly_minor)
+      setCoolingItems(boot.cooling.items)
+      setCoolingSaved(boot.cooling.total_saved_minor)
+      setDebts(boot.debts.debts)
+      setDebtSummary(boot.debts.summary)
+      setReceivables(boot.receivables.receivables)
+      setReceivableSummary(boot.receivables.summary)
     } catch (err: any) {
       if (err instanceof ApiError && err.status === 401) {
         clearSensitiveState()
@@ -359,11 +385,47 @@ export function App() {
     }
   }, [user, month, bi])
 
+  const loadRates = useCallback(async (force = false) => {
+    if (!user || user.must_change_password) return
+    if (!force && ratesLoadedRef.current) return
+    try {
+      const rateRes = await api<{ rates: ExchangeRate[] }>('/api/rates')
+      setRates(rateRes.rates)
+      ratesLoadedRef.current = true
+    } catch {
+      /* non-fatal on secondary fetch */
+    }
+  }, [user])
+
+  const loadBudgetsInsights = useCallback(async (targetMonth: string, force = false) => {
+    if (!user || user.must_change_password) return
+    if (!force && insightsMonthRef.current === targetMonth) return
+    try {
+      const insRes = await api<InsightsResponse>(`/api/summary/insights?month=${targetMonth}`)
+      setAvgNeeds3mMinor(insRes.inflation.avg_needs_3m_minor || 0)
+      insightsMonthRef.current = targetMonth
+    } catch {
+      /* non-fatal on secondary fetch */
+    }
+  }, [user])
+
   useEffect(() => {
     if (user && !user.must_change_password) {
       loadAll()
     }
   }, [user, month, loadAll])
+
+  useEffect(() => {
+    if (user && !user.must_change_password && route === 'accounts') {
+      loadRates()
+    }
+  }, [user, route, loadRates])
+
+  useEffect(() => {
+    if (user && !user.must_change_password && route === 'budgets') {
+      loadBudgetsInsights(month)
+    }
+  }, [user, route, month, loadBudgetsInsights])
 
   // Auto-open 5-step Guided Tour once per user on first Overview load
   useEffect(() => {
@@ -454,11 +516,13 @@ export function App() {
     setCoolingItems([])
     setCoolingSaved(0)
     setRates([])
+    ratesLoadedRef.current = false
     setDebts([])
     setDebtSummary(null)
     setReceivables([])
     setReceivableSummary(null)
     setAvgNeeds3mMinor(0)
+    insightsMonthRef.current = null
     setPrefillDebtMinor(null)
     setTourOpen(false)
     setCheckinStreak(0)
@@ -625,45 +689,53 @@ export function App() {
     }
     if (publicView === 'admin-login') {
       return (
-        <AdminLoginPage
-          onAdminAuth={(u) => {
-            window.history.replaceState(null, '', buildAppUrl('admin'))
-            setUser(u)
-            setRoute('admin')
-            setPublicView('landing')
-            checkAuth()
-          }}
-          onBackLanding={() => goPublic('landing')}
-        />
+        <Suspense fallback={<KasKuLoadingScreen />}>
+          <AdminLoginPage
+            onAdminAuth={(u) => {
+              window.history.replaceState(null, '', buildAppUrl('admin'))
+              setUser(u)
+              setRoute('admin')
+              setPublicView('landing')
+              checkAuth()
+            }}
+            onBackLanding={() => goPublic('landing')}
+          />
+        </Suspense>
       )
     }
     if (publicView === 'login') {
       return (
-        <LoginPage
-          onAuth={handleAuthed}
-          onGoLanding={() => goPublic('landing')}
-          onGoRegister={() => goPublic('register')}
-        />
+        <Suspense fallback={<KasKuLoadingScreen />}>
+          <LoginPage
+            onAuth={handleAuthed}
+            onGoLanding={() => goPublic('landing')}
+            onGoRegister={() => goPublic('register')}
+          />
+        </Suspense>
       )
     }
     if (publicView === 'register') {
       return (
-        <RegisterPage
-          initialEmail={prefillEmail}
-          initialInviteCode={prefillInvite}
-          onAuth={handleAuthed}
-          onGoLanding={() => goPublic('landing')}
-          onGoLogin={() => goPublic('login')}
-        />
+        <Suspense fallback={<KasKuLoadingScreen />}>
+          <RegisterPage
+            initialEmail={prefillEmail}
+            initialInviteCode={prefillInvite}
+            onAuth={handleAuthed}
+            onGoLanding={() => goPublic('landing')}
+            onGoLogin={() => goPublic('login')}
+          />
+        </Suspense>
       )
     }
     return (
-      <LandingPage
-        onAuth={handleAuthed}
-        onGoLogin={() => goPublic('login')}
-        onGoRegister={(email, invite) => goPublic('register', email, invite)}
-        onGoAdmin={() => goPublic('admin-login')}
-      />
+      <Suspense fallback={<KasKuLoadingScreen />}>
+        <LandingPage
+          onAuth={handleAuthed}
+          onGoLogin={() => goPublic('login')}
+          onGoRegister={(email, invite) => goPublic('register', email, invite)}
+          onGoAdmin={() => goPublic('admin-login')}
+        />
+      </Suspense>
     )
   }
 
@@ -751,17 +823,19 @@ export function App() {
 
   if (user.onboarding_completed === false || replayOnboarding) {
     return (
-      <OnboardingWizard
-        user={user}
-        isReplay={replayOnboarding}
-        onCancelReplay={() => setReplayOnboarding(false)}
-        onDone={(updatedUser) => {
-          setUser(updatedUser)
-          setReplayOnboarding(false)
-          setRoute('overview')
-          loadAll()
-        }}
-      />
+      <Suspense fallback={<KasKuLoadingScreen />}>
+        <OnboardingWizard
+          user={user}
+          isReplay={replayOnboarding}
+          onCancelReplay={() => setReplayOnboarding(false)}
+          onDone={(updatedUser) => {
+            setUser(updatedUser)
+            setReplayOnboarding(false)
+            setRoute('overview')
+            loadAll()
+          }}
+        />
+      </Suspense>
     )
   }
 
@@ -809,31 +883,33 @@ export function App() {
         onStartTour={startTour}
         floatingAiSlot={
           route === 'ai' ? undefined : (
-            <FloatingAiWidget
-              accounts={accounts}
-              categories={categories}
-              transactions={transactions}
-              summary={summary}
-              baseCurrency={user.base_currency}
-              geminiEnabled={geminiEnabled}
-              isDemo={Boolean(user.is_demo)}
-              aiQuotaUsed={sessionAiUsed}
-              aiQuotaLimit={sessionAiLimit}
-              onAiQuotaUpdate={handleAiQuotaUpdate}
-              onReloginSession={handleReloginSession}
-              open={floatingAiOpen}
-              onOpenChange={setFloatingAiOpen}
-              allowSlashShortcut={route !== 'manual'}
-              onRefreshAll={loadAll}
-              onEditDraft={(d) => openNewTx(d)}
-              onOpenFullChat={(prefill) => {
-                if (prefill) setAiInitialPrompt(prefill)
-                navigate('ai')
-              }}
-              onNavigate={(r, b) => {
-                navigate(r, b ? { bucket: b } : r !== 'transactions' ? { bucket: '' } : undefined)
-              }}
-            />
+            <Suspense fallback={null}>
+              <FloatingAiWidget
+                accounts={accounts}
+                categories={categories}
+                transactions={transactions}
+                summary={summary}
+                baseCurrency={user.base_currency}
+                geminiEnabled={geminiEnabled}
+                isDemo={Boolean(user.is_demo)}
+                aiQuotaUsed={sessionAiUsed}
+                aiQuotaLimit={sessionAiLimit}
+                onAiQuotaUpdate={handleAiQuotaUpdate}
+                onReloginSession={handleReloginSession}
+                open={floatingAiOpen}
+                onOpenChange={setFloatingAiOpen}
+                allowSlashShortcut={route !== 'manual'}
+                onRefreshAll={loadAll}
+                onEditDraft={(d) => openNewTx(d)}
+                onOpenFullChat={(prefill) => {
+                  if (prefill) setAiInitialPrompt(prefill)
+                  navigate('ai')
+                }}
+                onNavigate={(r, b) => {
+                  navigate(r, b ? { bucket: b } : r !== 'transactions' ? { bucket: '' } : undefined)
+                }}
+              />
+            </Suspense>
           )
         }
       >
@@ -845,6 +921,7 @@ export function App() {
             </button>
           </div>
         )}
+        <Suspense fallback={<PageChunkFallback />}>
         {route === 'overview' && (
           <DashboardPage
             accounts={accounts}
@@ -898,7 +975,9 @@ export function App() {
             accounts={accounts}
             rates={rates}
             baseCurrency={user.base_currency}
-            onRefresh={loadAll}
+            onRefresh={async () => {
+              await Promise.all([loadAll(), loadRates(true)])
+            }}
           />
         )}
         {route === 'budgets' && (
@@ -913,7 +992,9 @@ export function App() {
             avgNeeds3mMinor={avgNeeds3mMinor}
             monthlyIncomeMinor={monthlyIncomeBasis}
             savingsWalletTotalMinor={savingsWalletTotalMinor}
-            onRefresh={loadAll}
+            onRefresh={async () => {
+              await Promise.all([loadAll(), loadBudgetsInsights(month, true)])
+            }}
             onUserUpdated={(u) => setUser(u)}
             onNavigate={navigate}
             onLogWindfall={(amtMinor) =>
@@ -1052,6 +1133,7 @@ export function App() {
             onNavigate={navigate}
           />
         )}
+        </Suspense>
       </AppShell>
 
       {/* Mobile Tabbed Quick Capture Dialog */}
@@ -1087,33 +1169,37 @@ export function App() {
               <MessageSquare size={14} aria-hidden="true" />
               <span>{bi('AI Cepat & Scan Struk', 'Quick AI & Receipt Scan')}</span>
             </div>
-            <AiPromptBar
-              accounts={accounts}
-              categories={categories}
-              baseCurrency={user.base_currency}
-              geminiEnabled={geminiEnabled}
-              isDemo={Boolean(user.is_demo)}
-              aiQuotaUsed={sessionAiUsed}
-              aiQuotaLimit={sessionAiLimit}
-              onAiQuotaUpdate={handleAiQuotaUpdate}
-              onReloginSession={handleReloginSession}
-              onRefreshAll={loadAll}
-              onEditDraft={(d) => {
-                setMobileCaptureOpen(false)
-                openNewTx(d)
-              }}
-              onOpenFullChat={(prefill) => {
-                setMobileCaptureOpen(false)
-                if (prefill) setAiInitialPrompt(prefill)
-                navigate('ai')
-              }}
-              onNavigate={(r, b) => {
-                setMobileCaptureOpen(false)
-                navigate(r, b ? { bucket: b } : r !== 'transactions' ? { bucket: '' } : undefined)
-              }}
-              variant="inline"
-              onDone={() => setMobileCaptureOpen(false)}
-            />
+            {mobileCaptureOpen && (
+              <Suspense fallback={null}>
+                <AiPromptBar
+                  accounts={accounts}
+                  categories={categories}
+                  baseCurrency={user.base_currency}
+                  geminiEnabled={geminiEnabled}
+                  isDemo={Boolean(user.is_demo)}
+                  aiQuotaUsed={sessionAiUsed}
+                  aiQuotaLimit={sessionAiLimit}
+                  onAiQuotaUpdate={handleAiQuotaUpdate}
+                  onReloginSession={handleReloginSession}
+                  onRefreshAll={loadAll}
+                  onEditDraft={(d) => {
+                    setMobileCaptureOpen(false)
+                    openNewTx(d)
+                  }}
+                  onOpenFullChat={(prefill) => {
+                    setMobileCaptureOpen(false)
+                    if (prefill) setAiInitialPrompt(prefill)
+                    navigate('ai')
+                  }}
+                  onNavigate={(r, b) => {
+                    setMobileCaptureOpen(false)
+                    navigate(r, b ? { bucket: b } : r !== 'transactions' ? { bucket: '' } : undefined)
+                  }}
+                  variant="inline"
+                  onDone={() => setMobileCaptureOpen(false)}
+                />
+              </Suspense>
+            )}
           </div>
 
           <div className="pt-4 border-t border-[var(--border-hairline)]">
@@ -1131,45 +1217,57 @@ export function App() {
         </div>
       </dialog>
 
-      <TransactionSheet
-        open={txSheetOpen}
-        onClose={() => {
-          setTxSheetOpen(false)
-          setEditingTx(null)
-        }}
-        onSaved={loadAll}
-        accounts={accounts}
-        categories={categories}
-        transactions={transactions}
-        debts={debts}
-        initial={txDraft}
-        editingTx={editingTx}
-        coolingThresholdMinor={user.cooling_threshold_minor}
-        summary={summary}
-        debtSummary={debtSummary}
-        onInspectDuplicate={inspectDuplicate}
-      />
+      {txSheetOpen && (
+        <Suspense fallback={null}>
+          <TransactionSheet
+            open={txSheetOpen}
+            onClose={() => {
+              setTxSheetOpen(false)
+              setEditingTx(null)
+            }}
+            onSaved={loadAll}
+            accounts={accounts}
+            categories={categories}
+            transactions={transactions}
+            debts={debts}
+            initial={txDraft}
+            editingTx={editingTx}
+            coolingThresholdMinor={user.cooling_threshold_minor}
+            summary={summary}
+            debtSummary={debtSummary}
+            onInspectDuplicate={inspectDuplicate}
+          />
+        </Suspense>
+      )}
 
-      <WeeklyCheckinDialog
-        open={checkinOpen}
-        userId={user.id}
-        onClose={() => setCheckinOpen(false)}
-        accounts={accounts}
-        recurringRules={recurringRules}
-        coolingItems={coolingItems}
-        summary={summary}
-        baseCurrency={user.base_currency}
-        onRefreshAll={loadAll}
-        onCompleted={(streak) => setCheckinStreak(streak)}
-      />
+      {checkinOpen && (
+        <Suspense fallback={null}>
+          <WeeklyCheckinDialog
+            open={checkinOpen}
+            userId={user.id}
+            onClose={() => setCheckinOpen(false)}
+            accounts={accounts}
+            recurringRules={recurringRules}
+            coolingItems={coolingItems}
+            summary={summary}
+            baseCurrency={user.base_currency}
+            onRefreshAll={loadAll}
+            onCompleted={(streak) => setCheckinStreak(streak)}
+          />
+        </Suspense>
+      )}
 
-      <GuidedTour
-        open={tourOpen}
-        route={route}
-        initialSelector={tourInitialSelector}
-        onClose={markTourSeen}
-        onComplete={markTourSeen}
-      />
+      {tourOpen && (
+        <Suspense fallback={null}>
+          <GuidedTour
+            open={tourOpen}
+            route={route}
+            initialSelector={tourInitialSelector}
+            onClose={markTourSeen}
+            onComplete={markTourSeen}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

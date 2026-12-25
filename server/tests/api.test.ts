@@ -1190,4 +1190,90 @@ describe('KasKu v2.0 core finance, multi-tenant isolation, backup & in-memory AI
     })
     expect(suspendedDemo.status).toBe(403)
   })
+
+  it('serves aggregated GET /api/bootstrap with auth, isolation, and must_change_password gate', async () => {
+    const { app, db } = await makeTestApp({ KASKU_REGISTRATION_MODE: 'open' })
+
+    // 1. Unauthenticated request returns 401
+    const unauth = await reqJson(app, 'GET', '/api/bootstrap?month=2026-12')
+    expect(unauth.status).toBe(401)
+
+    // 2. Register two isolated users
+    const u1 = await registerUser(app, 'Boot One', 'boot1@x.test', 'KasKu#Boot1')
+    const u2 = await registerUser(app, 'Boot Two', 'boot2@x.test', 'KasKu#Boot2')
+
+    const u1Accts = await reqJson(app, 'GET', '/api/accounts', { cookie: u1.cookie })
+    const u2Accts = await reqJson(app, 'GET', '/api/accounts', { cookie: u2.cookie })
+    const u1Cats = await reqJson(app, 'GET', '/api/categories', { cookie: u1.cookie })
+    const u2Cats = await reqJson(app, 'GET', '/api/categories', { cookie: u2.cookie })
+    const u1ExpCat = u1Cats.json.categories.find((c: any) => c.kind === 'expense').id
+    const u2ExpCat = u2Cats.json.categories.find((c: any) => c.kind === 'expense').id
+
+    const tx1 = await reqJson(app, 'POST', '/api/transactions', {
+      cookie: u1.cookie,
+      body: {
+        type: 'expense',
+        amount_minor: 45_000,
+        account_id: u1Accts.json.accounts[0].id,
+        category_id: u1ExpCat,
+        occurred_at: '2026-12-10',
+        note: 'Boot User 1 Private TX',
+      },
+    })
+    expect(tx1.status).toBe(201)
+
+    const tx2 = await reqJson(app, 'POST', '/api/transactions', {
+      cookie: u2.cookie,
+      body: {
+        type: 'expense',
+        amount_minor: 99_000,
+        account_id: u2Accts.json.accounts[0].id,
+        category_id: u2ExpCat,
+        occurred_at: '2026-12-11',
+        note: 'Boot User 2 Secret TX',
+      },
+    })
+    expect(tx2.status).toBe(201)
+
+    // 3. Authenticated GET /api/bootstrap returns all 9 keys matching endpoint shapes
+    const bootRes = await reqJson(app, 'GET', '/api/bootstrap?month=2026-12', { cookie: u1.cookie })
+    expect(bootRes.status).toBe(200)
+    const d = bootRes.json
+    for (const key of [
+      'accounts',
+      'categories',
+      'transactions',
+      'summary',
+      'budgets',
+      'recurring',
+      'cooling',
+      'debts',
+      'receivables',
+    ]) {
+      expect(d[key]).toBeDefined()
+    }
+    expect(Array.isArray(d.accounts.accounts)).toBe(true)
+    expect(Array.isArray(d.categories.categories)).toBe(true)
+    expect(Array.isArray(d.transactions.transactions)).toBe(true)
+    expect(typeof d.transactions.total_count).toBe('number')
+    expect(typeof d.summary.net_worth_minor).toBe('number')
+    expect(Array.isArray(d.budgets.buckets)).toBe(true)
+    expect(Array.isArray(d.budgets.category_caps)).toBe(true)
+    expect(Array.isArray(d.recurring.rules)).toBe(true)
+    expect(Array.isArray(d.cooling.items)).toBe(true)
+    expect(Array.isArray(d.debts.debts)).toBe(true)
+    expect(Array.isArray(d.receivables.receivables)).toBe(true)
+
+    // 4. Multi-tenant isolation verified
+    expect(d.transactions.transactions.some((t: any) => t.note === 'Boot User 1 Private TX')).toBe(true)
+    expect(d.transactions.transactions.some((t: any) => t.note === 'Boot User 2 Secret TX')).toBe(false)
+
+    // 5. User with must_change_password = 1 is blocked with 403
+    await db.execute({
+      sql: 'UPDATE users SET must_change_password = 1 WHERE id = ?',
+      args: [u1.user.id],
+    })
+    const gated = await reqJson(app, 'GET', '/api/bootstrap?month=2026-12', { cookie: u1.cookie })
+    expect(gated.status).toBe(403)
+  })
 })

@@ -451,7 +451,15 @@ export async function consumeSessionAiPrompt(
   }
 }
 
+const authRequestCache = new WeakMap<Request, AuthUser>()
+
 export async function requireAuth(c: Context, db: DbClient): Promise<AuthUser> {
+  const method = c.req.method.toUpperCase()
+  const rawReq = c.req.raw
+  if (method === 'GET' && rawReq) {
+    const cached = authRequestCache.get(rawReq)
+    if (cached) return cached
+  }
   const token = extractSessionToken(c)
   if (!token) {
     throw AppError.unauthorized('Silakan login terlebih dahulu')
@@ -497,7 +505,6 @@ export async function requireAuth(c: Context, db: DbClient): Promise<AuthUser> {
     throw AppError.forbidden('Akun dinonaktifkan oleh admin.')
   }
   const pathname = new URL(c.req.url).pathname
-  const method = c.req.method.toUpperCase()
   if (user.is_demo && method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
     if (DEMO_LOCKED_WRITE_PATHS.has(pathname)) {
       throw new AppError(
@@ -515,6 +522,9 @@ export async function requireAuth(c: Context, db: DbClient): Promise<AuthUser> {
     if (!allowedWhileTemp) {
       throw AppError.forbidden('Wajib mengganti password sementara sebelum mengakses fitur lain.')
     }
+  }
+  if (method === 'GET' && rawReq) {
+    authRequestCache.set(rawReq, user)
   }
   return user
 }
